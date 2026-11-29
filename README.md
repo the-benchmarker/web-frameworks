@@ -20,7 +20,9 @@ From established full-stack platforms to small HTTP routers, this repository put
 
 ## 🧪 Benchmark contract
 
-Every implementation listens on port `3000`. The v1 contract defines these routes:
+**Framework submissions must implement the [v2 benchmark contract](SCENARIO.md#v2-six-route-scenario). V1 submissions are no longer accepted.**
+
+Every implementation listens on port `3000`. Existing v1 implementations use these legacy routes:
 
 | Method | Route | Expected status | Expected body |
 |:--|:--|:--:|:--|
@@ -29,6 +31,28 @@ Every implementation listens on port `3000`. The v1 contract defines these route
 | `POST` | `/user` | `2xx` | Empty |
 
 Before a v1 implementation is benchmarked, the shared [Gherkin contract](.spec/v1/routing.feature) verifies these routes. The default v1 benchmark runs all three routes for 15 seconds each using `zrk --closed` and keep-alive, and records JSON reports. Concurrency and routes are configurable.
+
+### Migrating an implementation to v2
+
+V2 is the default contract. At this revision, **16 of 442 framework
+implementations use v2** and **426 still select v1** in their framework
+`config.yaml` files. To migrate a v1 implementation:
+
+1. Update the app to implement the six routes and validation rules in the
+   [v2 scenario](SCENARIO.md). In particular, `/user/{id}` returns a JSON ID,
+   and v2 adds JSON serialization, JSON deserialization, and multipart upload.
+2. Remove the top-level `specs: v1` line from its `config.yaml`. Omission selects
+   v2; adding `specs: v2` is unnecessary.
+3. Regenerate its commands and run the full correctness suite:
+
+   ```bash
+   bundle exec rake config
+   make -f <language>/<framework>/.Makefile test
+   ```
+
+The test target checks the selected v2 contract before benchmarking. The
+generated default workloads then measure dynamic routing, JSON
+serialization/deserialization, and multipart upload.
 
 Each framework's `config.yaml` selects its contract with a top-level `specs: v1`
 or `specs: v2`. Only the selected contract's tests and workloads run; omitting
@@ -200,7 +224,7 @@ Contributions are welcome: new frameworks and variants, dependency updates, corr
 A typical implementation lives in `<language>/<framework>/` and contains:
 
 - a `config.yaml` describing its version, website, files, startup command, and engine variants;
-- the smallest application that fulfills the shared route contract;
+- the smallest application that fulfills the [v2 benchmark contract](SCENARIO.md#v2-six-route-scenario);
 - dependency manifests or lockfiles required for a reproducible container build.
 
 To validate a contribution:
