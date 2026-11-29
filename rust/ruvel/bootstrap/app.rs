@@ -8,5 +8,6 @@ pub async fn create_app() -> Application {
         .with_routing(|routing| {
             routing.web(web::routes);
         })
+        .tcp_no_delay(true)
         .create()
 }
