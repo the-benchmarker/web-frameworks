@@ -3,7 +3,7 @@ reviewers:
 
 framework:
   website: restheart.org
-  version: 9.18
+  version: 9.19
 
   build:
     - mvn package
