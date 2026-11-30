@@ -7,8 +7,5 @@ framework:
   github: runcobo/runcobo
   version: 3.1
 
-  build_deps:
-    - curl
-
 environment:
   SKIP_LOG: true
