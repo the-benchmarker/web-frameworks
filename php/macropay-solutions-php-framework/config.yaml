@@ -4,7 +4,7 @@ reviewers:
   - macropay-solutions
 
 language:
-  version: '8.5'
+  version: "8.5"
 
 framework:
   website: macropay-solutions.github.io/php-framework-docs

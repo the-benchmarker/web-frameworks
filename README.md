@@ -249,9 +249,8 @@ Go, Maven, Gradle, Python, Dart, Swift, and Mix files. A custom rule covers
 GitHub-hosted Crystal shards. Renovate opens PRs and requests reviewers listed
 in the language or framework `config.yaml`, falling back to `@waghanza` when
 neither config lists reviewers. Framework reviewers override language reviewers.
-The action enables GitHub auto-merge; enable **Allow auto-merge** in the repository
-settings and configure required status checks and reviews in branch protection.
-GitHub merges each PR when those requirements are met.
+Renovate does not enable auto-merge; dependency update PRs must be merged manually
+after required status checks and reviews pass.
 Framework `config.yaml` versions annotated with a
 `renovate:` comment are updated alongside their dependency manifests.
 DUB, Nimble, and Julia package manifests still need manual updates because
