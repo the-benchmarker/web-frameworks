@@ -8211,7 +8211,7 @@
     {
       "level": 64,
       "label": "average_latency",
-      "value": 0.0004831,
+      "value": 0.014002066666666669,
       "framework_id": 25
     },
     {
@@ -8229,37 +8229,37 @@
     {
       "level": 64,
       "label": "minimum_latency",
-      "value": 0.000035333333333333336,
+      "value": 0.00012133333333333333,
       "framework_id": 25
     },
     {
       "level": 64,
       "label": "percentile50",
-      "value": 0.000184,
+      "value": 0.013774,
       "framework_id": 25
     },
     {
       "level": 64,
       "label": "percentile75",
-      "value": 0.00030233333333333333,
+      "value": 0.013972666666666666,
       "framework_id": 25
     },
     {
       "level": 64,
       "label": "percentile90",
-      "value": 0.000818,
+      "value": 0.014718333333333333,
       "framework_id": 25
     },
     {
       "level": 64,
       "label": "percentile99",
-      "value": 0.005996666666666667,
+      "value": 0.0176,
       "framework_id": 25
     },
     {
       "level": 64,
       "label": "percentile99999",
-      "value": 0.017041333333333332,
+      "value": 0.02266666666666667,
       "framework_id": 25
     },
     {
@@ -8271,13 +8271,13 @@
     {
       "level": 64,
       "label": "server_cpu_cores",
-      "value": 3.754,
+      "value": 1.959,
       "framework_id": 25
     },
     {
       "level": 64,
       "label": "server_cpu_saturation",
-      "value": 0.9386,
+      "value": 0.4896,
       "framework_id": 25
     },
     {
@@ -8301,31 +8301,31 @@
     {
       "level": 64,
       "label": "standard_deviation",
-      "value": 0.0011240666666666667,
+      "value": 0.0013442666666666667,
       "framework_id": 25
     },
     {
       "level": 64,
       "label": "total_bytes_received",
-      "value": 175711536.66666666,
+      "value": 113760500.33333333,
       "framework_id": 25
     },
     {
       "level": 64,
       "label": "total_requests",
-      "value": 1981548.0,
+      "value": 1288925.6666666667,
       "framework_id": 25
     },
     {
       "level": 64,
       "label": "total_requests_per_s",
-      "value": 132097.99666666667,
+      "value": 85925.32,
       "framework_id": 25
     },
     {
       "level": 256,
       "label": "average_latency",
-      "value": 0.0019933666666666666,
+      "value": 0.0152838,
       "framework_id": 25
     },
     {
@@ -8343,37 +8343,37 @@
     {
       "level": 256,
       "label": "minimum_latency",
-      "value": 0.000038,
+      "value": 0.00016,
       "framework_id": 25
     },
     {
       "level": 256,
       "label": "percentile50",
-      "value": 0.0006306666666666666,
+      "value": 0.014313333333333334,
       "framework_id": 25
     },
     {
       "level": 256,
       "label": "percentile75",
-      "value": 0.002066,
+      "value": 0.015894,
       "framework_id": 25
     },
     {
       "level": 256,
       "label": "percentile90",
-      "value": 0.005882,
+      "value": 0.018509333333333332,
       "framework_id": 25
     },
     {
       "level": 256,
       "label": "percentile99",
-      "value": 0.015265333333333334,
+      "value": 0.023925333333333333,
       "framework_id": 25
     },
     {
       "level": 256,
       "label": "percentile99999",
-      "value": 0.031944,
+      "value": 0.035304,
       "framework_id": 25
     },
     {
@@ -8385,13 +8385,13 @@
     {
       "level": 256,
       "label": "server_cpu_cores",
-      "value": 3.767,
+      "value": 1.918,
       "framework_id": 25
     },
     {
       "level": 256,
       "label": "server_cpu_saturation",
-      "value": 0.9418,
+      "value": 0.4796,
       "framework_id": 25
     },
     {
@@ -8415,37 +8415,37 @@
     {
       "level": 256,
       "label": "standard_deviation",
-      "value": 0.0032012333333333335,
+      "value": 0.0027379,
       "framework_id": 25
     },
     {
       "level": 256,
       "label": "total_bytes_received",
-      "value": 171224230.0,
+      "value": 102635148.33333333,
       "framework_id": 25
     },
     {
       "level": 256,
       "label": "total_requests",
-      "value": 1930863.6666666667,
+      "value": 1151187.0,
       "framework_id": 25
     },
     {
       "level": 256,
       "label": "total_requests_per_s",
-      "value": 128708.07333333333,
+      "value": 76736.25,
       "framework_id": 25
     },
     {
       "level": 512,
       "label": "average_latency",
-      "value": 0.0045456333333333335,
+      "value": 0.017990133333333335,
       "framework_id": 25
     },
     {
       "level": 512,
       "label": "duration_ms",
-      "value": 15004.0,
+      "value": 15003.333333333332,
       "framework_id": 25
     },
     {
@@ -8457,37 +8457,37 @@
     {
       "level": 512,
       "label": "minimum_latency",
-      "value": 0.00003766666666666667,
+      "value": 0.000044,
       "framework_id": 25
     },
     {
       "level": 512,
       "label": "percentile50",
-      "value": 0.001756,
+      "value": 0.015919,
       "framework_id": 25
     },
     {
       "level": 512,
       "label": "percentile75",
-      "value": 0.006271333333333334,
+      "value": 0.020631333333333335,
       "framework_id": 25
     },
     {
       "level": 512,
       "label": "percentile90",
-      "value": 0.013081333333333334,
+      "value": 0.024406666666666667,
       "framework_id": 25
     },
     {
       "level": 512,
       "label": "percentile99",
-      "value": 0.026648,
+      "value": 0.03433066666666667,
       "framework_id": 25
     },
     {
       "level": 512,
       "label": "percentile99999",
-      "value": 0.04957333333333333,
+      "value": 0.05984,
       "framework_id": 25
     },
     {
@@ -8499,13 +8499,13 @@
     {
       "level": 512,
       "label": "server_cpu_cores",
-      "value": 3.498,
+      "value": 1.733,
       "framework_id": 25
     },
     {
       "level": 512,
       "label": "server_cpu_saturation",
-      "value": 0.8745,
+      "value": 0.4334,
       "framework_id": 25
     },
     {
@@ -8529,25 +8529,25 @@
     {
       "level": 512,
       "label": "standard_deviation",
-      "value": 0.006050166666666666,
+      "value": 0.0051227,
       "framework_id": 25
     },
     {
       "level": 512,
       "label": "total_bytes_received",
-      "value": 150418879.33333334,
+      "value": 88033678.33333333,
       "framework_id": 25
     },
     {
       "level": 512,
       "label": "total_requests",
-      "value": 1696025.0,
+      "value": 970621.3333333334,
       "framework_id": 25
     },
     {
       "level": 512,
       "label": "total_requests_per_s",
-      "value": 113040.60333333333,
+      "value": 64692.97666666667,
       "framework_id": 25
     },
     {
@@ -150124,9 +150124,9 @@
     },
     {
       "id": 25,
-      "version": 2.0,
+      "version": 3.1,
       "label": "runcobo",
-      "specs": "v1",
+      "specs": "v2",
       "language": "crystal",
       "website": "https://github.com/runcobo/runcobo"
     },
@@ -153593,7 +153593,7 @@
       "version": "0.17"
     }
   ],
-  "updated_at": "2026-11-30 06:52:56 UTC",
+  "updated_at": "2026-11-30 17:41:52 UTC",
   "version": 1,
   "hardware": {
     "cpus": 16,
