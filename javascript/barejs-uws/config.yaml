@@ -1,0 +1,6 @@
+framework:
+  github: xarhang/bareJS
+  version: 0.2
+
+  engines:
+    - uwebsockets
