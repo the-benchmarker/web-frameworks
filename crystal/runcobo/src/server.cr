@@ -1,6 +1,12 @@
 require "runcobo"
 ENV["SKIP_LOG"] = "true"
 
+class UserIdContract < RequestValidation::Contract
+  schema do
+    required :id, Int32
+  end
+end
+
 class Home::Index < BaseAction
   get "/"
 
@@ -19,10 +25,10 @@ end
 
 class Users::ShowUser < BaseAction
   get "/user/:id"
-  url NamedTuple(id: Int32)
+  url UserIdContract
 
   call do
-    render_plain params[:id].to_s
+    render_plain input.id.to_s
   end
 end
 
