@@ -13,7 +13,7 @@ categories = ["network-programming", "web-programming"]
 exclude = ["target", "Cargo.lock", "sh", ".github", "logs", "**/*.log"]
 
 [dependencies]
-hyperlane = "=23.2.0"
+hyperlane = "=23.3.0"
 
 [profile.release]
 opt-level = 3
