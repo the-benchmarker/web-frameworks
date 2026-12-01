@@ -1,0 +1,6 @@
+reviewers:
+  - fawdlstty
+
+framework:
+  github: fawdlstty/potato
+  version: 0.5

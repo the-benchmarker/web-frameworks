@@ -5,7 +5,7 @@ reviewers:
 
 framework:
   website: pkg.go.dev/github.com/valyala/fasthttp
-  version: "1.80"
+  version: 1.81
 
   engines:
     - fasthttp
