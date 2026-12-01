@@ -18,6 +18,8 @@ rpath = false
 strip = false
 
 [dependencies]
-anyhow = "1"
-potato = { version = "0.4", default-features = false, features = ["std"] }
+anyhow = "1" # potato 路由宏展开内部引用
+potato = { version = "0.5", default-features = false, features = ["std"] }
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.11"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
