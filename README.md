@@ -20,7 +20,9 @@ From established full-stack platforms to small HTTP routers, this repository put
 
 ## 🧪 Benchmark contract
 
-Every implementation listens on port `3000`. The v1 contract defines these routes:
+**Framework submissions must implement the [v2 benchmark contract](SCENARIO.md#v2-six-route-scenario). V1 submissions are no longer accepted.**
+
+Every implementation listens on port `3000`. Existing v1 implementations use these legacy routes:
 
 | Method | Route | Expected status | Expected body |
 |:--|:--|:--:|:--|
@@ -50,8 +52,7 @@ implementations use v2** and **426 still select v1** in their framework
 
 The test target checks the selected v2 contract before benchmarking. The
 generated default workloads then measure dynamic routing, JSON
-serialization/deserialization, and multipart upload. Keep `specs: v1` only
-while an implementation still follows the legacy contract.
+serialization/deserialization, and multipart upload.
 
 Each framework's `config.yaml` selects its contract with a top-level `specs: v1`
 or `specs: v2`. Only the selected contract's tests and workloads run; omitting
@@ -77,7 +78,8 @@ verify that responses stay uncompressed.
 
 | Lua script | Routes |
 |:--|:--|
-| `default.lua` | `GET /`, `GET /user/42` (v1), `POST /user` |
+| `default.lua` | `GET /`, `GET /user/42` (v1) |
+| `user_post.lua` | `POST /user` with an empty `text/plain` body |
 | `user_id.lua` | `GET /user/:id` |
 | `serialization.lua` | `GET /serialization` |
 | `deserialization.lua` | `POST /deserialization` |
@@ -223,7 +225,7 @@ Contributions are welcome: new frameworks and variants, dependency updates, corr
 A typical implementation lives in `<language>/<framework>/` and contains:
 
 - a `config.yaml` describing its version, website, files, startup command, and engine variants;
-- the smallest application that fulfills the shared route contract;
+- the smallest application that fulfills the [v2 benchmark contract](SCENARIO.md#v2-six-route-scenario);
 - dependency manifests or lockfiles required for a reproducible container build.
 
 To validate a contribution:
@@ -247,9 +249,8 @@ Go, Maven, Gradle, Python, Dart, Swift, and Mix files. A custom rule covers
 GitHub-hosted Crystal shards. Renovate opens PRs and requests reviewers listed
 in the language or framework `config.yaml`, falling back to `@waghanza` when
 neither config lists reviewers. Framework reviewers override language reviewers.
-The action enables GitHub auto-merge; enable **Allow auto-merge** in the repository
-settings and configure required status checks and reviews in branch protection.
-GitHub merges each PR when those requirements are met.
+Renovate does not enable auto-merge; dependency update PRs must be merged manually
+after required status checks and reviews pass.
 Framework `config.yaml` versions annotated with a
 `renovate:` comment are updated alongside their dependency manifests.
 DUB, Nimble, and Julia package manifests still need manual updates because
