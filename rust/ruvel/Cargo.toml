@@ -20,7 +20,7 @@ name = "server"
 path = "main.rs"
 
 [dependencies]
-ruvel = "0.18"
+ruvel = "0.19"
 tokio = { version = "1.54.1", features = ["full"] }
 
 [lints.clippy]
