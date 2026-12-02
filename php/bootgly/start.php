@@ -137,6 +137,8 @@ $Server
       host: '0.0.0.0',
       port: 3000,
       workers: max(1, (int) shell_exec('nproc')),
+      user: 'www-data',
+      group: 'www-data',
    ))
    ->on(Events::RequestReceived, $Router)
    ->start();

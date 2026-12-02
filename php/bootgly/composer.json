@@ -1,5 +1,5 @@
 {
   "require": {
-    "bootgly/bootgly": "~1.4.1"
+    "bootgly/bootgly": "~1.4.3"
   }
 }
