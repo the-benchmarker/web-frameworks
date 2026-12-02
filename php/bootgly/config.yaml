@@ -1,0 +1,16 @@
+specs: v2
+
+framework:
+  website: bootgly.com
+  github: bootgly/bootgly
+  version: 1.4
+
+  engines:
+    - bootgly
+
+language:
+  engines:
+    bootgly:
+      modules:
+        - pcntl
+      command: php start.php
