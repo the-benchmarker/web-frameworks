@@ -1,5 +1,5 @@
 [package]
-name = "laravel-rust-bench"
+name = "server"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
