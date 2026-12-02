@@ -1,0 +1,43 @@
+reviewers:
+  - malotho
+
+language:
+  engines:
+    default:
+      command: /opt/web/naati -c /opt/web/naati.conf
+
+framework:
+  github: malotho/naati
+  website: malotho.github.io/naati
+  version: 0.1
+
+  build_deps:
+    - clang
+    - lld
+    - perl
+    - libcrypt-dev
+    - libpcre2-dev
+    - libssl-dev
+    - zlib1g-dev
+
+  bin_deps:
+    - libcrypt1
+    - libpcre2-8-0
+    - libssl3t64
+    - zlib1g
+
+  download:
+    - wget -q https://codeload.github.com/malotho/naati/tar.gz/refs/tags/v0.1.4 -O naati.tar.gz
+    - mkdir src-naati && tar xzf naati.tar.gz -C src-naati --strip-components=1
+
+  build:
+    - cp server.goose src-naati/src/http/wbench.goose
+    - cd src-naati && perl ../wire-module.pl && rm -f src/core/build_conf.goose
+    - make -C src-naati release GOOSE=/usr/local/bin/goose PREFIX=/opt/web CONF_PATH=/opt/web/naati.conf ERROR_LOG_PATH=/dev/null PID_PATH=/tmp/naati.pid CFLAGS_REL="-O3 -flto=thin -fuse-ld=lld -fstack-protector-strong -fstack-clash-protection -ftrivial-auto-var-init=zero -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=3 -fPIE -pie -Wl,-z,relro,-z,now -Wl,-z,noexecstack -Wno-unused-function -Wno-unused-variable"
+    - cp src-naati/build/sbin/nginx-release naati
+
+  binaries:
+    - naati
+
+  static_files:
+    - naati.conf
