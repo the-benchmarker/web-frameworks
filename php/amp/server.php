@@ -10,6 +10,7 @@ use Amp\Http\Server\RequestHandler;
 use Amp\Http\Server\Response;
 use Amp\Http\Server\Router;
 use Amp\Http\Server\SocketHttpServer;
+use Amp\Socket\BindContext;
 use Psr\Log\NullLogger;
 
 $logger = new NullLogger();
@@ -20,7 +21,7 @@ $server = new SocketHttpServer(
     new SocketClientFactory($logger),
 );
 
-$server->expose('0.0.0.0:3000');
+$server->expose('0.0.0.0:3000', (new BindContext)->withTcpNoDelay());
 
 $errorHandler = new DefaultErrorHandler();
 
