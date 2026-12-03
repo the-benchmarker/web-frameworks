@@ -1,5 +1,3 @@
-specs: v1
-
 framework:
   github: laravel/rust
   version: 0.1
