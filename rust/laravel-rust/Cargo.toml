@@ -9,6 +9,17 @@ publish = false
 [lib]
 name = "app"
 
+[profile.release]
+opt-level = 3
+debug = false
+debug-assertions = false
+lto = true
+panic = "abort"
+incremental = false
+codegen-units = 1
+rpath = false
+strip = false
+
 [dependencies]
 laravel-rust = { version = "0.1", features = ["database-postgres", "redis", "sqs"] }
 mimalloc = "0.1"
