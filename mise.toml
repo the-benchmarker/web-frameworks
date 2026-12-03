@@ -1,6 +1,6 @@
 [tools]
 ruby = "latest"
-php = "latest"
+php = "8.5"
 python = "latest"
 deno = "latest"
 java = "latest"
