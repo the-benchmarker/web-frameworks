@@ -53,6 +53,31 @@ providers:
     run:
       - docker run --rm -it --init --network host {{#v2}}--mount type=bind,source="$$(pwd)/deserialization.json",target=/deserialization.json,readonly --mount type=bind,source="$$(pwd)/upload.bin",target=/upload.bin,readonly {{/v2}}{{{cpuset}}}{{#docker_run_options}}{{{docker_run_options}}} {{/docker_run_options}}{{{language}}}.{{{framework}}}.{{{variant}}}
 
+  kiri:
+    build:
+      - cd {{{language}}}/{{{framework}}} && bash ../../.tasks/kiri-build.sh -f {{{manifest}}} -t {{{language}}}.{{{framework}}}.{{{variant}}} . && cd -
+
+    metadata:
+      # On macOS Kiri's host network belongs to its VM, so publish the benchmark
+      # port for the host load generator. On Linux host networking already
+      # exposes the port; publishing it too can occupy the server's socket.
+      - kiri run -td --network host {{{kiri_port_mapping}}}{{{docker_run_options}}} {{#v2}}--mount type=bind,source="$$(pwd)/deserialization.json",target=/deserialization.json,readonly --mount type=bind,source="$$(pwd)/upload.bin",target=/upload.bin,readonly {{/v2}}{{{language}}}.{{{framework}}}.{{{variant}}} > {{{language}}}/{{{framework}}}/cid-{{{variant}}}.txt
+      - echo "127.0.0.1" > {{{language}}}/{{{framework}}}/ip-{{{variant}}}.txt
+
+    clean:
+      - kiri ps -a -q --filter ancestor={{{language}}}.{{{framework}}}.{{{variant}}} | xargs kiri
+        rm -f
+
+    unbuild:
+      - kiri stop `cat {{{language}}}/{{{framework}}}/cid-{{{variant}}}.txt`
+      - echo "**********************************************"
+      - kiri logs `cat {{{language}}}/{{{framework}}}/cid-{{{variant}}}.txt`
+      - echo "**********************************************"
+
+    # Foreground container for local debugging, attached until Ctrl+C.
+    run:
+      - kiri run --rm -it --init --network host {{{kiri_port_mapping}}}{{#v2}}--mount type=bind,source="$$(pwd)/deserialization.json",target=/deserialization.json,readonly --mount type=bind,source="$$(pwd)/upload.bin",target=/upload.bin,readonly {{/v2}}{{#docker_run_options}}{{{docker_run_options}}} {{/docker_run_options}}{{{language}}}.{{{framework}}}.{{{variant}}}
+
   digitalocean:
     build:
       - rm -fr ~/.ssh/known_hosts
