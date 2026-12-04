@@ -1,21 +1,44 @@
 package upload
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"strings"
 
 	"go.laravel.com/web"
 )
 
-// RequireMultipart rejects a request that does not carry a multipart body.
-// The framework reads the body before the route runs, so the media type is
-// checked by middleware to answer 415 instead of a parse error.
+// RequireMultipart rejects a request that does not carry a well-formed
+// multipart body. The framework reads the body before the route runs, and it
+// reads the end of a truncated part as the end of the body, so the body is
+// checked here.
 var RequireMultipart web.Middleware = web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
-	if mediaType(r.Header.Get("Content-Type")) != "multipart/form-data" {
+	contentType := r.Header.Get("Content-Type")
+	if mediaType(contentType) != "multipart/form-data" {
 		return web.Abort(http.StatusUnsupportedMediaType)
+	}
+
+	boundary, ok := boundaryOf(contentType)
+	if !ok {
+		return web.Abort(http.StatusBadRequest)
+	}
+
+	raw, err := io.ReadAll(r.Body)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	// The framework reads the body again, to save the upload in a temporary
+	// file.
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+
+	if !complete(raw, boundary) {
+		return web.Abort(http.StatusBadRequest)
 	}
 
 	return next(r)
@@ -66,6 +89,42 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	return web.JSON(res)
+}
+
+// boundaryOf returns the boundary of a multipart content type.
+func boundaryOf(contentType string) (string, bool) {
+	_, params, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		return "", false
+	}
+
+	boundary, ok := params["boundary"]
+
+	return boundary, ok && boundary != ""
+}
+
+// complete reports whether the body is a whole multipart body. The body
+// has to end with the closing delimiter: the multipart reader returns the
+// same end of file for a part that was cut short, and the framework reads
+// that as a body that ended where it should.
+func complete(raw []byte, boundary string) bool {
+	reader := multipart.NewReader(bytes.NewReader(raw), boundary)
+
+	for {
+		part, err := reader.NextPart()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return false
+		}
+
+		part.Close()
+	}
+
+	closing := []byte("--" + boundary + "--")
+
+	return bytes.HasSuffix(bytes.TrimRight(raw, " \t\r\n"), closing)
 }
 
 // mediaType returns the media type of a content type, without its
