@@ -48,19 +48,18 @@ end
 
 class Users::ShowUser < BaseAction
   get "/user/:id"
-  url UserIdContract
 
   call do
+    input = validate(UserIdContract)
     render_json({id: input.id})
   end
 end
 
 class Serialization < BaseAction
   get "/serialization"
-  query SeedContract, unknown_keys: :reject
 
   call do
-    seed = input.seed
+    seed = validate(SeedContract, strict: true).seed
     render_json(Array.new(100) { {seed: seed} })
   end
 end
