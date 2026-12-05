@@ -9,3 +9,7 @@ framework:
 
   modules:
     - intl
+    - mbstring
+
+  modules_config:
+  - mbstring --disable-mbregex
