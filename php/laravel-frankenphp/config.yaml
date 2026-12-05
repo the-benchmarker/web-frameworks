@@ -1,0 +1,23 @@
+specs: v1
+
+framework:
+  website: laravel.com
+  version: 13.45
+  github: laravel/octane
+
+  engines:
+    - frankenphp
+
+  environment:
+    APP_ENV: production
+    APP_DEBUG: false
+    APP_KEY: base64:txfHNf/SOo222Rm8I39Urb9SmvUy+nuAF98t/ukF0lk=
+    LOG_CHANNEL: "null"
+
+  files:
+    - artisan
+    - public/frankenphp-worker.php
+
+  bootstrap:
+    - mkdir -p bootstrap/cache storage/logs
+    - php artisan config:cache
