@@ -4,7 +4,7 @@ val kotlin_version: String by project
 val logback_version: String by project
 
 plugins {
-    kotlin("jvm") version "2.4.+"
+    kotlin("jvm") version "2.5.+"
     id("io.ktor.plugin") version "3.5.+"
 }
 
