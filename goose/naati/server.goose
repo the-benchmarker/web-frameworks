@@ -22,6 +22,13 @@ import conf.http_conf;
 
 let WB_HEX = "0123456789abcdef";
 
+fn wb_make_cr_bs() -> ByteSet {
+    var m: bool[256] = [false; 256];
+    m[13] = true;
+    return byte_set(m);
+}
+let wb_cr_bs = wb_make_cr_bs();
+
 // Grow-only body staging buffer (safe for json::reader slices under Goose §5.2).
 var wb_body_buf: u8[>..] = [];
 var wb_body_len: i64 = 0;
@@ -403,7 +410,10 @@ fn wb_find_boundary(body: const u8[:], from: i64, bnd: const u8[:]) -> i64 {
     let lim = body.len - need;
     var i = from;
     while i <= lim {
-        if body[i] == 13 && body[i + 1] == 10 && body[i + 2] == '-' && body[i + 3] == '-' {
+        let hit = find_any(body[i..lim + 1], wb_cr_bs);
+        if hit < 0 { return -1; }
+        i += hit;
+        if body[i + 1] == 10 && body[i + 2] == '-' && body[i + 3] == '-' {
             if body[i + 4..i + 4 + bl] == bnd {
                 let a = body[i + 4 + bl];
                 let b = body[i + 5 + bl];
@@ -649,6 +659,68 @@ fn wb_start_body(r: Req&) -> i64 {
     u.phase = UP_IDLE;
     u.module = UM_WBENCH;
     return RC_UPSTREAM;
+}
+
+// ---- zero-alloc fast_dyn HTTP/1.1 entrypoint ----
+// Serves clean GET /user/{id}, GET /serialization?seed=..., and empty POST /user directly through naati's
+// fast_dyn path using Goose's stdlib json serializer. Percent-encoded URIs/queries, invalid inputs, HEAD,
+// and Content-Type validated POSTs (/deserialization, /upload) return false to fall back to wb_handler.
+
+fn wb_fast_dyn(method: i64, uri: const u8[:], args: const u8[:], req_body: const u8[:],
+               out_status: i64&, out_ct: u8[..64]&, out_body: u8[>..<]&) -> bool {
+    if method == M_GET {
+        if uri.len == 14 && uri[..6] == "/user/" {
+            let id = uri[6..14];
+            for i in 8 {
+                let ch = id[i];
+                if ch < '0' || ch > '9' { return false; }
+            }
+            var out: u8[>..] = [];
+            out.push('{');
+            json::format_key(out, "id");
+            json::format_string(out, id);
+            out.push('}');
+            out_status = 200;
+            out_ct.clear();
+            out_ct.append("application/json");
+            out_body.clear();
+            out_body.append(out[..]);
+            return true;
+        }
+        if uri == "/serialization" {
+            if args.len != 13 || args[..5] != "seed=" { return false; }
+            let seed = args[5..13];
+            for i in 8 {
+                let ch = seed[i];
+                if ch < 'a' || ch > 'z' { return false; }
+            }
+            var out: u8[>..] = [];
+            out.push('[');
+            for i in 100 {
+                if i > 0 { out.push(','); }
+                out.push('{');
+                json::format_key(out, "seed");
+                json::format_string(out, seed);
+                out.push('}');
+            }
+            out.push(']');
+            out_status = 200;
+            out_ct.clear();
+            out_ct.append("application/json");
+            out_body.clear();
+            out_body.append(out[..]);
+            return true;
+        }
+        return false;
+    }
+    if method == M_POST && uri == "/user" && req_body.len == 0 {
+        out_status = 200;
+        out_ct.clear();
+        out_ct.append("text/plain");
+        out_body.clear();
+        return true;
+    }
+    return false;
 }
 
 // ---- main location handler ----

@@ -45,12 +45,20 @@ patch_file('src/conf/http_extra.goose', sub {
         or die "http_extra.goose hook failed";
 });
 
+patch_file('src/conf/http_compile.goose', sub {
+    my ($s) = @_;
+    $$s =~ s{let dyn_handler = false;}{let dyn_handler = L.handler == HH_WBENCH;}
+        or die "http_compile.goose fast_dyn hook failed";
+});
+
 patch_file('src/http/hmods.goose', sub {
     my ($s) = @_;
     $$s =~ s{(import http\.hmp4;\n)}{$1import http.wbench;\n}
         or die "hmods.goose import failed";
     $$s =~ s{(if handler == HH_STUB_STATUS \{ return st_handler\(r\); \}\n)}{$1    if handler == HH_WBENCH { return wb_handler(r); }\n}
         or die "hmods.goose dispatch failed";
+    $$s =~ s{(if handler == 0 \{ return false; \}\n    return false;)}{if handler == HH_WBENCH { return wb_fast_dyn(method, uri, args, req_body, out_status, out_ct, out_body); }\n    return false;}
+        or die "hmods.goose fast_dyn dispatch failed";
 });
 
 patch_file('src/upstream/uengine.goose', sub {
