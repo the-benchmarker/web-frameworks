@@ -2,7 +2,7 @@
   "require": {
     "php": "^8.1",
     "ext-json": "@stable",
-    "kuiper/web": "^0.8"
+    "kuiper/web": "^0.9"
   },
   "require-dev": {
     "kuiper/component-installer": "^0.1"
