@@ -28,6 +28,8 @@ opcache.jit_buffer_size=128M
 
 ; see https://github.com/php/php-src/blob/master/php.ini-production
 zend.assertions=-1
+display_errors=Off
+error_reporting=E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED
 EOT
 
 RUN if [ -f php.ini ] ; then \

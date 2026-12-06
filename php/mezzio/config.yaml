@@ -4,6 +4,11 @@ framework:
   website: docs.mezzio.dev
   version: 3.29
 
+  modules_config:
+    - mbstring --disable-mbregex
+  modules:
+    - mbstring
+
   bootstrap:
     - mkdir /usr/src/app/data
     - chmod 777 -R /usr/src/app/data

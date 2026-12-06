@@ -4,6 +4,11 @@ framework:
   website: coresky.net
   version: 0.54
 
+  modules_config:
+    - mbstring --disable-mbregex
+  modules:
+    - mbstring
+
   files:
     - vendor/bin/sky
     - main/config.yaml
@@ -24,3 +29,7 @@ framework:
           fastcgi_param   SCRIPT_FILENAME     $document_root/index.php;
           include fastcgi_params;
       }
+
+language:
+  # CoreSky's error handler fails on PHP 8.6 deprecations during warmup.
+  version: "8.5"

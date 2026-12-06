@@ -11,10 +11,17 @@ framework:
   engines:
     - road-runner
 
+  modules_config:
+    - mbstring --disable-mbregex
+  modules:
+    - mbstring
+
   bootstrap:
     - php public/index.php configure
 
 language:
+  # The protobuf extension used by RoadRunner does not yet compile on PHP 8.6.
+  version: "8.5"
   engines:
     road-runner:
       command: ./rr serve

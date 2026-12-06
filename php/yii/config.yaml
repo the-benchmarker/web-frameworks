@@ -4,5 +4,14 @@ framework:
   website: yiiframework.com
   version: 2.0
 
+  modules_config:
+    - mbstring --disable-mbregex
+  modules:
+    - mbstring
+
   engines:
     - php-fpm
+
+language:
+  # Yii's HTML Purifier dependency does not yet support PHP 8.6.
+  version: "8.5"

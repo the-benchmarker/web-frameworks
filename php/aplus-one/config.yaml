@@ -27,3 +27,7 @@ framework:
     - msgpack/msgpack-php
     - pie-extensions/redis
     - pecl/yaml
+
+language:
+  # igbinary's latest release targets PHP 8.5.
+  version: "8.5"
