@@ -75,6 +75,85 @@ def host_hardware
   { cpus: Etc.nprocessors, memory: memory, cpu_name: cpu_name, os: Etc.uname }
 end
 
+# How far the median server CPU per request of unchanged code may move between
+# two exports before the host is considered different.
+RESULTS_DRIFT_LIMIT = 0.15
+
+# Per framework ("language/label") in a data.json document with symbol keys:
+# version, specs and, per concurrency level, the rate, the server CPU time per
+# request in microseconds and the cores the server was allotted.
+def results_by_framework(data)
+  levels = Hash.new { |h, id| h[id] = Hash.new { |l, level| l[level] = {} } }
+  data[:metrics].each { |m| levels[m[:framework_id]][m[:level]][m[:label].to_sym] = m[:value].to_f }
+
+  data[:frameworks].to_h do |f|
+    measured = levels[f[:id]].filter_map do |level, m|
+      rate = m[:total_requests_per_s]
+      next unless rate&.positive?
+
+      cores = m[:server_cpu_cores]
+      saturation = m[:server_cpu_saturation]
+      [level, { rate: rate,
+                cpu_us: cores&.positive? ? cores / rate * 1_000_000 : nil,
+                allotted: cores&.positive? && saturation&.positive? ? (cores / saturation).round : nil }]
+    end
+    ["#{f[:language]}/#{f[:label]}", { version: f[:version].to_s, specs: f[:specs], levels: measured.to_h }]
+  end
+end
+
+# Why an export should not replace the previous results, as sentences; empty
+# when it can. Both arguments are data.json documents with symbol keys.
+#
+# - Frameworks disappeared: exporting a partial run's database replaces the
+#   whole board with that run.
+# - Servers had different CPU allotments: pinned (SERVER_CPUS) and unpinned
+#   measurements cannot be ranked together.
+# - Unchanged code changed cost. A framework re-measured with the same version
+#   and specs should need the same server CPU per request as before, so when
+#   the median over all of them moves, the host changed. A dearer host is
+#   always reported; a cheaper one only when some frameworks kept their
+#   previous results, because the board would then mix the two hosts.
+def results_problems(previous, current)
+  before = results_by_framework(previous)
+  after = results_by_framework(current)
+  problems = []
+
+  missing = before.keys - after.keys
+  if missing.size > before.size / 10
+    problems << "#{missing.size} of the #{before.size} frameworks in the previous results are missing " \
+                "(#{missing.first(3).join(', ')}, ...)."
+  end
+
+  allotments = after.values.flat_map { |f| f[:levels].values.filter_map { it[:allotted] } }.tally
+  if allotments.size > 1
+    problems << 'Servers ran with different CPU allotments: ' \
+                "#{allotments.sort.map { |cores, n| "#{n} measurements on #{cores} cores" }.join(', ')}."
+  end
+
+  ratios = after.flat_map do |key, now|
+    was = before[key]
+    next [] unless was && was[:levels] != now[:levels]
+    next [] unless was.values_at(:version, :specs) == now.values_at(:version, :specs)
+
+    now[:levels].filter_map do |level, m|
+      old = was[:levels][level]
+      m[:cpu_us] / old[:cpu_us] if m[:cpu_us] && old && old[:cpu_us]
+    end
+  end
+  return problems if ratios.size < 10
+
+  sorted = ratios.sort
+  drift = ((sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2) - 1
+  carried = after.count { |key, f| before[key] && before[key][:levels] == f[:levels] }
+  if drift > RESULTS_DRIFT_LIMIT || (drift < -RESULTS_DRIFT_LIMIT && carried.positive?)
+    problems << format('Frameworks re-measured with unchanged code need %<pct>+.0f%% server CPU per request ' \
+                       '(median of %<n>d measurements)%<mix>s.',
+                       pct: drift * 100, n: ratios.size,
+                       mix: carried.positive? ? ", while #{carried} others keep their previous results" : '')
+  end
+  problems
+end
+
 def normalize_shell(shell)
   shell
     .gsub(/\\\s*\n/, " ") # escape newlines
