@@ -1,8 +1,8 @@
 plugins {
 	id("org.springframework.boot") version "4.2.+"
 	id("io.spring.dependency-management") version "+"
-	kotlin("jvm") version "2.4.+"
-	kotlin("plugin.spring") version "2.4.+"
+	kotlin("jvm") version "2.5.+"
+	kotlin("plugin.spring") version "2.5.+"
 }
 
 group = "benchmark.spring-boot"
