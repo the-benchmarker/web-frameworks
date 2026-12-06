@@ -22,15 +22,12 @@ framework:
     APP_ENV: production
     APP_DEBUG: false
     APP_KEY: base64:txfHNf/SOo222Rm8I39Urb9SmvUy+nuAF98t/ukF0lk=
+    LOG_CHANNEL: "null"
 
   files:
     - artisan
     - bin/laravels
 
   bootstrap:
-    - composer install --no-dev --prefer-dist --classmap-authoritative
-    - composer dumpautoload -o
-    - mkdir bootstrap/cache
-    - mkdir storage
+    - mkdir -p bootstrap/cache storage
     - php artisan config:cache
-    - php artisan route:cache

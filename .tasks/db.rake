@@ -161,6 +161,18 @@ namespace :db do
       hardware: host_hardware
     )
 
+    # Refuse to replace results that this export cannot sit next to (see
+    # results_problems): a partial board, a pinned/unpinned mix, a changed host.
+    if File.exist?('data.json') && ENV['ACCEPT_RESULTS'] != '1'
+      problems = results_problems(JSON.load_file('data.json', symbolize_names: true),
+                                  JSON.parse(data.to_json, symbolize_names: true))
+      unless problems.empty?
+        abort "data.json was not written:\n#{problems.map { "  - #{it}" }.join("\n")}\n" \
+              'Re-run the affected frameworks on the same host and settings, or set ACCEPT_RESULTS=1 ' \
+              'when the change is intended (for example a harness change).'
+      end
+    end
+
     File.write('data.json', JSON.pretty_generate(data))
     File.write('data.min.json', data.to_json)
   end
