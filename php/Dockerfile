@@ -2,7 +2,7 @@
 FROM php:{{language.version}}-fpm
 {{/language.version}}
 {{^language.version}}
-FROM php:8.5-fpm
+FROM php:8.6-fpm
 {{/language.version}}
 
 RUN apt-get -qq update && \
@@ -35,7 +35,11 @@ RUN if [ -f php.ini ] ; then \
 
 WORKDIR /usr/src/app
 
-RUN docker-php-ext-install zip {{#modules}}{{{.}}} {{/modules}}
+{{#modules_config}}
+  RUN docker-php-ext-configure {{{.}}}
+{{/modules_config}}
+RUN docker-php-ext-install zip {{#modules}} {{{.}}}{{/modules}}
+
 COPY --from=composer/composer:latest-bin --link /composer /usr/local/bin/composer
 COPY --from=ghcr.io/php/pie:bin /pie /usr/bin/pie
 
