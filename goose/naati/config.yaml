@@ -27,7 +27,7 @@ framework:
     - zlib1g
 
   download:
-    - wget -q https://codeload.github.com/malotho/naati/tar.gz/refs/tags/v0.1.4 -O naati.tar.gz
+    - wget -q https://codeload.github.com/malotho/naati/tar.gz/refs/tags/v0.1.8 -O naati.tar.gz
     - mkdir src-naati && tar xzf naati.tar.gz -C src-naati --strip-components=1
 
   build:
