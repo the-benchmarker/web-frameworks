@@ -68,7 +68,7 @@ make -f ruby/rails/.Makefile test
 
 The generated commands use the workloads selected by the config. The contract
 runner reads the framework config and executes the matching Gherkin features
-with Cucumber. Repository unit tests run separately with `bundle exec rspec spec`. v2 fixture mounts are included only for `specs: v2`.
+with Cucumber. Repository unit tests run separately with `bundle exec rspec .spec`. v2 fixture mounts are included only for `specs: v2`.
 Request bodies and varying inputs are controlled by Lua scripts in
 [`.load_scripts/`](.load_scripts/), shared by warmup and both measurement
 passes. Deserialization has no query parameters or seed: its JSON body contains
@@ -154,7 +154,7 @@ bundle exec rake config
 Run the helper tests and check language version metadata with:
 
 ```bash
-bundle exec rspec spec
+bundle exec rspec .spec
 ruby .github/scripts/sync-language-versions.rb --check
 ```
 
@@ -218,6 +218,9 @@ The load generator runs closed-loop over keep-alive connections: every connectio
 - `LATENCY_RATE` adds a second pass per route at a fixed request rate. The closed-loop run reports throughput and latency at saturation; this pass reports latency at a defined load, with coordinated-omission correction. `LATENCY_RATE=50%` uses half of each framework's own closed-loop rate, so every framework is measured inside what it can sustain; `LATENCY_RATE=20000` uses the same absolute rate for all. The results land in `<route>_latency.json` and are imported as `latency_at_rate_*` metrics, separate from the headline rate. It doubles the collect time and is off by default.
 
 Every `collect` run also writes `.results/<concurrency>/saturation.json`: the share of its allotted CPU the server actually used, and the number of cores it kept busy. Once results are exported to `data.json`, `bundle exec rake db:check_saturation` lists the runs where the server stayed below 50%, which for a multi-core server means something else, usually the load generator, was the bottleneck and the number does not describe the framework. Read the share together with the cores: a single-threaded server pegging one core of sixteen shows a 6% share while being bound on that core.
+
+`db:raw_export` compares a new export with the `data.json` it replaces and writes nothing when the two cannot share a board: more than a tenth of the frameworks missing, servers given different CPU allotments (pinned and unpinned), or frameworks re-measured with unchanged code needing more than 15% more or less server CPU per request than before. A cheaper host passes when every framework was re-measured. Set `ACCEPT_RESULTS=1` when the change is intended, for example after a harness change.
+
 Create a matching `.results/<concurrency>` directory for every configured concurrency level before collecting results; the batch runner does this automatically for its predefined levels.
 
 > [!CAUTION]
