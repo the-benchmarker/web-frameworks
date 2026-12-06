@@ -15,7 +15,7 @@ other framework explicitly selects v1 and runs only the v1 suite.
 Run `bundle exec rake config` to generate commands.
 The generated test target runs `bundle exec ruby .spec/run.rb`; it reads the
 framework config and runs the selected Gherkin features with Cucumber.
-Repository unit tests live in `spec/` and run with `bundle exec rspec spec`. v2-only tests,
+Repository unit tests live in `.spec/` and run with `bundle exec rspec .spec`. v2-only tests,
 workloads, and fixture mounts are skipped unless `specs: v2` is present.
 Route definitions live in [`.tasks/workloads.rb`](.tasks/workloads.rb), and
 request fixtures live at the repository root.
