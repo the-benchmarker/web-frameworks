@@ -7,8 +7,10 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 fn main() -> ExitCode {
     if std::env::args_os().len() <= 1 {
         let exe = std::env::current_exe().unwrap();
+        let host = std::env::var("HOST").unwrap_or_else(|_| "0.0.0.0".into());
+        let port = std::env::var("PORT").unwrap_or_else(|_| "3000".into());
         let status = std::process::Command::new(exe)
-            .args(["serve", "--host", "0.0.0.0", "--port", "3000"])
+            .args(["serve", "--quiet", "--host", &host, "--port", &port])
             .status()
             .unwrap();
         ExitCode::from(status.code().unwrap_or(1) as u8)

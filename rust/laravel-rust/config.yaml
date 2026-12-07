@@ -6,3 +6,6 @@ environment:
   APP_ENV: production
   APP_URL: http://127.0.0.1:3000
   APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+  PORT: "3000"
+  RUST_LOG: "off"
+  LOG_CHANNEL: "null"

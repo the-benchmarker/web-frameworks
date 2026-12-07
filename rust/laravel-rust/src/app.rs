@@ -8,8 +8,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_routing(|routing, _| {
             routing
                 .api_prefix("")
-                .api(routes::web::routes)
-                .health("/up");
+                .api(routes::web::routes);
         })
 }
 
