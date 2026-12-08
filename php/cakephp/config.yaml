@@ -6,6 +6,11 @@ framework:
 
   build_deps:
     - libicu-dev
+    - libonig-dev
 
   modules:
     - intl
+    - mbstring
+
+  modules_config:
+  - mbstring --disable-mbregex

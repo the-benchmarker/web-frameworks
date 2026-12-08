@@ -11,6 +11,8 @@ framework:
     - workerman
 
 language:
+  # phpredis does not yet compile against PHP 8.6.
+  version: "8.5"
   engines:
     workerman:
       command: php vendor/bin/imi-workerman workerman/start

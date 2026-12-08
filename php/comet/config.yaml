@@ -4,6 +4,14 @@ framework:
   github: gotzmann/comet
   version: 2.7
 
+  build_deps:
+    - libonig-dev
+
+  modules_config:
+    - mbstring --disable-mbregex
+  modules:
+    - mbstring
+
   engines:
     - workerman
 
