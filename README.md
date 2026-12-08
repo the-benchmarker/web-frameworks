@@ -189,6 +189,28 @@ bundle exec rake config
 
 Then run the same `collect` target. Route entries use the `METHOD:/path` form.
 
+Docker is the default container provider. To generate Makefiles that invoke
+[Kiri](https://runkiri.com) instead, install and start Kiri, then generate them
+with:
+
+```bash
+PROVIDER=kiri bundle exec rake config
+```
+
+The generated build, run, clean, teardown, and CPU-sampling commands use
+Kiri's CLI. Kiri does not support `--cpuset-cpus`, so its generated commands
+omit `SERVER_CPUS` pinning. Run `bundle exec rake config` again to regenerate
+the default Docker commands.
+
+On Linux, Kiri builds use a dedicated `web-frameworks-kiri` Buildx builder
+with host networking for both the builder and build steps. This avoids DNS
+timeouts when the host restricts forwarding from Kiri's bridge. The builder
+is created automatically and reused without changing your selected builder.
+Build results are explicitly loaded into Kiri so the subsequent run can find
+the image.
+Linux runs also omit port publishing with host networking to avoid binding
+the server's port twice.
+
 The load generator runs closed-loop over keep-alive connections: every connection sends its next request as soon as the previous response arrives, so the reported rate is the framework's sustained throughput for the whole run. Three more variables control where that work runs:
 
 - `THREADS` sets how many load threads zrk uses. It defaults to the cores in `LOAD_CPUS`, or every host core when unset. zrk's own default of 2 threads is far too few to saturate a fast server.

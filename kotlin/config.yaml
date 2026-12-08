@@ -2,7 +2,7 @@ language:
   version: '2.4'
 
   java:
-    version: '26.0'
+    version: '27.0'
 
   files:
     - "**/*.gradle"
