@@ -79,7 +79,10 @@ function uploadedFile(body, boundary) {
 export function createApp() {
   return server()
     .get('/', staticResponse())
-    .get('/user/:id', (c) => (ID.test(c.params.id) ? json(c, `{"id":"${c.params.id}"}`) : fail(c, 400)))
+    .get('/user/:id', (c) => {
+      const { id } = c.params;
+      return ID.test(id) ? { id } : fail(c, 400);
+    })
     .post('/user', staticResponse())
     .get('/serialization', RAW, (c) => {
       const seed = seedOf(c.request.url);
