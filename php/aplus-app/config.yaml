@@ -27,12 +27,13 @@ framework:
     - gd
 
   extensions:
-    - pie-extensions/igbinary
+    # 3.2.16 includes a header removed in PHP 8.5.
+    - pie-extensions/igbinary:3.2.17RC1
     - php-memcached/php-memcached
     - msgpack/msgpack-php
     - pie-extensions/redis
     - pecl/yaml
 
 language:
-  # igbinary's latest release targets PHP 8.5.
+  # igbinary 3.2.17RC1 does not compile with PHP 8.6.
   version: "8.5"
