@@ -29,6 +29,9 @@ apply to v2. New implementations should implement this version.
 Performance measurements use dynamic routing, JSON serialization, JSON
 deserialization, and multipart uploads. `GET /` and `POST /user` are required
 for correctness but are excluded from the default v2 performance workloads.
+Until every implementation uses v2, all implementations are measured on
+`GET /` and `POST /user` only, the routes that v1 and v2 answer the same way
+(see [Measured routes](README.md#measured-routes)).
 
 ## Runtime requirements
 
