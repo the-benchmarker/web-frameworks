@@ -13,3 +13,6 @@ framework:
   modules:
     - sodium
     - sockets
+language:
+  # The protobuf extension used by RoadRunner does not yet compile on PHP 8.6.
+  version: "8.5"

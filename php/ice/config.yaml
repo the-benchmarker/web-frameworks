@@ -20,3 +20,7 @@ framework:
         fastcgi_param   SCRIPT_FILENAME         $document_root/index.php;
         include fastcgi_params;
       }
+
+language:
+  # Ice's generated extension does not yet compile against PHP 8.6.
+  version: "8.5"

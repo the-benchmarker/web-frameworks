@@ -9,9 +9,14 @@ framework:
 
   build_deps:
     - libicu-dev
+    - libonig-dev
+
+  modules_config:
+    - mbstring --disable-mbregex
 
   modules:
     - intl
+    - mbstring
 
   environment:
     CI_ENVIRONMENT: production
