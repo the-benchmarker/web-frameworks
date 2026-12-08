@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "hono": "~4.13.0",
-    "@hono/node-server": "*"
+    "@hono/node-server": "*",
+    "@mjackson/multipart-parser": "~0.10.1"
   }
 }

@@ -1,5 +1,6 @@
 {
   "imports": {
-    "@hono/hono": "jsr:@hono/hono@^4.13.0"
+    "@hono/hono": "jsr:@hono/hono@^4.13.0",
+    "@mjackson/multipart-parser": "npm:@mjackson/multipart-parser@~0.10.1"
   }
 }
