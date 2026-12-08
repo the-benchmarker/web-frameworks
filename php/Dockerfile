@@ -37,14 +37,10 @@ RUN if [ -f php.ini ] ; then \
 
 WORKDIR /usr/src/app
 
-{{#modules_config}}
-  RUN docker-php-ext-configure {{{.}}}
-{{/modules_config}}
-
-RUN docker-php-ext-install zip 
-{{#modules}}
-  RUN docker-php-ext-install {{{.}}} 
-{{/modules}}
+# Install extensions together so docker-php-ext-install does not delete the
+# configured PHP source tree before the remaining extensions are built.
+RUN {{#modules_config}}docker-php-ext-configure {{{.}}} && \
+  {{/modules_config}}docker-php-ext-install zip{{#modules}} {{{.}}}{{/modules}}
 COPY --from=composer/composer:latest-bin --link /composer /usr/local/bin/composer
 COPY --from=ghcr.io/php/pie:bin /pie /usr/bin/pie
 

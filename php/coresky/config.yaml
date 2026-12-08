@@ -4,6 +4,9 @@ framework:
   website: coresky.net
   version: 0.54
 
+  build_deps:
+    - libonig-dev
+
   modules_config:
     - mbstring --disable-mbregex
   modules:

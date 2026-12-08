@@ -75,6 +75,7 @@ language:
         - sockets
       deps:
         - libssl-dev
+        - libonig-dev
       command: php vendor/bin/cluster --workers $(nproc) --log error server.php
 
 framework:

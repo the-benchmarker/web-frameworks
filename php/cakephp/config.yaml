@@ -6,6 +6,7 @@ framework:
 
   build_deps:
     - libicu-dev
+    - libonig-dev
 
   modules:
     - intl

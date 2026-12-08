@@ -4,6 +4,9 @@ framework:
   website: yiiframework.com
   version: 2.0
 
+  build_deps:
+    - libonig-dev
+
   modules_config:
     - mbstring --disable-mbregex
   modules:

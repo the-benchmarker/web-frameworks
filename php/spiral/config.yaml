@@ -11,6 +11,9 @@ framework:
   engines:
     - road-runner
 
+  build_deps:
+    - libonig-dev
+
   modules_config:
     - mbstring --disable-mbregex
   modules:
