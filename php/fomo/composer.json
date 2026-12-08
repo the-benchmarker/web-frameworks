@@ -14,8 +14,10 @@
       "email": "faramarzii.amir@gmail.com"
     }
   ],
+  "_comment": "Fomo requires PHPMailer 6, whose releases have security advisories. The benchmark does not send mail.",
   "require": {
-    "fomo/framework": "~2.4.0"
+    "fomo/framework": "~2.4.0",
+    "phpmailer/phpmailer": "7.5.0 as 6.12.0"
   },
   "autoload": {
     "psr-4": {
