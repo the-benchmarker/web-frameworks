@@ -1,6 +1,6 @@
-FROM gradle:9-jdk26 AS build
+FROM gradle:9-jdk27 AS build
 
-ENV ORG_GRADLE_PROJECT_jvmTarget=26
+ENV ORG_GRADLE_PROJECT_jvmTarget=27
 
 WORKDIR /usr/src/app
 
@@ -11,7 +11,7 @@ WORKDIR /usr/src/app
 RUN gradle build
 
 
-FROM eclipse-temurin:26-jre
+FROM eclipse-temurin:27-jre
 
 WORKDIR /usr/src/app
 

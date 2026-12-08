@@ -27,7 +27,7 @@ framework:
     APP_KEY: base64:txfHNf/SOo222Rm8I39Urb9SmvUy+nuAF98t/ukF0lk=
 
   bootstrap:
-    - mkdir storage
+    - mkdir -p storage
 
   files:
     - artisan
