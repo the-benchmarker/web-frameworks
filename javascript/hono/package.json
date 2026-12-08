@@ -1,7 +1,6 @@
 {
   "dependencies": {
-    "hono": "~4.13.0",
-    "@mjackson/multipart-parser": "~0.10.1"
+    "hono": "~4.13.0"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4"

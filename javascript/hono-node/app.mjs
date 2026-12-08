@@ -1,6 +1,8 @@
-import { parseMultipartRequest } from '@mjackson/multipart-parser';
+import Busboy from 'busboy';
 import { Hono } from 'hono';
 import { serve } from '@hono/node-server';
+import { createHash } from 'node:crypto';
+import { Readable } from 'node:stream';
 
 const app = new Hono();
 app.onError((_error, c) => c.body(null, 500));
@@ -53,24 +55,42 @@ app.post('/upload', async (c) => {
   const type = (c.req.header('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
   if (type !== 'multipart/form-data') return c.body(null, 415);
 
-  let bytes;
+  const hash = createHash('sha256');
+  let firstByte = null;
+  let lastByte = null;
   try {
-    // Native FormData parsers differ across runtimes on malformed and valid uploads.
-    for await (const part of parseMultipartRequest(c.req.raw, { maxFileSize: Infinity })) {
-      if (part.name !== 'file' || part.filename === '') continue;
-      if (bytes !== undefined || part.filename === undefined) return c.body(null, 400);
-      bytes = new Uint8Array(part.bytes);
-    }
+    const parser = Busboy({ headers: { 'content-type': c.req.header('content-type') } });
+    let found = false;
+    let invalid = false;
+    await new Promise((resolve, reject) => {
+      parser.on('field', (name) => { if (name === 'file') invalid = true; });
+      parser.on('file', (name, stream, info) => {
+        stream.on('error', reject);
+        if (name !== 'file' || info.filename === undefined) return stream.resume();
+        if (found) {
+          invalid = true;
+          return stream.resume();
+        }
+        found = true;
+        stream.on('data', (chunk) => {
+          if (chunk.length === 0) return;
+          if (firstByte === null) firstByte = chunk[0];
+          lastByte = chunk[chunk.length - 1];
+          hash.update(chunk);
+        });
+      });
+      parser.on('error', reject);
+      parser.on('finish', resolve);
+      Readable.from(c.req.raw.body).on('error', reject).pipe(parser);
+    });
+    if (invalid || !found) return c.body(null, 400);
   } catch {
     return c.body(null, 400);
   }
-  if (bytes === undefined) return c.body(null, 400);
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  const checksum = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
   return c.json({
-    first_byte: bytes.length ? bytes[0] : null,
-    last_byte: bytes.length ? bytes[bytes.length - 1] : null,
-    checksum,
+    first_byte: firstByte,
+    last_byte: lastByte,
+    checksum: hash.digest('hex'),
   });
 });
 

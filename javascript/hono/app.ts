@@ -1,4 +1,3 @@
-import { parseMultipartRequest } from '@mjackson/multipart-parser';
 import { Hono } from 'hono';
 import { serve } from 'bun';
 
@@ -54,11 +53,12 @@ app.post('/upload', async (c) => {
 
   let bytes: Uint8Array<ArrayBuffer> | undefined;
   try {
-    // Native FormData parsers differ across runtimes on malformed and valid uploads.
-    for await (const part of parseMultipartRequest(c.req.raw, { maxFileSize: Infinity })) {
-      if (part.name !== 'file' || part.filename === '') continue;
-      if (bytes !== undefined || part.filename === undefined) return c.body(null, 400);
-      bytes = new Uint8Array(part.bytes);
+    const form = await c.req.raw.formData();
+    for (const part of form.getAll('file')) {
+      // Bun represents an unselected file with an undefined name.
+      if (part instanceof File && !part.name) continue;
+      if (bytes !== undefined || !(part instanceof File)) return c.body(null, 400);
+      bytes = new Uint8Array(await part.arrayBuffer());
     }
   } catch {
     return c.body(null, 400);
