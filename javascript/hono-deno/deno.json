@@ -1,5 +1,5 @@
 {
   "imports": {
-    "@hono/hono": "jsr:@hono/hono@^4.13.0"
+    "@hono/hono": "jsr:@hono/hono@^5.0.0"
   }
 }
