@@ -2,7 +2,7 @@ specs: v1
 
 framework:
   website: metacpan.org/dist/Feersum
-  version: 1.509
+  version: 1.511
 
   bin_deps:
     - ragel
