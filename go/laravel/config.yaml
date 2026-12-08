@@ -1,0 +1,7 @@
+framework:
+  website: laravel.com/go
+  version: 0.2
+
+  environment:
+    SERVER_HOST: 0.0.0.0
+    SERVER_PORT: 3000

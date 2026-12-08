@@ -14,7 +14,7 @@ jobs:
           ruby-version: "4.0.10"
           bundler-cache: true
       - name: Test repository helpers and contract selection
-        run: bundle exec rspec spec
+        run: bundle exec rspec .spec
       - name: Validate both Gherkin suites
         run: bundle exec cucumber --publish-quiet --require .spec/support --require .spec/step_definitions .spec/v1 .spec/v2 --dry-run
 

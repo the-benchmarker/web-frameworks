@@ -18,10 +18,12 @@ require 'json'
 require 'optparse'
 require 'fileutils'
 require 'etc'
+require 'shellwords'
 
 options = {}
 OptionParser.new do |opts|
   opts.on('--cid PATH', 'Path to container ID file') { |v| options[:cid] = v }
+  opts.on('--container-cli NAME', %w[docker kiri], 'Container CLI (default: docker)') { |v| options[:container_cli] = v }
   opts.on('--state PATH', 'Path to the bracket state file') { |v| options[:state] = v }
   opts.on('--out PATH', 'Where to write the result (stop only)') { |v| options[:out] = v }
   opts.on('--cores N', Float, 'Cores the server container was given') { |v| options[:cores] = v }
@@ -34,19 +36,24 @@ raise '--state is required' unless options[:state]
 raise 'one of --start / --stop is required' unless options[:start] || options[:stop]
 
 CONTAINER_ID = File.read(options[:cid]).strip
+CONTAINER_CLI = options.fetch(:container_cli, 'docker')
+
+def container_exec(command)
+  `#{CONTAINER_CLI} exec #{Shellwords.escape(CONTAINER_ID)} #{command} 2>/dev/null`
+end
 
 # Cumulative CPU microseconds burned by the container, or nil when the counter
 # cannot be read (cgroup layout differences, container already gone). A probe
 # that cannot measure must not fabricate a verdict - callers treat nil as
 # "unknown" rather than as zero.
 def cpu_usec
-  v2 = `docker exec #{CONTAINER_ID} cat /sys/fs/cgroup/cpu.stat 2>/dev/null`
+  v2 = container_exec('cat /sys/fs/cgroup/cpu.stat')
   if (m = v2.match(/^usage_usec\s+(\d+)/))
     return m[1].to_i
   end
 
   # cgroup v1 reports nanoseconds in a different file.
-  v1 = `docker exec #{CONTAINER_ID} cat /sys/fs/cgroup/cpuacct/cpuacct.usage 2>/dev/null`.strip
+  v1 = container_exec('cat /sys/fs/cgroup/cpuacct/cpuacct.usage').strip
   return v1.to_i / 1000 if v1.match?(/\A\d+\z/)
 
   nil
@@ -58,13 +65,13 @@ end
 # makes a busy server look idle. Ask the container itself.
 def container_cores
   # A hard quota (--cpus) is the tightest bound when present.
-  quota = `docker exec #{CONTAINER_ID} cat /sys/fs/cgroup/cpu.max 2>/dev/null`.strip
+  quota = container_exec('cat /sys/fs/cgroup/cpu.max').strip
   if (m = quota.match(/\A(\d+)\s+(\d+)\z/))
     return m[1].to_f / m[2].to_i
   end
 
   # Otherwise the CPUs visible to the container (honours --cpuset-cpus).
-  n = `docker exec #{CONTAINER_ID} nproc 2>/dev/null`.strip
+  n = container_exec('nproc').strip
   return n.to_f if n.match?(/\A\d+\z/)
 
   nil

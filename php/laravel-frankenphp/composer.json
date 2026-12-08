@@ -1,0 +1,19 @@
+{
+  "$schema": "https://getcomposer.org/schema.json",
+  "require": {
+    "php": "^8.3",
+    "laravel/framework": "~13.45.0",
+    "laravel/octane": "^2.26"
+  },
+  "autoload": {
+    "psr-4": {
+      "App\\": "app/"
+    }
+  },
+  "config": {
+    "optimize-autoloader": true,
+    "sort-packages": true
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}
