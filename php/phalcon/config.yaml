@@ -5,7 +5,10 @@ reviewers:
 
 framework:
   website: phalcon.io
-  version: 6.0.0
+  version: 5.23
+
+  extensions:
+    - phalcon/cphalcon
 
   nginx_conf:
     - |
