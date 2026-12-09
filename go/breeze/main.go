@@ -2,13 +2,14 @@ package main
 
 import (
 	"runtime"
-
+	"runtime/debug"
 	"github.com/nelthaarion/breeze/v2"
 )
 
 func main() {
+	debug.SetGCPercent(800)
 	router := breeze.NewRouter()
-
+	
 	router.Handle(breeze.GET, "/", func(ctx *breeze.Context) error {
 		return ctx.WriteString("")
 	})
