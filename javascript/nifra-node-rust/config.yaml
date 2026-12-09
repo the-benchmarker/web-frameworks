@@ -1,0 +1,8 @@
+specs: v2
+
+framework:
+  website: nifra.dev
+  version: 5.18
+
+  engines:
+    - node
