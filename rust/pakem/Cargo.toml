@@ -16,7 +16,7 @@ rpath = false
 strip = false
 
 [dependencies]
-pakem = { version = "1.5.2", default-features = false, features = ["lite", "multipart"] }
+pakem = { version = "1.5", default-features = false, features = ["lite", "multipart"] }
 axum = { version = "0.8", features = ["multipart"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 serde = { version = "1", features = ["derive"] }
