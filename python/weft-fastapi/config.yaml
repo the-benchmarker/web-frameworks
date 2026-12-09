@@ -2,7 +2,7 @@ specs: v1
 
 framework:
   website: fastapi.tiangolo.com
-  version: 0.165
+  version: 0.166
 
   engines:
     - weft
