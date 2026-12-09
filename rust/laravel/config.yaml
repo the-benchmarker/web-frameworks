@@ -1,11 +1,12 @@
 framework:
   github: laravel/rust
-  version: 0.2
+  version: 0.3
 
 environment:
   APP_ENV: production
   APP_URL: http://127.0.0.1:3000
   APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
   PORT: "3000"
+  SESSION_DRIVER: "memory"
   RUST_LOG: "off"
   LOG_CHANNEL: "null"
