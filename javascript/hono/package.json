@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "hono": "~4.13.0"
+    "hono": "~5.0.0"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4"
