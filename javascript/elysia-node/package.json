@@ -1,7 +1,7 @@
 {
   "dependencies": {
     "@elysiajs/node": "^1.4.0",
-    "busboy": "~1.6.0",
+    "@fastify/busboy": "~3.2.7",
     "elysia": "~1.4.0"
   }
 }

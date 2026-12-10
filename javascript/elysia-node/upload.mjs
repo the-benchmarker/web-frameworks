@@ -1,8 +1,13 @@
-import Busboy from 'busboy';
+import Busboy from '@fastify/busboy';
 import { createHash } from 'node:crypto';
 
 export async function summarizeUpload(source, contentType) {
-  const parser = Busboy({ headers: { 'content-type': contentType } });
+  const parser = new Busboy({
+    headers: { 'content-type': contentType },
+    preservePath: true,
+    // A filename is the discriminator. An octet-stream field can still lack one.
+    isPartAFile: (_name, _type, filename) => filename !== undefined,
+  });
   const hash = createHash('sha256');
   let found = false;
   let repeatedOrText = false;
@@ -13,10 +18,10 @@ export async function summarizeUpload(source, contentType) {
     parser.on('field', (name) => {
       if (name === 'file') repeatedOrText = true;
     });
-    parser.on('file', (name, stream, { filename }) => {
+    parser.on('file', (name, stream, filename) => {
       stream.once('error', reject);
-      // Busboy omits the name for an unselected file input.
-      if (name !== 'file' || !filename) {
+      // An empty filename is an unselected file input.
+      if (name !== 'file' || filename === '') {
         stream.resume();
         return;
       }
@@ -27,6 +32,7 @@ export async function summarizeUpload(source, contentType) {
       }
       found = true;
       stream.on('data', (chunk) => {
+        if (chunk.length === 0) return;
         if (firstByte === null) firstByte = chunk[0];
         lastByte = chunk[chunk.length - 1];
         hash.update(chunk);
