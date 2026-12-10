@@ -13,4 +13,4 @@ framework:
     - mbstring
 
   modules_config:
-  - mbstring --disable-mbregex
+    - mbstring --disable-mbregex
