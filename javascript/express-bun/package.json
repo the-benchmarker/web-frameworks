@@ -1,7 +1,7 @@
 {
   "type": "module",
   "dependencies": {
-    "busboy": "~1.6.0",
+    "@fastify/busboy": "~3.2.7",
     "express": "~5.3.0"
   }
 }
