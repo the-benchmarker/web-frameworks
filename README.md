@@ -64,7 +64,9 @@ make -f ruby/rails/.Makefile test
 ```
 
 The contract runner reads the framework config and executes the matching
-Gherkin features with Cucumber. Repository unit tests run separately with `bundle exec rspec .spec`. v2 fixture mounts are included only for `specs: v2`.
+Gherkin features with Cucumber. Repository unit tests run separately with
+`bundle exec rspec .spec`. V2 fixture mounts are included when the selected
+contract is v2, including when `specs` is omitted.
 Request bodies and varying inputs are controlled by Lua scripts in
 [`.load_scripts/`](.load_scripts/), shared by warmup and both measurement
 passes. Deserialization has no query parameters or seed: its JSON body contains

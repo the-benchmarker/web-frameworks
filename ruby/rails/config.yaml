@@ -1,5 +1,3 @@
-specs: v2
-
 language:
   engines:
     falcon:

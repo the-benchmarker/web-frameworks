@@ -7,16 +7,15 @@ methodology, and documentation are welcome.
 
 Every implementation listens on port `3000`. The v1 contract checks
 `GET /`, `GET /user/0`, and `POST /user`. The six-route stateless v2 workload
-and exact responses are defined in [SCENARIO.md](SCENARIO.md). Set a top-level
-`specs: v2` in the framework's `config.yaml` to enable v2; omission or
-`specs: v1` selects v1.
-Rails selects v2 workloads and is checked against both contract suites. Every
-other framework explicitly selects v1 and runs only the v1 suite.
+and exact responses are defined in [SCENARIO.md](SCENARIO.md). The default is
+v2; set a top-level `specs: v1` in the framework's `config.yaml` to select the
+legacy contract. Each framework runs the selected contract suite.
 Run `bundle exec rake config` to generate commands.
 The generated test target runs `bundle exec ruby .spec/run.rb`; it reads the
 framework config and runs the selected Gherkin features with Cucumber.
-Repository unit tests live in `.spec/` and run with `bundle exec rspec .spec`. v2-only tests,
-workloads, and fixture mounts are skipped unless `specs: v2` is present.
+Repository unit tests live in `.spec/` and run with `bundle exec rspec .spec`.
+V2 fixture mounts are included when the selected contract is v2. Both versions
+currently use the same measured workloads.
 Route definitions live in [`.tasks/workloads.rb`](.tasks/workloads.rb), and
 request fixtures live at the repository root.
 Warmup and collection run every selected route separately. Compare frameworks
@@ -93,9 +92,9 @@ Dockerfiles, before framework files. `bundle exec rake config` copies the
 fixture into each Docker build context.
 
 Add a target for the implementation in `Makefile` and `neph.yaml`, and its
-repository metadata in `benchmarker.cr`. New implementations default to v1. When
-migrating to v2, set `specs: v2`, and verify every route
-over HTTP against the framework's Docker container.
+repository metadata in `benchmarker.cr`. New implementations must implement the
+default v2 contract. Verify every route over HTTP against the framework's Docker
+container.
 
 ## Running in Docker
 
