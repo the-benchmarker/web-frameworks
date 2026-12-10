@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "@nifrajs/core": "~5.18.0",
+    "@nifrajs/core": "~5.19.0",
     "@nifrajs/node": "~5.18.0"
   }
 }
