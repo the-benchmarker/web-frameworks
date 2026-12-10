@@ -1,0 +1,12 @@
+specs: v2
+
+reviewers:
+  - AlphaJack
+
+framework:
+  github: AlphaJack/honig
+  version: "0.0.4"
+  build_deps:
+    - cmake
+    - g++
+    - make
