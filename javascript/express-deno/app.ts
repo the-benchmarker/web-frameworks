@@ -74,4 +74,4 @@ app.use((error, _req, res, _next) => {
   res.status(error.status ?? 500).end();
 });
 
-app.listen(3000);
+app.listen({ port: 3000, host: '0.0.0.0', reusePort: true });
