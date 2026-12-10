@@ -4,6 +4,7 @@
     "build": "nitro build"
   },
   "dependencies": {
+    "busboy": "~1.6.0",
     "nitropack": "~2.14.0"
   }
 }
