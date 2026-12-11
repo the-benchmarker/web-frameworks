@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-use kuiper\swoole\Application;
+use kuiper\runtime\MappedRequestHandler;
+use Psr\Container\ContainerInterface;
 
-define('APP_PATH', dirname(__DIR__));
+require_once dirname(__DIR__).'/vendor/autoload_runtime.php';
 
-require APP_PATH.'/vendor/autoload.php';
-
-Application::run();
+return static function (ContainerInterface $container): MappedRequestHandler {
+    return $container->get(MappedRequestHandler::class);
+};
