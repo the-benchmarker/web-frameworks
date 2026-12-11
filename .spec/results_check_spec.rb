@@ -57,7 +57,15 @@ RSpec.describe 'results_problems' do
       row[4] = 6.0
     end
     expect(results_problems(previous, results_doc(*rows)))
-      .to include(match(/need -\d+% server CPU per request .* while 15 others keep their previous results/))
+      .to include(match(/need -\d+% server CPU per request .* while 15 others keep their previous results/)
+        .and(include('(go/fw5, go/fw6, go/fw7, ...)')))
+  end
+
+  it 'does not count a framework that answered in neither export as keeping its results' do
+    unanswered = ['nim', 'scorper', '1.2', 0, 10.0, 4]
+    previous = results_doc(*board(20), unanswered)
+    current = results_doc(*board(20, cost: 6.0, rate: 230_000), unanswered)
+    expect(results_problems(previous, current)).to be_empty
   end
 
   it 'ignores frameworks whose version changed' do
