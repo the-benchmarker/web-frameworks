@@ -165,7 +165,7 @@ pub(crate) mod serialization {
         pub(crate) query: types::SerializationQuery,
     }
     ::honig::responses! {
-        #[derive(Debug, Clone, PartialEq, Eq)]
+        #[derive(Debug, Clone, PartialEq)]
         pub(crate) enum Response {
             /// 100 objects with the seed.
             #[status(http::StatusCode::OK)]
@@ -214,7 +214,7 @@ pub(crate) mod serialization {
                 __private::body_response(
                     http::StatusCode::OK,
                     "application/json",
-                    __private::json_encode_unchecked(body)?,
+                    __private::json_encode(body)?,
                 ),
             )
         }

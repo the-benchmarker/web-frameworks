@@ -2,6 +2,10 @@
 //! The six routes of SCENARIO.md, version 2.
 #![cfg_attr(rustfmt, rustfmt::skip)]
 #![allow(
+    clippy::derive_partial_eq_without_eq,
+    reason = "a type of yours (`x-rust-type`) may not implement `Eq`, so a type that contains one derives no `Eq`"
+)]
+#![allow(
     clippy::empty_enums,
     reason = "serde decodes an object without properties that refuses unknown ones through an empty enum"
 )]

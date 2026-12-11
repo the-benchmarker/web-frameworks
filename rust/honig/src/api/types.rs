@@ -2,17 +2,18 @@
 #![allow(dead_code, reason = "a binary may build none of the types by hand")]use ::honig::__private;
 ::honig::object! {
     #[impls(Serialize, Deserialize)]
-    #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
     pub(crate) struct Seed {
-        pub(crate) seed: String,
+        pub(crate) seed: SeedText,
     }
 }
 impl Seed {
     #[must_use]
-    pub(crate) fn new(seed: impl Into<String>) -> Self {
+    pub(crate) fn new(seed: impl Into<SeedText>) -> Self {
         Self { seed: seed.into() }
     }
 }
+pub(crate) type SeedText = crate::SeedText;
 ::honig::object! {
     #[impls(Deserialize)]
     #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
@@ -199,7 +200,7 @@ pub(crate) mod builders {
     ::honig::typestate_builder! {
         plain Seed => super::Seed;
         required {
-            seed: R0: String = "seed",
+            seed: R0: types::SeedText = "seed",
         }
         optional {}
         fixed {}

@@ -8,7 +8,7 @@ publish = false
 honig = { version = "0.0.4", features = ["server", "simd", "pattern", "base64"] }
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio", "service"] }
-serde = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive", "rc"] }
 sha2 = "0.10"
 snmalloc-rs = "0.7"
 socket2 = "0.6"

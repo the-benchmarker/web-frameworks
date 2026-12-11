@@ -155,7 +155,10 @@ components:
         - seed
       properties:
         seed:
-          type: string
+          $ref: "#/components/schemas/SeedText"
+    SeedText:
+      type: string
+      x-rust-type: crate::SeedText
     Items:
       type: object
       required:

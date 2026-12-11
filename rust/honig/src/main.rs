@@ -12,6 +12,9 @@ mod api;
 
 use api::{operations as ops, types};
 
+/// The seed of `/serialization`: each of the 100 objects shares it instead of copying it.
+pub type SeedText = std::sync::Arc<str>;
+
 #[derive(Clone)]
 struct Benchmark;
 
@@ -29,7 +32,7 @@ impl api::Api for Benchmark {
     }
 
     async fn serialization(&self, req: ops::serialization::HandlerRequest) -> Result<ops::serialization::Response, ApiError> {
-        let seed = req.params.query.seed.into_inner();
+        let seed: SeedText = req.params.query.seed.into_inner().into();
         Ok(ops::serialization::Response::Ok(vec![types::Seed::new(seed); 100]))
     }
 
