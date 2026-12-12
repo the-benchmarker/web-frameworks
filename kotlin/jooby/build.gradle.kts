@@ -35,6 +35,7 @@ dependencies {
 
 
 kotlin {
+    jvmToolchain(27)
     compilerOptions {
         javaParameters = true
     }

@@ -11,6 +11,10 @@ ext {
 apply(from: "$gradleScripts/kotlin.gradle")
 apply(from: "$gradleScripts/application.gradle")
 
+kotlin {
+    jvmToolchain(27)
+}
+
 defaultTasks("installDist")
 
 application {

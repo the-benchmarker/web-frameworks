@@ -5,6 +5,10 @@ plugins {
 	kotlin("plugin.spring") version "2.5.+"
 }
 
+kotlin {
+	jvmToolchain(27)
+}
+
 group = "benchmark.spring-boot"
 version = "0.0.1"
 

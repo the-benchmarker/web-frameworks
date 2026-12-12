@@ -8,6 +8,10 @@ plugins {
     id("io.ktor.plugin") version "3.5.+"
 }
 
+kotlin {
+    jvmToolchain(27)
+}
+
 group = "com.example"
 version = "0.0.1"
 

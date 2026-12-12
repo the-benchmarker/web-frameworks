@@ -4,6 +4,10 @@ plugins {
     id("com.gradleup.shadow") version "+"
 }
 
+kotlin {
+    jvmToolchain(27)
+}
+
 application {
     mainClass = "benchmark.javalin.BenchKt"
 }
