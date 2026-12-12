@@ -2,4 +2,4 @@ specs: v1
 
 framework:
   github: unjs/h3
-  version: 2.0
+  version: 2.1
