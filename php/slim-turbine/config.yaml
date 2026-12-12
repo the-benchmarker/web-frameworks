@@ -1,0 +1,14 @@
+specs: v1
+
+language:
+  version: "8.5"
+
+framework:
+  website: slimframework.com
+  version: 4.16
+
+  engines:
+    - turbine
+
+  environment:
+    APP_ROOT: /var/www/html/public

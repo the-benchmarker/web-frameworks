@@ -53,6 +53,10 @@ language:
         - libssl-dev
     frankenphp:
       command: php artisan octane:start --server=frankenphp --host=0.0.0.0 --port=3000 --admin-port=2019 --workers=20
+    turbine:
+      environment:
+        PORT: 3000
+        RUST_LOG: "off"
     adapterman:
       modules:
       - pcntl 
