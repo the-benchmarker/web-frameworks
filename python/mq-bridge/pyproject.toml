@@ -1,0 +1,12 @@
+[build-system]
+build-backend = "flit_core.buildapi"
+requires = ["flit_core"]
+
+[project]
+name = "server"
+version = "1.0.0"
+description = "the-benchmarker entry for mq-bridge"
+dependencies = [
+  'mq-bridge>=2.0.0,<2.1.0',
+  'python-multipart>=0.0.34,<0.1',
+]

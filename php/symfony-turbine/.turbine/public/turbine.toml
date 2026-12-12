@@ -1,0 +1,19 @@
+[server]
+listen = "0.0.0.0:3000"
+worker_mode = "process"
+lifecycle = "pool_reuse"
+
+[sandbox]
+execution_mode = "framework"
+front_controller = true
+enforce_open_basedir = false
+
+[logging]
+level = "error"
+
+[compression]
+enabled = false
+
+[dashboard]
+enabled = false
+statistics = false
