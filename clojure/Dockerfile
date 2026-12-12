@@ -1,9 +1,9 @@
 {{#language.compiler.lein}}
-  FROM clojure:temurin-26-lein-trixie-slim AS build
+  FROM clojure:temurin-{{language.java.version}}-lein-trixie-slim AS build
 {{/language.compiler.lein}}
 
 {{^language.compiler.lein}}
-  FROM clojure:temurin-26-tools-deps-trixie-slim AS build
+  FROM clojure:temurin-{{language.java.version}}-tools-deps-trixie-slim AS build
 {{/language.compiler.lein}}
 
 WORKDIR /usr/src/app
@@ -21,7 +21,7 @@ WORKDIR /usr/src/app
 {{/build}}
 
 
-FROM eclipse-temurin:26-jre
+FROM eclipse-temurin:{{language.java.version}}-jre
 
 RUN apt-get -qq update && \
   apt-get -qy install --no-install-recommends curl && \

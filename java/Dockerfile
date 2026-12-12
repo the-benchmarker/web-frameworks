@@ -2,15 +2,18 @@
 {{#language.compiler.gradle}}
   {{#graalvm}}
     FROM gradle:9-jdk{{language.graalvm_java.version}} AS build
+    ENV ORG_GRADLE_PROJECT_jvmTarget={{language.graalvm_java.version}}
   {{/graalvm}}
   {{^graalvm}}
     FROM gradle:9-jdk{{language.version}} AS build
+    ENV ORG_GRADLE_PROJECT_jvmTarget={{language.version}}
   {{/graalvm}}
 {{/language.compiler.gradle}}
 
 {{#language.compiler.maven}}
   {{#graalvm}}
     FROM maven:3-eclipse-temurin-{{language.graalvm_java.version}} AS build
+    ENV MAVEN_ARGS="-Dmaven.compiler.release={{language.graalvm_java.version}}"
   {{/graalvm}}
   {{^graalvm}}
     FROM maven:3-eclipse-temurin-{{language.version}} AS build

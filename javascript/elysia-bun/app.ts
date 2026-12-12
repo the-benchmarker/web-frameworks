@@ -1,5 +1,4 @@
 import { Elysia } from 'elysia';
-import { createHash } from 'node:crypto';
 
 const jsonMediaType = /^(?:application\/(?:json|jsonrequest)|text\/x-json|[^/\s]+\/[^/\s]+\+json)$/i;
 
@@ -41,7 +40,7 @@ async function summarizeUpload(request: Request) {
   return {
     first_byte: bytes[0] ?? null,
     last_byte: bytes.at(-1) ?? null,
-    checksum: createHash('sha256').update(bytes).digest('hex'),
+    checksum: new Bun.CryptoHasher('sha256').update(bytes).digest('hex'),
   };
 }
 

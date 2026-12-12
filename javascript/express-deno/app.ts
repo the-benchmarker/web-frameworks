@@ -1,4 +1,5 @@
 import express from 'express';
+import { toFetchResponse, toReqRes } from 'fetch-to-node';
 import { summarizeUpload } from './upload.mjs';
 
 const jsonMediaType = /^(?:application\/(?:json|jsonrequest)|text\/x-json|[^/\s]+\/[^/\s]+\+json)$/i;
@@ -74,4 +75,11 @@ app.use((error, _req, res, _next) => {
   res.status(error.status ?? 500).end();
 });
 
-app.listen({ port: 3000, host: '0.0.0.0', reusePort: true });
+export default {
+  fetch(request: Request) {
+    const { req, res } = toReqRes(request);
+    const response = toFetchResponse(res);
+    app(req, res);
+    return response;
+  },
+};

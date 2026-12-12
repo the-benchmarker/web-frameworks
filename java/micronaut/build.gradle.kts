@@ -26,8 +26,8 @@ application {
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    val target = providers.gradleProperty("jvmTarget").getOrElse("27")
+    toolchain.languageVersion.set(JavaLanguageVersion.of(target.toInt()))
 }
 
 graalvmNative.toolchainDetection = false

@@ -31,7 +31,7 @@ Rails application does not configure a 64 KiB request-body limit. See
 
 ### Spring deployment
 
-The Spring implementation uses Spring Boot 4.1.1 on Java 25 LTS and validates
+The Spring implementation uses Spring Boot 4.2 on Java 27 by default and validates
 numeric user IDs, compute inputs, and upload filenames. JSON bodies for
 `/deserialization` and `/compute` are limited to 64 KiB, including requests
 sent with chunked transfer encoding;

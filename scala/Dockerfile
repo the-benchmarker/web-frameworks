@@ -1,4 +1,4 @@
-FROM sbtscala/scala-sbt:eclipse-temurin-27_2.x AS build
+FROM sbtscala/scala-sbt:eclipse-temurin-{{language.java.version}}_2.x AS build
 
 WORKDIR /usr/src/app
 
@@ -9,7 +9,7 @@ WORKDIR /usr/src/app
 RUN sbt "Universal / packageZipTarball"
 
 
-FROM eclipse-temurin:27-jre
+FROM eclipse-temurin:{{language.java.version}}-jre
 
 WORKDIR /usr/src/app
 
