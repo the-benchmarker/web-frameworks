@@ -1,0 +1,5 @@
+specs: v1
+
+framework:
+  github: eyszu/enigma
+  version: 1.0
