@@ -7,6 +7,7 @@ import Hapi from '@hapi/hapi';
 const server = Hapi.server({
   host: '0.0.0.0',
   port: 3000,
+  debug: false,
 });
 
 // Add the route
@@ -39,11 +40,9 @@ async function start() {
   try {
     await server.start();
   } catch (err) {
-    console.log(err);
+    console.error(err);
     process.exit(1);
   }
-
-  console.log(`Worker ${process.pid} running at:`, server.info.uri);
 }
 
 start();

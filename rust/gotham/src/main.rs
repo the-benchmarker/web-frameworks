@@ -8,8 +8,6 @@ use serde::Deserialize;
 
 fn main() {
     let addr = "0.0.0.0:3000";
-    println!("Listening for requests at http://{}", addr);
-
     let router = build_simple_router(|route| {
         route.get("/").to_async_borrowing(say_ok);
         route.post("/user").to_async_borrowing(say_ok);

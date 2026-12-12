@@ -22,6 +22,9 @@ COPY --from=build /usr/src/app/target target
 # sbt 1 and sbt 2 place the packaged application in different target directories.
 RUN tar -xvzf "$(find target -name server-0.1.0-SNAPSHOT.tgz)"
 
+# Disable java.util.logging in the runtime image, including HTTP server errors.
+RUN echo '.level=OFF' > "$JAVA_HOME/conf/logging.properties"
+
 HEALTHCHECK CMD curl --fail http://0.0.0.0:3000 || exit 1
 
 ENTRYPOINT {{{command}}}

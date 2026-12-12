@@ -9,6 +9,7 @@ language:
     - "**/*.kts"
     - "**/*.kt"
     - "**/*.conf"
+    - "src/main/resources/logback.xml"
     - "**/*.properties"
 
   engines:

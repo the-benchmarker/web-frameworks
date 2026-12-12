@@ -9,7 +9,7 @@ front_controller = true
 enforce_open_basedir = false
 
 [logging]
-level = "error"
+level = "off"
 
 [compression]
 enabled = false

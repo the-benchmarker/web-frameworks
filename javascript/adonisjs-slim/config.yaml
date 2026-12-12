@@ -25,5 +25,5 @@ language:
         APP_KEY: awesomesecretkey
         DRIVE_DISK: local
         SESSION_DRIVER: memory
-        LOG_LEVEL: error
+        LOG_LEVEL: silent
         NODE_APP: build/bin/server.js

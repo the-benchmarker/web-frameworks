@@ -9,7 +9,8 @@ plugins {
 }
 
 kotlin {
-    jvmToolchain(27)
+    val target = providers.gradleProperty("jvmTarget").getOrElse(JavaVersion.current().majorVersion)
+    jvmToolchain(target.toInt())
 }
 
 group = "com.example"

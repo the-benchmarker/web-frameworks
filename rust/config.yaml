@@ -28,6 +28,9 @@ language:
     # Keep symbols for diagnosing failures; stripping mainly reduces binary size.
     - --config 'profile.release.strip=false'
 
+  environment:
+    RUST_LOG: "off"
+
   engines:
     default:
       command: /usr/src/app/target/release/server

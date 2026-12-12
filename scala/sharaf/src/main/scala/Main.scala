@@ -20,6 +20,5 @@ object Main {
     val server = PotatehSharafServer(handler, "0.0.0.0", 3000).withConfig(config)
     server.start()
     Runtime.getRuntime.addShutdownHook(new Thread(() => { server.stop(); virtualThreads.shutdownNow(); () }, "sharaf-potateh-shutdown"))
-    println("Sharaf listening on port 3000")
   }
 }

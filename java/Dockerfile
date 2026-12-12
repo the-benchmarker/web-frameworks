@@ -2,11 +2,9 @@
 {{#language.compiler.gradle}}
   {{#graalvm}}
     FROM gradle:9-jdk{{language.graalvm_java.version}} AS build
-    ENV ORG_GRADLE_PROJECT_jvmTarget={{language.graalvm_java.version}}
   {{/graalvm}}
   {{^graalvm}}
     FROM gradle:9-jdk{{language.version}} AS build
-    ENV ORG_GRADLE_PROJECT_jvmTarget={{language.version}}
   {{/graalvm}}
 {{/language.compiler.gradle}}
 
@@ -82,6 +80,9 @@ RUN ln -sfv "$JAVA_HOME/bin/java" /usr/bin/java
 {{#environment}}
   ENV {{{.}}}
 {{/environment}}
+
+# Disable java.util.logging in the runtime image, including HTTP server errors.
+RUN echo '.level=OFF' > "$JAVA_HOME/conf/logging.properties"
 
 HEALTHCHECK CMD curl --fail http://0.0.0.0:3000 || exit 1
 

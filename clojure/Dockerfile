@@ -37,6 +37,9 @@ WORKDIR /opt/bin
   COPY --from=build /usr/src/app/{{{.}}} ./{{{.}}}
 {{/binaries}}
 
+# Disable java.util.logging in the runtime image, including HTTP server errors.
+RUN echo '.level=OFF' > "$JAVA_HOME/conf/logging.properties"
+
 HEALTHCHECK CMD curl --fail http://0.0.0.0:3000 || exit 1
 
 ENTRYPOINT {{{command}}}

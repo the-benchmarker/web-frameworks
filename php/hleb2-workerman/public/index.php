@@ -43,4 +43,5 @@ $server->onMessage = function (TcpConnection $connection, $request) use ($framew
     $connection->send(new Response($res->getStatus(), $res->getHeaders(),  $res->getBody()));
 };
 
+Worker::$logFile = '/dev/null';
 Worker::runAll();

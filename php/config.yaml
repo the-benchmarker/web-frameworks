@@ -34,7 +34,7 @@ language:
         - vendor/bin/rr get-binary
       modules:
         - sockets
-      command: ./rr serve
+      command: ./rr serve --silent
     swoole:
       extensions:
         - swoole/swoole

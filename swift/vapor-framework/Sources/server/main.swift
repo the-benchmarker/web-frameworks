@@ -1,12 +1,10 @@
+import Logging
 import Vapor
 
-var env = Environment(name: Environment.get("VAPOR_ENV") ?? "development")
-try LoggingSystem.bootstrap(from: &env)
+LoggingSystem.bootstrap { _ in SwiftLogNoOpLogHandler() }
 let app = Application()
 defer { app.shutdown() }
 app.middleware = .init()
-
-app.logger.logLevel = .critical
 
 app.get { _ in
     Response()

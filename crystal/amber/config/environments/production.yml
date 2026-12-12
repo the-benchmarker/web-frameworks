@@ -2,7 +2,7 @@ secret_key_base: VuYrJ2n2SFsZ6QFa56a1LNQQYdLcaHjMzfhFgjCChvQ
 port: 3000
 name: amber
 logging:
-  severity: debug
+  severity: none
   colorize: true
   filter:
     - password

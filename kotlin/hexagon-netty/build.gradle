@@ -12,7 +12,8 @@ apply(from: "$gradleScripts/kotlin.gradle")
 apply(from: "$gradleScripts/application.gradle")
 
 kotlin {
-    jvmToolchain(27)
+    def target = providers.gradleProperty("jvmTarget").getOrElse(JavaVersion.current().majorVersion)
+    jvmToolchain(target.toInteger())
 }
 
 defaultTasks("installDist")

@@ -12,13 +12,13 @@
  * @see https://docs.aplus-framework.com/guides/libraries/mvc/index.html#logger-service
  */
 
-use Framework\Log\Loggers\MultiFileLogger;
+use Framework\Log\Loggers\FileLogger;
 use Framework\Log\LogLevel;
 
 return [
     'default' => [
-        'class' => MultiFileLogger::class,
-        'destination' => STORAGE_DIR . 'logs',
-        'level' => LogLevel::DEBUG,
+        'class' => FileLogger::class,
+        'destination' => '/dev/null',
+        'level' => LogLevel::EMERGENCY,
     ],
 ];
