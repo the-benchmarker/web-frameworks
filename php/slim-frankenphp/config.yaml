@@ -1,0 +1,14 @@
+specs: v1
+
+language:
+  version: "8.5"
+  engines:
+    frankenphp:
+      command: frankenphp php-server --listen :3000 --root /app/public --no-compress
+
+framework:
+  website: slimframework.com
+  version: 4.16
+
+  engines:
+    - frankenphp

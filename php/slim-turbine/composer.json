@@ -1,0 +1,6 @@
+{
+  "require": {
+    "slim/slim": "~4.16.0",
+    "slim/psr7": "@stable"
+  }
+}
