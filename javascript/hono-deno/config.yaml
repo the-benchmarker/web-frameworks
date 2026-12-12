@@ -1,6 +1,6 @@
 framework:
   website: hono.dev
-  version: 4.13
+  version: 5.0
 
   engines:
     - deno

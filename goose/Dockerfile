@@ -3,7 +3,7 @@ FROM debian:trixie-slim AS build
 WORKDIR /usr/src/app
 
 ARG DEBIAN_FRONTEND=noninteractive
-ARG GOOSE_COMMIT=3fcfb2fd38d8b96d21d7e6baa32c666ce0d60d22
+ARG GOOSE_COMMIT=6259e6baa51f3f733e1f8fdcba9dd123259e9aea
 
 RUN apt-get -qq update && \
   apt-get -y install --no-install-recommends \

@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "@nifrajs/core": "~5.18.1",
+    "@nifrajs/node": "~5.18.1",
+    "@nifrajs/node-engine": "~5.18.1"
+  }
+}

@@ -1,23 +1,17 @@
-import { spawn, Subprocess } from 'bun';
+import cluster from 'node:cluster';
+import { availableParallelism } from 'node:os';
 
-const cpus = navigator.hardwareConcurrency;
-const buns = new Array<Subprocess>(cpus);
+// Bun shares the HTTP port across processes launched as cluster workers.
+cluster.setupPrimary({ exec: './app.ts' });
 
-for (let i = 0; i < cpus; i++) {
-  buns[i] = spawn({
-    cmd: ['bun', './app.ts'],
-    stdio: ['inherit', 'inherit', 'inherit'],
-  });
-
-  console.log(`Worker ${buns[i].pid} started`);
+const workerCount = availableParallelism();
+for (let i = 0; i < workerCount; i++) {
+  cluster.fork();
 }
 
-function kill() {
-  for (const bun of buns) {
-    bun.kill();
-  }
+function shutdown() {
+  cluster.disconnect(() => process.exit(0));
 }
 
-process.on('SIGINT', kill);
-process.on('SIGTERM', kill);
-process.on('exit', kill);
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
