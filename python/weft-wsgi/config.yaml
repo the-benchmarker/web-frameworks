@@ -1,5 +1,3 @@
-specs: v1
-
 framework:
   github: grepjava/weft
   version: 0.2
