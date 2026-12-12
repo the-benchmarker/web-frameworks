@@ -33,7 +33,7 @@ function run()
 
     ob_start();
 
-    $request = Request::createFromGlobals();
+    $request = new Request($_GET, $_POST, [], $_COOKIE, $_FILES, $_SERVER, $GLOBALS['HTTP_RAW_REQUEST_DATA']);
     $response = $kernel->handle($request);
     $response->send();
 
