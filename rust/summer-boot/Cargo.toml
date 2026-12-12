@@ -11,9 +11,3 @@ repository = "https://github.com/wansenai/summer-boot"
 
 [dependencies]
 summer-boot = { version = "1.4"}
-
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false

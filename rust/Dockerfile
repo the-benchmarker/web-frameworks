@@ -13,6 +13,7 @@ WORKDIR /usr/src/app
   COPY '{{source}}' '{{target}}'
 {{/files}}
 
+# The shared release profile is supplied by build_flags in rust/config.yaml.
 RUN cargo build --release {{#build_flags}} \
   {{{.}}}{{/build_flags}}
 

@@ -4,11 +4,5 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false
-
 [dependencies]
 tako-rs = { version = "2.4", features = ["per-thread"] }

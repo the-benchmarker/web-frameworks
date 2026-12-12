@@ -9,9 +9,3 @@ edition = "2024"
 
 [dependencies]
 actix-web = "4.13"
-
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false

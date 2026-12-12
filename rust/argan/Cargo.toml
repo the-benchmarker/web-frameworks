@@ -4,12 +4,6 @@ version = "0.0.0"
 edition = "2024"
 authors = ["Shohruh Adham"]
 
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false
-
 [dependencies]
 argan = "0.1"
 hyper-util = { version = "0.1", features = ["server-auto"] }

@@ -6,9 +6,3 @@ edition = "2024"
 [dependencies]
 poem = "3.0"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
-
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false

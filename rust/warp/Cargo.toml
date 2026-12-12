@@ -7,12 +7,6 @@ edition = "2024"
 debug = true
 opt-level = 0
 
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false
-
 [dependencies]
 warp = {version = "0.4", features = ["server"]}
 tokio = { version = "1", features = ["full"] }

@@ -7,9 +7,3 @@ publish = false
 [dependencies]
 graphul = "1.0"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
-
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false

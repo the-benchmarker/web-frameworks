@@ -8,9 +8,3 @@ publish = false
 [dependencies]
 iron = "0.6"
 router = "0.6"
-
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false

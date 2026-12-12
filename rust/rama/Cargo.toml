@@ -8,9 +8,3 @@ publish = false
 rama = { version = "0.4.0", features = ["http-full"] }
 serde = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
-
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false

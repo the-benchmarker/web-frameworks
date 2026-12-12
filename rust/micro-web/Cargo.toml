@@ -9,9 +9,3 @@ edition = "2024"
 [dependencies]
 micro-web="0.3"
 tokio = {version = "1", features = ["rt-multi-thread", "net", "io-util", "macros", "sync", "signal", "test-util"] }
-
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false

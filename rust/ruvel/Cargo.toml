@@ -4,12 +4,6 @@ version = "0.1.0"
 edition = "2024"
 authors = ["Stephan Munde <mundestpehane13@gmail.com>"]
 
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false
-
 [[bin]]
 name = "server"
 path = "main.rs"

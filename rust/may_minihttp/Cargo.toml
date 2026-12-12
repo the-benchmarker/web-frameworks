@@ -5,9 +5,3 @@ edition = "2024"
 
 [dependencies]
 may_minihttp = { version = "0.1", default-features = false }
-
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false

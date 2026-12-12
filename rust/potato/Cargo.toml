@@ -6,12 +6,6 @@ publish = false
 
 [workspace]
 
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false
-
 [dependencies]
 anyhow = "1" # potato 路由宏展开内部引用
 potato = { version = "0.5", default-features = false, features = ["std"] }

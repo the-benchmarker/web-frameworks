@@ -7,9 +7,3 @@ publish = false
 [dependencies]
 viz = "0.11"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
-
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false

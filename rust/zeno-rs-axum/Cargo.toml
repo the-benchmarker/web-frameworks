@@ -3,12 +3,6 @@ name = "server"
 version = "0.1.0"
 edition = "2024"
 
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false
-
 [dependencies]
 zenocore = "0.2.3"
 zenoengine = "0.2.3"

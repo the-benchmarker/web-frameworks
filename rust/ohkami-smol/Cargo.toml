@@ -4,12 +4,6 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false
-
 [dependencies]
 ohkami = { version = "0.24", features = ["rt_smol"] }
 smol   = { version = "2.0" }

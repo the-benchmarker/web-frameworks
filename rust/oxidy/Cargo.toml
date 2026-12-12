@@ -7,12 +7,6 @@ edition = "2024"
 opt-level = 0
 debug = true
 
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false
-
 [dependencies]
 oxidy = "0.5"
 tokio = { version = "1", features = ["full"] }

@@ -5,19 +5,27 @@ language:
     - "**/*.rs"
     - Cargo.toml
 
-  # Apply the same release profile to every benchmark image.
+  # Apply one release profile to every image built by rust/Dockerfile.
   build_flags:
-    # Optimize across crates, at the cost of longer builds.
+    # Optimize request handling for throughput, rather than build speed or binary size.
+    - --config 'profile.release.opt-level=3'
+    # The measured server does not need debug information.
+    - --config 'profile.release.debug=false'
+    # Skip debug assertions on measured paths; ordinary assertions remain enabled.
+    - --config 'profile.release.debug-assertions=false'
+    # Use release arithmetic; implementations must still produce correct responses.
+    - --config 'profile.release.overflow-checks=false'
+    # Optimize across framework and application crates, at the cost of longer builds.
     - --config 'profile.release.lto=true'
-    # Abort on panic instead of unwinding; a panic terminates the server.
+    # Avoid unwinding overhead; an unexpected panic terminates the server.
     - --config 'profile.release.panic="abort"'
-    # Clean benchmark builds do not need incremental compilation artifacts.
+    # Benchmark images are built cleanly, so incremental artifacts are unnecessary.
     - --config 'profile.release.incremental=false'
-    # Give the optimizer a whole crate at once, at the cost of build parallelism.
+    # Optimize each crate as a whole, at the cost of build parallelism.
     - --config 'profile.release.codegen-units=1'
-    # Do not embed build-time library search paths in the runtime image.
+    # The separate runtime image cannot rely on build-time library paths.
     - --config 'profile.release.rpath=false'
-    # Keep symbols for diagnostics; stripping mainly reduces binary size.
+    # Keep symbols for diagnosing failures; stripping mainly reduces binary size.
     - --config 'profile.release.strip=false'
 
   engines:

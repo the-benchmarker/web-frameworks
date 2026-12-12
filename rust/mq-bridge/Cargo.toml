@@ -26,9 +26,3 @@ multer = "3"
 percent-encoding = "2"
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.11"
-
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-overflow-checks = false
