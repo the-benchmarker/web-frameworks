@@ -1,9 +1,9 @@
 name: Sync master to develop
 
 on:
-  pull_request_target:
+  push:
     branches: [master]
-    types: [closed]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -15,7 +15,6 @@ concurrency:
 
 jobs:
   sync:
-    if: github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
