@@ -65,7 +65,11 @@ app.post(
   '/upload',
   {
     onRequest: async (request, reply) => {
-      if (!multipartContentType.test(request.headers['content-type'] ?? '')) return reply.code(415).send();
+      const contentType = request.headers['content-type'] ?? '';
+      if (!multipartContentType.test(contentType)) return reply.code(415).send();
+      if (/;\s*boundary\s*=\s*(?:;|$)/i.test(contentType.replace(/"(?:\\.|[^"\\])*"/g, '""'))) {
+        return reply.code(400).send();
+      }
     },
   },
   async (request, reply) => {
