@@ -112,7 +112,9 @@ end
 #   and specs should need the same server CPU per request as before, so when
 #   the median over all of them moves, the host changed. A dearer host is
 #   always reported; a cheaper one only when some frameworks kept their
-#   previous results, because the board would then mix the two hosts.
+#   previous results, because the board would then mix the two hosts. A
+#   framework with no measurements in either export (its server never
+#   answered) has no results to keep, so it does not count.
 def results_problems(previous, current)
   before = results_by_framework(previous)
   after = results_by_framework(current)
@@ -144,12 +146,17 @@ def results_problems(previous, current)
 
   sorted = ratios.sort
   drift = ((sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2) - 1
-  carried = after.count { |key, f| before[key] && before[key][:levels] == f[:levels] }
-  if drift > RESULTS_DRIFT_LIMIT || (drift < -RESULTS_DRIFT_LIMIT && carried.positive?)
+  carried = after.select { |key, f| f[:levels].any? && before[key] && before[key][:levels] == f[:levels] }.keys
+  if drift > RESULTS_DRIFT_LIMIT || (drift < -RESULTS_DRIFT_LIMIT && carried.any?)
     problems << format('Frameworks re-measured with unchanged code need %<pct>+.0f%% server CPU per request ' \
                        '(median of %<n>d measurements)%<mix>s.',
                        pct: drift * 100, n: ratios.size,
-                       mix: carried.positive? ? ", while #{carried} others keep their previous results" : '')
+                       mix: if carried.any?
+                              ", while #{carried.size} others keep their previous results " \
+                                "(#{carried.first(3).join(', ')}#{', ...' if carried.size > 3})"
+                            else
+                              ''
+                            end)
   end
   problems
 end

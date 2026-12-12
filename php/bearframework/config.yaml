@@ -14,6 +14,8 @@ framework:
       }
 
 language:
+  # Bear Framework's current release supports PHP through 8.5.
+  version: "8.5"
   engines:
     php-fpm:
       modules:

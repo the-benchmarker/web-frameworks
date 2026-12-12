@@ -7,5 +7,5 @@ requires = ["flit_core"]
 name='server'
 version = '1.0.0'
 description = "Simple benchmark implementation"
-dependencies = ["fastapi>=0.165,<0.166"]
+dependencies = ["fastapi>=0.166,<0.167"]
 

@@ -2,7 +2,7 @@ specs: v1
 
 framework:
   website: mojolicious.org
-  version: 9.54
+  version: 9.55
 
   engines:
     - prefork
