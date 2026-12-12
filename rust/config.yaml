@@ -5,6 +5,21 @@ language:
     - "**/*.rs"
     - Cargo.toml
 
+  # Apply the same release profile to every benchmark image.
+  build_flags:
+    # Optimize across crates, at the cost of longer builds.
+    - --config 'profile.release.lto=true'
+    # Abort on panic instead of unwinding; a panic terminates the server.
+    - --config 'profile.release.panic="abort"'
+    # Clean benchmark builds do not need incremental compilation artifacts.
+    - --config 'profile.release.incremental=false'
+    # Give the optimizer a whole crate at once, at the cost of build parallelism.
+    - --config 'profile.release.codegen-units=1'
+    # Do not embed build-time library search paths in the runtime image.
+    - --config 'profile.release.rpath=false'
+    # Keep symbols for diagnostics; stripping mainly reduces binary size.
+    - --config 'profile.release.strip=false'
+
   engines:
     default:
       command: /usr/src/app/target/release/server

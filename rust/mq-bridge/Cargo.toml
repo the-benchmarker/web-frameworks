@@ -27,10 +27,8 @@ percent-encoding = "2"
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.11"
 
-# Release profile knobs are also passed on the command line by the language
-# Dockerfile (`--config profile.release.*`); we set them here too so a plain
-# `cargo build --release` in this directory matches the benchmarked build.
 [profile.release]
-lto = true
-codegen-units = 1
-panic = "abort"
+opt-level = 3
+debug = false
+debug-assertions = false
+overflow-checks = false

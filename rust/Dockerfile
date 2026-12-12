@@ -13,10 +13,8 @@ WORKDIR /usr/src/app
   COPY '{{source}}' '{{target}}'
 {{/files}}
 
-RUN cargo build --release  \
-  --config  'profile.release.lto=true' \
-  --config  'profile.release.panic="abort"' \
-  --config  'profile.release.codegen-units=1'
+RUN cargo build --release {{#build_flags}} \
+  {{{.}}}{{/build_flags}}
 
 
 

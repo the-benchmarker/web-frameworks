@@ -23,7 +23,13 @@ def _parse_seed_query(raw_query: bytes) -> str | None:
         val = unquote_plus(raw_v.decode("ascii"))
     except UnicodeDecodeError:
         return None
-    if key != "seed" or len(val) != 8 or not val.isascii() or not val.isalpha() or not val.islower():
+    if (
+        key != "seed"
+        or len(val) != 8
+        or not val.isascii()
+        or not val.isalpha()
+        or not val.islower()
+    ):
         return None
     return val
 

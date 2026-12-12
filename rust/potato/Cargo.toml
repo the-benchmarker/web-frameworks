@@ -1,7 +1,7 @@
 [package]
 name = "server"
 version = "0.0.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [workspace]
@@ -10,12 +10,7 @@ publish = false
 opt-level = 3
 debug = false
 debug-assertions = false
-lto = true
-panic = "abort"
-incremental = false
-codegen-units = 1
-rpath = false
-strip = false
+overflow-checks = false
 
 [dependencies]
 anyhow = "1" # potato 路由宏展开内部引用

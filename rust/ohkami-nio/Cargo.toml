@@ -1,13 +1,14 @@
 [package]
 name = "server"
 version = "0.0.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [profile.release]
-lto           = true
-panic         = "abort"
-codegen-units = 1
+opt-level = 3
+debug = false
+debug-assertions = false
+overflow-checks = false
 
 [dependencies]
 ohkami = { version = "0.24", features = ["rt_nio"] }

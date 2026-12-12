@@ -176,7 +176,9 @@ def dispatch(message: Message) -> Message:
             return Message(b"")
         content_type = metadata.get("content-type", "")
         if path == "/deserialization":
-            return deserialization(message, content_type, metadata.get("http_query", ""))
+            return deserialization(
+                message, content_type, metadata.get("http_query", "")
+            )
         if path == "/upload":
             return upload(message, content_type)
     raise HttpError(404)
@@ -198,7 +200,9 @@ def serve() -> None:
 def main() -> None:
     # On exit, multiprocessing terminates the daemon workers.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())
-    workers = [Process(target=serve, daemon=True) for _ in range(os.process_cpu_count() or 1)]
+    workers = [
+        Process(target=serve, daemon=True) for _ in range(os.process_cpu_count() or 1)
+    ]
     for worker in workers:
         worker.start()
     wait([worker.sentinel for worker in workers])

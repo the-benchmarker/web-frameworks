@@ -22,7 +22,7 @@ fn main() {
     gotham::start(addr, router).expect("Failed to start gotham");
 }
 
-async fn say_ok(state: &mut State) -> Result<impl IntoResponse, HandlerError> {
+async fn say_ok(state: &mut State) -> Result<impl IntoResponse + use<>, HandlerError> {
     Ok(create_empty_response(state, StatusCode::OK))
 }
 
@@ -31,6 +31,6 @@ struct PathExtractor {
     id: String,
 }
 
-async fn log_user(state: &mut State) -> Result<impl IntoResponse, HandlerError> {
+async fn log_user(state: &mut State) -> Result<impl IntoResponse + use<>, HandlerError> {
     Ok(PathExtractor::take_from(state).id)
 }
