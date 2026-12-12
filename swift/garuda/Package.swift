@@ -14,6 +14,7 @@ let package = Package(
             name: "server",
             dependencies: [
                 .product(name: "Garuda", package: "garuda"),
+                .product(name: "GarudaUploads", package: "garuda"),
             ]
         ),
     ]
