@@ -198,7 +198,11 @@ pub(crate) mod serialization {
             let __private::DecoderInput { raw_query, .. } = incoming;
             Ok(Self {
                 query: __private::from_param(
-                    __private::decode_querystring(raw_query, "/query/query", true)?,
+                    __private::decode_querystring(
+                        raw_query,
+                        "/query/query",
+                        __private::QueryMedia::Form,
+                    )?,
                     "/query/query",
                 )?,
             })
@@ -273,7 +277,11 @@ pub(crate) mod deserialization {
             )?;
             Ok(Self {
                 query: __private::from_param(
-                    __private::decode_querystring(raw_query, "/query/query", true)?,
+                    __private::decode_querystring(
+                        raw_query,
+                        "/query/query",
+                        __private::QueryMedia::Form,
+                    )?,
                     "/query/query",
                 )?,
                 body: __private::json_decode(None, &body)?,

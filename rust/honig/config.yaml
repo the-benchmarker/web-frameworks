@@ -1,11 +1,9 @@
-specs: v2
-
 reviewers:
   - AlphaJack
 
 framework:
   github: AlphaJack/honig
-  version: "0.0.4"
+  version: "0.0"
   build_deps:
     - cmake
     - g++

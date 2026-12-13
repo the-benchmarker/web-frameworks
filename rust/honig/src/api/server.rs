@@ -132,21 +132,25 @@ impl<A: Api> __private::Operations for Routes<A> {
     fn route(
         &self,
         method: &str,
-        target: &str,
+        path: &str,
     ) -> Result<(Operation, __private::Spans), ::honig::Rejection> {
-        let (path, _) = __private::split_target(target);
         let path = __private::normalize_path(path);
         let path: &str = &path;
         let found = __private::route(ROUTES, path);
         let Some((methods, captures)) = found
             .and_then(|(leaf, captures)| Some((*METHODS.get(leaf)?, captures))) else {
-            return Err(::honig::Rejection::NotFound);
+            return Err(__private::refuse(METHODS, method, ::honig::Rejection::NotFound));
         };
         __private::find_method(methods, method)
             .map(|(_, op)| (*op, __private::Spans::of(path, &captures)))
-            .ok_or_else(|| ::honig::Rejection::MethodNotAllowed(
-                __private::allowed_methods(methods),
-            ))
+            .ok_or_else(|| {
+                let allowed = __private::allowed_methods(methods);
+                __private::refuse(
+                    METHODS,
+                    method,
+                    ::honig::Rejection::MethodNotAllowed(allowed),
+                )
+            })
     }
     fn verify<'r>(
         &'r self,

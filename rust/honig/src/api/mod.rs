@@ -44,13 +44,13 @@
     clippy::missing_const_for_fn,
     reason = "a binary keeps the functions of a library"
 )]
-pub(crate) mod operations;
-pub(crate) mod types;
-pub(crate) mod server;
-pub(crate) use server::{
-    Api, Context, OperationRequest, RejectedRequest, Server, Problem,
-};
 pub(crate) use ::honig::{
     ApiError, Binary, BuildError, ClientError, HandlerRequest, Operation, Rejection,
     Request, Response, SatisfiedSecurity, http,
+};
+pub(crate) mod types;
+pub(crate) mod operations;
+pub(crate) mod server;
+pub(crate) use server::{
+    Api, Context, OperationRequest, RejectedRequest, Server, Problem,
 };
