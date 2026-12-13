@@ -1,9 +1,8 @@
 use rama::{
-    Layer,
     graceful::WeakScope,
     http::{
         BodyExtractExt, Request, StatusCode, header,
-        layer::error_handling::ErrorHandlerLayer,
+        layer::error_handling::ErrorHandler,
         server::HttpServer,
         service::web::{
             Router,
@@ -11,18 +10,20 @@ use rama::{
             response::{IntoResponse, Json, Result},
         },
     },
-    layer::ArcLayer,
-    utils::{fmt::hex, str::ends_with_ignore_ascii_case},
+    utils::{
+        fmt::hex,
+        str::{ends_with_ignore_ascii_case, smol_str::SmolStr},
+    },
 };
 use serde::{
     Deserialize, Deserializer, Serialize,
     de::{MapAccess, Visitor, value::MapAccessDeserializer},
 };
 use sha2::{Digest, Sha256};
-use std::{fmt, marker::PhantomData};
+use std::{fmt, marker::PhantomData, sync::Arc};
 
 #[tokio::main]
-async fn main() {
+async fn main() -> Result<(), rama::error::BoxError> {
     let app = Router::new()
         .with_get("/", StatusCode::OK)
         .with_post("/user", StatusCode::OK)
@@ -32,17 +33,13 @@ async fn main() {
         .with_post("/upload", upload);
 
     HttpServer::new_http1(WeakScope::detached())
-        .listen(
-            "0.0.0.0:3000",
-            (ArcLayer::new(), ErrorHandlerLayer::new()).into_layer(app),
-        )
+        .listen("0.0.0.0:3000", Arc::new(ErrorHandler::new(app)))
         .await
-        .unwrap();
 }
 
 #[derive(Deserialize, Serialize)]
 struct User {
-    id: Box<str>,
+    id: SmolStr,
 }
 
 async fn user(Path(user): Path<User>) -> Result<Json<User>> {
@@ -55,7 +52,7 @@ async fn user(Path(user): Path<User>) -> Result<Json<User>> {
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Seed {
-    seed: Box<str>,
+    seed: SmolStr,
 }
 
 async fn serialize(Query(input): Query<Seed>) -> Result<impl IntoResponse> {

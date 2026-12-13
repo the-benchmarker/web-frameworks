@@ -3,7 +3,6 @@ name = "server"
 version = "0.0.0"
 edition = "2024"
 publish = false
-rust-version = "1.97"
 
 [dependencies]
 rama = { version = "0.5.0", features = ["http-backend", "multipart"] }
