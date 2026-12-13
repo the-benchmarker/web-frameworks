@@ -1,11 +1,11 @@
 [package]
 name = "server"
 version = "0.0.0"
-edition = "2024"
+edition = "2021"
 publish = false
 
 [dependencies]
-honig = { version = "0.0.5", features = ["server", "simd", "pattern", "base64"] }
+honig = { version = "0.0.6", features = ["server", "simd", "pattern", "base64"] }
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio", "service"] }
 serde = { version = "1", features = ["derive", "rc"] }
@@ -19,13 +19,3 @@ tower = { version = "0.5", features = ["util"] }
 descriptions = ["openapi.yaml"]
 client = false
 
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-lto = true
-panic = "abort"
-incremental = false
-codegen-units = 1
-rpath = false
-strip = false

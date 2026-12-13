@@ -14,19 +14,24 @@ pub(crate) enum Operation {
 }
 /// Static routing.
 pub(crate) mod root {
-    use ::honig::__private;
+    use ::honig::__private::{EncodeResponse, new_response};
     use ::honig::http;
     pub(crate) const NAME: &str = "root";
     pub(crate) const METHOD: &str = "GET";
     pub(crate) const PATH: &str = "/";
-    ::honig::responses! {
-        #[derive(Debug, Clone, PartialEq, Eq)]
-        pub(crate) enum Response {
-            /// An empty body.
-            #[status(http::StatusCode::OK)]
-            Ok,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub(crate) enum Response {
+        /// An empty body.
+        Ok,
+    }
+    impl std::fmt::Display for Response {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            match self {
+                Self::Ok => f.write_str("status 200 (Ok)"),
+            }
         }
     }
+    impl std::error::Error for Response {}
     pub(crate) type ErrorResponse = std::convert::Infallible;
     impl Response {
         #[must_use]
@@ -37,19 +42,22 @@ pub(crate) mod root {
         }
     }
     pub(crate) type HandlerRequest = ::honig::HandlerRequest<(), (), super::Operation>;
-    impl __private::EncodeResponse for Response {
+    impl EncodeResponse for Response {
         fn encode_response(
             self,
             _: usize,
         ) -> Result<::honig::Response, ::honig::ClientError> {
             let Self::Ok = &self;
-            Ok(__private::new_response(http::StatusCode::OK))
+            Ok(new_response(http::StatusCode::OK))
         }
     }
 }
 /// Dynamic routing.
 pub(crate) mod user {
-    use ::honig::__private;
+    use ::honig::__private::{
+        DecodeRequest, DecoderInput, EncodeResponse, JsonText, Style, body_response,
+        json_encode_unchecked, path_param,
+    };
     use ::honig::http;
     use super::super::types;
     pub(crate) const NAME: &str = "user";
@@ -59,15 +67,19 @@ pub(crate) mod user {
     pub(crate) struct Params {
         pub(crate) id: types::UserId,
     }
-    ::honig::responses! {
-        #[derive(Debug, Clone, PartialEq, Eq)]
-        pub(crate) enum Response {
-            /// The ID from the path.
-            #[status(http::StatusCode::OK)]
-            #[show_body]
-            Ok(types::UserOk),
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub(crate) enum Response {
+        /// The ID from the path.
+        Ok(types::UserOk),
+    }
+    impl std::fmt::Display for Response {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            match self {
+                Self::Ok(body) => write!(f, "status 200 (Ok): {}", JsonText(body)),
+            }
         }
     }
+    impl std::error::Error for Response {}
     pub(crate) type ErrorResponse = std::convert::Infallible;
     impl Response {
         #[must_use]
@@ -86,32 +98,27 @@ pub(crate) mod user {
         (),
         super::Operation,
     >;
-    impl __private::DecodeRequest for Params {
+    impl DecodeRequest for Params {
         fn decode_request(
-            incoming: __private::DecoderInput<'_>,
+            incoming: DecoderInput<'_>,
         ) -> Result<Self, ::honig::Rejection> {
-            let __private::DecoderInput { captures, .. } = incoming;
+            let DecoderInput { captures, .. } = incoming;
             Ok(Self {
-                id: __private::path_param(
-                    captures,
-                    0,
-                    __private::Style::Simple,
-                    "/path/id",
-                )?,
+                id: path_param(captures, 0, Style::Simple, "/path/id")?,
             })
         }
     }
-    impl __private::EncodeResponse for Response {
+    impl EncodeResponse for Response {
         fn encode_response(
             self,
             _: usize,
         ) -> Result<::honig::Response, ::honig::ClientError> {
             let Self::Ok(body) = &self;
             Ok(
-                __private::body_response(
+                body_response(
                     http::StatusCode::OK,
                     "application/json",
-                    __private::json_encode_unchecked(body)?,
+                    json_encode_unchecked(body)?,
                 ),
             )
         }
@@ -119,19 +126,24 @@ pub(crate) mod user {
 }
 /// Method dispatch.
 pub(crate) mod create_user {
-    use ::honig::__private;
+    use ::honig::__private::{EncodeResponse, new_response};
     use ::honig::http;
     pub(crate) const NAME: &str = "create_user";
     pub(crate) const METHOD: &str = "POST";
     pub(crate) const PATH: &str = "/user";
-    ::honig::responses! {
-        #[derive(Debug, Clone, PartialEq, Eq)]
-        pub(crate) enum Response {
-            /// An empty body.
-            #[status(http::StatusCode::OK)]
-            Ok,
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub(crate) enum Response {
+        /// An empty body.
+        Ok,
+    }
+    impl std::fmt::Display for Response {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            match self {
+                Self::Ok => f.write_str("status 200 (Ok)"),
+            }
         }
     }
+    impl std::error::Error for Response {}
     pub(crate) type ErrorResponse = std::convert::Infallible;
     impl Response {
         #[must_use]
@@ -142,19 +154,22 @@ pub(crate) mod create_user {
         }
     }
     pub(crate) type HandlerRequest = ::honig::HandlerRequest<(), (), super::Operation>;
-    impl __private::EncodeResponse for Response {
+    impl EncodeResponse for Response {
         fn encode_response(
             self,
             _: usize,
         ) -> Result<::honig::Response, ::honig::ClientError> {
             let Self::Ok = &self;
-            Ok(__private::new_response(http::StatusCode::OK))
+            Ok(new_response(http::StatusCode::OK))
         }
     }
 }
 /// JSON serialization.
 pub(crate) mod serialization {
-    use ::honig::__private;
+    use ::honig::__private::{
+        DecodeRequest, DecoderInput, EncodeResponse, JsonText, QueryMedia, body_response,
+        decode_querystring, from_param, json_encode,
+    };
     use ::honig::http;
     use super::super::types;
     pub(crate) const NAME: &str = "serialization";
@@ -164,15 +179,19 @@ pub(crate) mod serialization {
     pub(crate) struct Params {
         pub(crate) query: types::SerializationQuery,
     }
-    ::honig::responses! {
-        #[derive(Debug, Clone, PartialEq)]
-        pub(crate) enum Response {
-            /// 100 objects with the seed.
-            #[status(http::StatusCode::OK)]
-            #[show_body]
-            Ok(Vec<types::Seed>),
+    #[derive(Debug, Clone, PartialEq)]
+    pub(crate) enum Response {
+        /// 100 objects with the seed.
+        Ok(Vec<types::Seed>),
+    }
+    impl std::fmt::Display for Response {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            match self {
+                Self::Ok(body) => write!(f, "status 200 (Ok): {}", JsonText(body)),
+            }
         }
     }
+    impl std::error::Error for Response {}
     pub(crate) type ErrorResponse = std::convert::Infallible;
     impl Response {
         #[must_use]
@@ -191,34 +210,30 @@ pub(crate) mod serialization {
         (),
         super::Operation,
     >;
-    impl __private::DecodeRequest for Params {
+    impl DecodeRequest for Params {
         fn decode_request(
-            incoming: __private::DecoderInput<'_>,
+            incoming: DecoderInput<'_>,
         ) -> Result<Self, ::honig::Rejection> {
-            let __private::DecoderInput { raw_query, .. } = incoming;
+            let DecoderInput { raw_query, .. } = incoming;
             Ok(Self {
-                query: __private::from_param(
-                    __private::decode_querystring(
-                        raw_query,
-                        "/query/query",
-                        __private::QueryMedia::Form,
-                    )?,
+                query: from_param(
+                    decode_querystring(raw_query, "/query/query", QueryMedia::Form)?,
                     "/query/query",
                 )?,
             })
         }
     }
-    impl __private::EncodeResponse for Response {
+    impl EncodeResponse for Response {
         fn encode_response(
             self,
             _: usize,
         ) -> Result<::honig::Response, ::honig::ClientError> {
             let Self::Ok(body) = &self;
             Ok(
-                __private::body_response(
+                body_response(
                     http::StatusCode::OK,
                     "application/json",
-                    __private::json_encode(body)?,
+                    json_encode(body)?,
                 ),
             )
         }
@@ -226,7 +241,11 @@ pub(crate) mod serialization {
 }
 /// JSON deserialization.
 pub(crate) mod deserialization {
-    use ::honig::__private;
+    use ::honig::__private::{
+        DecodeRequest, DecoderInput, EncodeResponse, Incoming, JsonText, Message,
+        QueryMedia, body_response, check_media, decode_querystring, from_param,
+        json_decode, json_encode_unchecked,
+    };
     use ::honig::http;
     use super::super::types;
     pub(crate) const NAME: &str = "deserialization";
@@ -237,15 +256,19 @@ pub(crate) mod deserialization {
         pub(crate) query: Option<types::DeserializationQuery>,
         pub(crate) body: types::Items,
     }
-    ::honig::responses! {
-        #[derive(Debug, Clone, PartialEq, Eq)]
-        pub(crate) enum Response {
-            /// The item count and the sum of the IDs.
-            #[status(http::StatusCode::OK)]
-            #[show_body]
-            Ok(types::DeserializationOk),
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub(crate) enum Response {
+        /// The item count and the sum of the IDs.
+        Ok(types::DeserializationOk),
+    }
+    impl std::fmt::Display for Response {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            match self {
+                Self::Ok(body) => write!(f, "status 200 (Ok): {}", JsonText(body)),
+            }
         }
     }
+    impl std::error::Error for Response {}
     pub(crate) type ErrorResponse = std::convert::Infallible;
     impl Response {
         #[must_use]
@@ -266,39 +289,32 @@ pub(crate) mod deserialization {
         (),
         super::Operation,
     >;
-    impl __private::DecodeRequest for Params {
+    impl DecodeRequest for Params {
         fn decode_request(
-            incoming: __private::DecoderInput<'_>,
+            incoming: DecoderInput<'_>,
         ) -> Result<Self, ::honig::Rejection> {
-            let __private::DecoderInput { request: req, raw_query, body, .. } = incoming;
-            __private::check_media(
-                __private::Message::content_type(req),
-                &["application/json"],
-            )?;
+            let DecoderInput { request: req, raw_query, body, .. } = incoming;
+            check_media(Message::content_type(req), &["application/json"])?;
             Ok(Self {
-                query: __private::from_param(
-                    __private::decode_querystring(
-                        raw_query,
-                        "/query/query",
-                        __private::QueryMedia::Form,
-                    )?,
+                query: from_param(
+                    decode_querystring(raw_query, "/query/query", QueryMedia::Form)?,
                     "/query/query",
                 )?,
-                body: __private::json_decode(None, &body)?,
+                body: json_decode(Incoming, &body)?,
             })
         }
     }
-    impl __private::EncodeResponse for Response {
+    impl EncodeResponse for Response {
         fn encode_response(
             self,
             _: usize,
         ) -> Result<::honig::Response, ::honig::ClientError> {
             let Self::Ok(body) = &self;
             Ok(
-                __private::body_response(
+                body_response(
                     http::StatusCode::OK,
                     "application/json",
-                    __private::json_encode_unchecked(body)?,
+                    json_encode_unchecked(body)?,
                 ),
             )
         }
@@ -306,7 +322,10 @@ pub(crate) mod deserialization {
 }
 /// Multipart upload.
 pub(crate) mod upload {
-    use ::honig::__private;
+    use ::honig::__private::{
+        DecodeRequest, DecoderInput, EncodeResponse, Incoming, JsonText, Message,
+        body_response, check_media, json_encode_unchecked, multipart_decode, new_response,
+    };
     use ::honig::http;
     use super::super::types;
     pub(crate) const NAME: &str = "upload";
@@ -316,30 +335,61 @@ pub(crate) mod upload {
     pub(crate) struct Params {
         pub(crate) body: types::UploadBody,
     }
-    ::honig::responses! {
-        #[derive(Debug, Clone, PartialEq, Eq)]
-        pub(crate) enum Response {
-            /// The first and last bytes of the file and its SHA-256.
-            #[status(http::StatusCode::OK)]
-            #[show_body]
-            Ok(types::UploadOk),
-        }
-        #[derive(Debug, Clone, PartialEq, Eq)]
-        pub(crate) enum ErrorResponse {
-            /// No uploaded file, more than one, or a text field named `file`.
-            #[status(http::StatusCode::BAD_REQUEST)]
-            BadRequest,
-        }
-        impl Response {
-            pub(crate) fn into_result(self) -> Result<types::UploadOk, ErrorResponse> {
-                match self {
-                    Self::Ok(body) => Ok(body),
-                }
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub(crate) enum Response {
+        /// The first and last bytes of the file and its SHA-256.
+        Ok(types::UploadOk),
+        /// No uploaded file, more than one, or a text field named `file`.
+        BadRequest,
+    }
+    impl std::fmt::Display for Response {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            match self {
+                Self::Ok(body) => write!(f, "status 200 (Ok): {}", JsonText(body)),
+                Self::BadRequest => f.write_str("status 400 (BadRequest)"),
             }
-            #[must_use]
-            pub(crate) const fn ok(body: types::UploadOk) -> Self {
-                Self::Ok(body)
+        }
+    }
+    impl std::error::Error for Response {}
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub(crate) enum ErrorResponse {
+        /// No uploaded file, more than one, or a text field named `file`.
+        BadRequest,
+    }
+    impl std::fmt::Display for ErrorResponse {
+        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            match self {
+                Self::BadRequest => f.write_str("status 400 (BadRequest)"),
             }
+        }
+    }
+    impl std::error::Error for ErrorResponse {}
+    impl ErrorResponse {
+        #[must_use]
+        pub(crate) fn status(&self) -> http::StatusCode {
+            match self {
+                Self::BadRequest => http::StatusCode::BAD_REQUEST,
+            }
+        }
+    }
+    impl From<ErrorResponse> for ::honig::ClientError {
+        fn from(e: ErrorResponse) -> Self {
+            Self::ErrorResponse {
+                status: e.status(),
+                response: Box::new(e),
+            }
+        }
+    }
+    impl Response {
+        pub(crate) fn into_result(self) -> Result<types::UploadOk, ErrorResponse> {
+            match self {
+                Self::Ok(body) => Ok(body),
+                Self::BadRequest => Err(ErrorResponse::BadRequest),
+            }
+        }
+        #[must_use]
+        pub(crate) const fn ok(body: types::UploadOk) -> Self {
+            Self::Ok(body)
         }
     }
     pub(crate) type HandlerRequest = ::honig::HandlerRequest<
@@ -347,25 +397,18 @@ pub(crate) mod upload {
         (),
         super::Operation,
     >;
-    impl __private::DecodeRequest for Params {
+    impl DecodeRequest for Params {
         fn decode_request(
-            incoming: __private::DecoderInput<'_>,
+            incoming: DecoderInput<'_>,
         ) -> Result<Self, ::honig::Rejection> {
-            let __private::DecoderInput { request: req, body, .. } = incoming;
-            __private::check_media(
-                __private::Message::content_type(req),
-                &["multipart/form-data"],
-            )?;
+            let DecoderInput { request: req, body, .. } = incoming;
+            check_media(Message::content_type(req), &["multipart/form-data"])?;
             Ok(Self {
-                body: __private::multipart_decode(
-                    None,
-                    __private::Message::content_type(req),
-                    body,
-                )?,
+                body: multipart_decode(Incoming, Message::content_type(req), body)?,
             })
         }
     }
-    impl __private::EncodeResponse for Response {
+    impl EncodeResponse for Response {
         fn encode_response(
             self,
             _: usize,
@@ -373,15 +416,13 @@ pub(crate) mod upload {
             Ok(
                 match &self {
                     Self::Ok(body) => {
-                        __private::body_response(
+                        body_response(
                             http::StatusCode::OK,
                             "application/json",
-                            __private::json_encode_unchecked(body)?,
+                            json_encode_unchecked(body)?,
                         )
                     }
-                    Self::BadRequest => {
-                        __private::new_response(http::StatusCode::BAD_REQUEST)
-                    }
+                    Self::BadRequest => new_response(http::StatusCode::BAD_REQUEST),
                 },
             )
         }

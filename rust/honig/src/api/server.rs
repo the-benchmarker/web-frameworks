@@ -3,7 +3,11 @@
     dead_code,
     reason = "a binary serves part of the API: its webhooks and callbacks may go unused"
 )]
-use ::honig::__private;
+use ::honig::__private::{
+    self, Arrived, BoxFuture, Call, Node, OperationSpec, Operations, Routed, Sealed,
+    Spans, Verdict, allowed_methods, find_method, node, normalize_path, problem_error,
+    refuse,
+};
 use super::operations as ops;
 use ::honig::ApiError;
 use std::future::Future;
@@ -43,9 +47,9 @@ pub(crate) trait Api: Send + Sync + Sized + 'static {
     ) -> impl Future<Output = Result<ops::upload::Response, ApiError>> + Send;
 }
 use super::operations::Operation;
-impl __private::Sealed for Operation {}
+impl Sealed for Operation {}
 impl ::honig::Operation for Operation {
-    fn op(self) -> &'static __private::OperationSpec {
+    fn op(self) -> &'static OperationSpec {
         match self {
             Self::Root => &ROOT_OP,
             Self::User => &USER_OP,
@@ -71,7 +75,7 @@ impl Problem {
 }
 impl From<Problem> for ::honig::ApiError {
     fn from(problem: Problem) -> Self {
-        __private::problem_error(problem.0)
+        problem_error(problem.0)
     }
 }
 static METHODS: &[&[(&str, Operation)]] = &[
@@ -82,8 +86,8 @@ static METHODS: &[&[(&str, Operation)]] = &[
     &[("POST", Operation::Upload)],
     &[("GET", Operation::User)],
 ];
-static ROUTES: &[__private::Node] = &[
-    __private::node(
+static ROUTES: &[Node] = &[
+    node(
         &[
             ("", 1),
             ("user", 2),
@@ -92,20 +96,25 @@ static ROUTES: &[__private::Node] = &[
             ("deserialization", 4),
         ],
         &[],
-        __private::Node::NONE,
-        __private::Node::NONE,
+        Node::NONE,
+        Node::NONE,
     ),
-    __private::node(&[], &[], __private::Node::NONE, 0),
-    __private::node(&[], &[], 6, 1),
-    __private::node(&[], &[], __private::Node::NONE, 2),
-    __private::node(&[], &[], __private::Node::NONE, 3),
-    __private::node(&[], &[], __private::Node::NONE, 4),
-    __private::node(&[], &[], __private::Node::NONE, 5),
+    node(&[], &[], Node::NONE, 0),
+    node(&[], &[], 6, 1),
+    node(&[], &[], Node::NONE, 2),
+    node(&[], &[], Node::NONE, 3),
+    node(&[], &[], Node::NONE, 4),
+    node(&[], &[], Node::NONE, 5),
 ];
 pub(crate) struct Routes<A>(std::sync::Arc<A>);
 impl<A> std::fmt::Debug for Routes<A> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Routes").finish_non_exhaustive()
+    }
+}
+impl<A> Routes<A> {
+    fn api(&self) -> &A {
+        &self.0
     }
 }
 pub(crate) type Server<A> = ::honig::Server<Routes<A>>;
@@ -121,7 +130,7 @@ impl<A: Api> From<A> for Routes<A> {
 }
 pub(crate) type OperationRequest = ::honig::OperationRequest<Operation, ()>;
 #[warn(dead_code)]
-impl<A: Api> __private::Operations for Routes<A> {
+impl<A: Api> Operations for Routes<A> {
     type Value = ();
     type Operation = Operation;
     fn error_renderer(
@@ -133,23 +142,19 @@ impl<A: Api> __private::Operations for Routes<A> {
         &self,
         method: &str,
         path: &str,
-    ) -> Result<(Operation, __private::Spans), ::honig::Rejection> {
-        let path = __private::normalize_path(path);
+    ) -> Result<(Operation, Spans), ::honig::Rejection> {
+        let path = normalize_path(path);
         let path: &str = &path;
         let found = __private::route(ROUTES, path);
         let Some((methods, captures)) = found
             .and_then(|(leaf, captures)| Some((*METHODS.get(leaf)?, captures))) else {
-            return Err(__private::refuse(METHODS, method, ::honig::Rejection::NotFound));
+            return Err(refuse(METHODS, method, ::honig::Rejection::NotFound));
         };
-        __private::find_method(methods, method)
-            .map(|(_, op)| (*op, __private::Spans::of(path, &captures)))
+        find_method(methods, method)
+            .map(|(_, op)| (*op, Spans::of(path, &captures)))
             .ok_or_else(|| {
-                let allowed = __private::allowed_methods(methods);
-                __private::refuse(
-                    METHODS,
-                    method,
-                    ::honig::Rejection::MethodNotAllowed(allowed),
-                )
+                let allowed = allowed_methods(methods);
+                refuse(METHODS, method, ::honig::Rejection::MethodNotAllowed(allowed))
             })
     }
     fn verify<'r>(
@@ -157,128 +162,120 @@ impl<A: Api> __private::Operations for Routes<A> {
         _: &'static str,
         _: &'r str,
         _: &'r ::honig::Request,
-    ) -> __private::BoxFuture<'r, Result<__private::Verdict<()>, ::honig::ApiError>> {
+    ) -> BoxFuture<'r, Result<Verdict<()>, ::honig::ApiError>> {
         Box::pin(std::future::ready(Ok(None)))
     }
     fn call(
         self: ::std::sync::Arc<Self>,
-        mut req: ::honig::Request,
+        req: ::honig::Request,
         call: OpCall<A>,
-    ) -> __private::BoxFuture<'static, ::honig::Response> {
-        Box::pin(async move {
-            let uri = call.uri().clone();
-            let (path, raw_query) = __private::split_uri(&uri);
-            let path = __private::normalize_path(path);
-            let captures = call.captures(&path);
-            let routed = __private::Routed {
-                request: &mut req,
-                captures: &captures,
-                raw_query,
-            };
-            let error_renderer = call.error_renderer();
-            let served = dispatch(&*self.0, call.operation(), routed, call).await;
-            served.unwrap_or_else(|rejection| error_renderer(*rejection))
-        })
+    ) -> BoxFuture<'static, ::honig::Response> {
+        dispatch(self, req, call)
     }
 }
-async fn dispatch<A: Api>(
-    api: &A,
-    op: Operation,
-    routed: __private::Routed<'_>,
+fn dispatch<A: Api>(
+    routes: std::sync::Arc<Routes<A>>,
+    req: ::honig::Request,
     call: OpCall<A>,
-) -> Result<::honig::Response, Box<RejectedRequest>> {
-    match op {
-        Operation::Root => Box::pin(root(api, routed, call)).await,
-        Operation::User => Box::pin(user(api, routed, call)).await,
-        Operation::CreateUser => Box::pin(create_user(api, routed, call)).await,
-        Operation::Serialization => Box::pin(serialization(api, routed, call)).await,
-        Operation::Deserialization => Box::pin(deserialization(api, routed, call)).await,
-        Operation::Upload => Box::pin(upload(api, routed, call)).await,
+) -> BoxFuture<'static, ::honig::Response> {
+    match call.operation() {
+        Operation::Root => Box::pin(call.serve(routes, Routes::api, req, root)),
+        Operation::User => Box::pin(call.serve(routes, Routes::api, req, user)),
+        Operation::CreateUser => {
+            Box::pin(call.serve(routes, Routes::api, req, create_user))
+        }
+        Operation::Serialization => {
+            Box::pin(call.serve(routes, Routes::api, req, serialization))
+        }
+        Operation::Deserialization => {
+            Box::pin(call.serve(routes, Routes::api, req, deserialization))
+        }
+        Operation::Upload => Box::pin(call.serve(routes, Routes::api, req, upload)),
     }
 }
-type OpCall<A> = __private::Call<
-    Option<::honig::SatisfiedSecurity<<Routes<A> as __private::Operations>::Value>>,
+type OpCall<A> = Call<
+    Option<::honig::SatisfiedSecurity<<Routes<A> as Operations>::Value>>,
     Operation,
 >;
-static ROOT_OP: __private::OperationSpec = ::honig::op!(ops::root);
+static ROOT_OP: OperationSpec = ::honig::op!(ops::root);
 async fn root<A: Api>(
     api: &A,
-    routed: __private::Routed<'_>,
+    routed: Routed<'_>,
     call: OpCall<A>,
 ) -> Result<::honig::Response, Box<RejectedRequest>> {
-    let req = __private::Arrived::new(routed, call).anonymous();
+    let req = Arrived::new(routed, call).anonymous();
     let req = req.read_body().await?;
     let req = req.decode()?;
     let done = req.call(api, A::root).await?;
     done.encode()
 }
-static USER_OP: __private::OperationSpec = __private::OperationSpec {
+static USER_OP: OperationSpec = OperationSpec {
     produces: &["application/json"],
     ..::honig::op!(ops::user)
 };
 async fn user<A: Api>(
     api: &A,
-    routed: __private::Routed<'_>,
+    routed: Routed<'_>,
     call: OpCall<A>,
 ) -> Result<::honig::Response, Box<RejectedRequest>> {
-    let req = __private::Arrived::new(routed, call).anonymous();
+    let req = Arrived::new(routed, call).anonymous();
     let req = req.read_body().await?;
     let req = req.decode()?;
     let done = req.call(api, A::user).await?;
     done.encode()
 }
-static CREATE_USER_OP: __private::OperationSpec = ::honig::op!(ops::create_user);
+static CREATE_USER_OP: OperationSpec = ::honig::op!(ops::create_user);
 async fn create_user<A: Api>(
     api: &A,
-    routed: __private::Routed<'_>,
+    routed: Routed<'_>,
     call: OpCall<A>,
 ) -> Result<::honig::Response, Box<RejectedRequest>> {
-    let req = __private::Arrived::new(routed, call).anonymous();
+    let req = Arrived::new(routed, call).anonymous();
     let req = req.read_body().await?;
     let req = req.decode()?;
     let done = req.call(api, A::create_user).await?;
     done.encode()
 }
-static SERIALIZATION_OP: __private::OperationSpec = __private::OperationSpec {
+static SERIALIZATION_OP: OperationSpec = OperationSpec {
     produces: &["application/json"],
     ..::honig::op!(ops::serialization)
 };
 async fn serialization<A: Api>(
     api: &A,
-    routed: __private::Routed<'_>,
+    routed: Routed<'_>,
     call: OpCall<A>,
 ) -> Result<::honig::Response, Box<RejectedRequest>> {
-    let req = __private::Arrived::new(routed, call).anonymous();
+    let req = Arrived::new(routed, call).anonymous();
     let req = req.read_body().await?;
     let req = req.decode()?;
     let done = req.call(api, A::serialization).await?;
     done.encode()
 }
-static DESERIALIZATION_OP: __private::OperationSpec = __private::OperationSpec {
+static DESERIALIZATION_OP: OperationSpec = OperationSpec {
     produces: &["application/json"],
     ..::honig::op!(ops::deserialization)
 };
 async fn deserialization<A: Api>(
     api: &A,
-    routed: __private::Routed<'_>,
+    routed: Routed<'_>,
     call: OpCall<A>,
 ) -> Result<::honig::Response, Box<RejectedRequest>> {
-    let req = __private::Arrived::new(routed, call).anonymous();
+    let req = Arrived::new(routed, call).anonymous();
     let req = req.read_body().await?;
     let req = req.decode()?;
     let done = req.call(api, A::deserialization).await?;
     done.encode()
 }
-static UPLOAD_OP: __private::OperationSpec = __private::OperationSpec {
+static UPLOAD_OP: OperationSpec = OperationSpec {
     produces: &["application/json"],
     ..::honig::op!(ops::upload)
 };
 async fn upload<A: Api>(
     api: &A,
-    routed: __private::Routed<'_>,
+    routed: Routed<'_>,
     call: OpCall<A>,
 ) -> Result<::honig::Response, Box<RejectedRequest>> {
-    let req = __private::Arrived::new(routed, call).anonymous();
+    let req = Arrived::new(routed, call).anonymous();
     let req = req.read_body().await?;
     let req = req.decode()?;
     let done = req.call(api, A::upload).await?;
