@@ -1,37 +1,175 @@
 use rama::{
     Layer,
+    graceful::WeakScope,
     http::{
-        StatusCode,
+        BodyExtractExt, Request, StatusCode, header,
         layer::error_handling::ErrorHandlerLayer,
         server::HttpServer,
-        service::web::{Router, extract::Path},
+        service::web::{
+            Router,
+            extract::{Path, Query, multipart::Multipart},
+            response::{IntoResponse, Json, Result},
+        },
     },
     layer::ArcLayer,
-    net::address::SocketAddress,
-    rt::Executor,
+    utils::{fmt::hex, str::ends_with_ignore_ascii_case},
 };
-use serde::Deserialize;
-
-#[derive(Debug, Deserialize)]
-struct GetUserParams {
-    id: Box<str>,
-}
+use serde::{
+    Deserialize, Deserializer, Serialize,
+    de::{MapAccess, Visitor, value::MapAccessDeserializer},
+};
+use sha2::{Digest, Sha256};
+use std::{fmt, marker::PhantomData};
 
 #[tokio::main]
 async fn main() {
-    HttpServer::auto(Executor::default())
+    let app = Router::new()
+        .with_get("/", StatusCode::OK)
+        .with_post("/user", StatusCode::OK)
+        .with_get("/user/{id}", user)
+        .with_get("/serialization", serialize)
+        .with_post("/deserialization", deserialize)
+        .with_post("/upload", upload);
+
+    HttpServer::new_http1(WeakScope::detached())
         .listen(
-            SocketAddress::default_ipv4(3000),
-            (ArcLayer::new(), ErrorHandlerLayer::new()).into_layer(
-                Router::new()
-                    .with_get("/", StatusCode::OK)
-                    .with_post("/user", StatusCode::OK)
-                    .with_get(
-                        "/user/{id}",
-                        async |Path(GetUserParams { id }): Path<GetUserParams>| id,
-                    ),
-            ),
+            "0.0.0.0:3000",
+            (ArcLayer::new(), ErrorHandlerLayer::new()).into_layer(app),
         )
         .await
         .unwrap();
+}
+
+#[derive(Deserialize, Serialize)]
+struct User {
+    id: Box<str>,
+}
+
+async fn user(Path(user): Path<User>) -> Result<Json<User>> {
+    if user.id.len() != 8 || !user.id.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(StatusCode::BAD_REQUEST.into());
+    }
+    Ok(Json(user))
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Seed {
+    seed: Box<str>,
+}
+
+async fn serialize(Query(input): Query<Seed>) -> Result<impl IntoResponse> {
+    if input.seed.len() != 8 || !input.seed.bytes().all(|b| b.is_ascii_lowercase()) {
+        return Err(StatusCode::BAD_REQUEST.into());
+    }
+    Ok(Json(&[&input; 100][..]).into_response())
+}
+
+// Serde structs also accept positional arrays. Both levels here require objects.
+struct Object<T>(T);
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Object<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct ObjectVisitor<T>(PhantomData<T>);
+
+        impl<'de, T: Deserialize<'de>> Visitor<'de> for ObjectVisitor<T> {
+            type Value = Object<T>;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a JSON object")
+            }
+
+            fn visit_map<M: MapAccess<'de>>(self, map: M) -> Result<Self::Value, M::Error> {
+                T::deserialize(MapAccessDeserializer::new(map)).map(Object)
+            }
+        }
+
+        deserializer.deserialize_map(ObjectVisitor(PhantomData))
+    }
+}
+
+#[derive(Deserialize)]
+struct Payload {
+    items: Vec<Object<Item>>,
+}
+
+#[derive(Deserialize)]
+struct Item {
+    id: f64,
+}
+
+#[derive(Serialize)]
+struct Summary {
+    count: usize,
+    checksum: u32,
+}
+
+async fn deserialize(req: Request) -> Result<Json<Summary>> {
+    let media = header::content_type::parse_essence(req.headers().get_all(header::CONTENT_TYPE))
+        .ok_or(StatusCode::UNSUPPORTED_MEDIA_TYPE)?;
+    if !media.eq_ignore_ascii_case("application/json")
+        && !media.eq_ignore_ascii_case("text/x-json")
+        && !media.eq_ignore_ascii_case("application/jsonrequest")
+        && !ends_with_ignore_ascii_case(media, "+json")
+    {
+        return Err(StatusCode::UNSUPPORTED_MEDIA_TYPE.into());
+    }
+    if req.uri().query().is_some_and(|q| !q.is_empty()) {
+        return Err(StatusCode::BAD_REQUEST.into());
+    }
+
+    let Object(Payload { items }) = req
+        .try_into_json()
+        .await
+        .map_err(|_| StatusCode::BAD_REQUEST)?;
+    let count = items.len();
+    if count != 100 {
+        return Err(StatusCode::BAD_REQUEST.into());
+    }
+    let mut checksum = 0;
+    for Object(Item { id }) in items {
+        if !(0.0..=1_000_000.0).contains(&id) || id.fract() != 0.0 {
+            return Err(StatusCode::BAD_REQUEST.into());
+        }
+        checksum += id as u32;
+    }
+    Ok(Json(Summary { count, checksum }))
+}
+
+#[derive(Serialize)]
+struct Upload {
+    first_byte: Option<u8>,
+    last_byte: Option<u8>,
+    checksum: String,
+}
+
+async fn upload(mut form: Multipart) -> Result<Json<Upload>> {
+    let mut result = None;
+    while let Some(mut field) = form.next_field().await? {
+        if field.name() != Some("file") || field.file_name() == Some("") {
+            continue;
+        }
+        if field.file_name().is_none() || result.is_some() {
+            return Err(StatusCode::BAD_REQUEST.into());
+        }
+
+        let mut hash = Sha256::new();
+        let mut first_byte = None;
+        let mut last_byte = None;
+        while let Some(chunk) = field.chunk().await? {
+            if !chunk.is_empty() {
+                first_byte = first_byte.or_else(|| chunk.first().copied());
+                last_byte = chunk.last().copied();
+                hash.update(&chunk);
+            }
+        }
+        result = Some(Upload {
+            first_byte,
+            last_byte,
+            checksum: format!("{:x}", hex(&hash.finalize())),
+        });
+    }
+    result
+        .map(Json)
+        .ok_or_else(|| StatusCode::BAD_REQUEST.into())
 }
