@@ -140493,7 +140493,7 @@
     {
       "level": 64,
       "label": "average_latency",
-      "value": 0.00033905,
+      "value": 0.00033445,
       "framework_id": 414
     },
     {
@@ -140517,31 +140517,31 @@
     {
       "level": 64,
       "label": "percentile50",
-      "value": 0.0003395,
+      "value": 0.0003355,
       "framework_id": 414
     },
     {
       "level": 64,
       "label": "percentile75",
-      "value": 0.0004185,
+      "value": 0.0004135,
       "framework_id": 414
     },
     {
       "level": 64,
       "label": "percentile90",
-      "value": 0.000485,
+      "value": 0.000479,
       "framework_id": 414
     },
     {
       "level": 64,
       "label": "percentile99",
-      "value": 0.0005825,
+      "value": 0.000573,
       "framework_id": 414
     },
     {
       "level": 64,
       "label": "percentile99999",
-      "value": 0.000987,
+      "value": 0.000824,
       "framework_id": 414
     },
     {
@@ -140553,13 +140553,13 @@
     {
       "level": 64,
       "label": "server_cpu_cores",
-      "value": 2.815,
+      "value": 2.775,
       "framework_id": 414
     },
     {
       "level": 64,
       "label": "server_cpu_saturation",
-      "value": 0.7037,
+      "value": 0.6936,
       "framework_id": 414
     },
     {
@@ -140583,37 +140583,37 @@
     {
       "level": 64,
       "label": "standard_deviation",
-      "value": 0.0001185,
+      "value": 0.00012285,
       "framework_id": 414
     },
     {
       "level": 64,
       "label": "total_bytes_received",
-      "value": 211837612.5,
+      "value": 108863806.0,
       "framework_id": 414
     },
     {
       "level": 64,
       "label": "total_requests",
-      "value": 2824501.5,
+      "value": 2864837.0,
       "framework_id": 414
     },
     {
       "level": 64,
       "label": "total_requests_per_s",
-      "value": 188295.46,
+      "value": 190983.655,
       "framework_id": 414
     },
     {
       "level": 256,
       "label": "average_latency",
-      "value": 0.00152915,
+      "value": 0.00148965,
       "framework_id": 414
     },
     {
       "level": 256,
       "label": "duration_ms",
-      "value": 15001.5,
+      "value": 15001.0,
       "framework_id": 414
     },
     {
@@ -140625,37 +140625,37 @@
     {
       "level": 256,
       "label": "minimum_latency",
-      "value": 0.0000295,
+      "value": 0.0000285,
       "framework_id": 414
     },
     {
       "level": 256,
       "label": "percentile50",
-      "value": 0.001546,
+      "value": 0.0015045,
       "framework_id": 414
     },
     {
       "level": 256,
       "label": "percentile75",
-      "value": 0.0018605,
+      "value": 0.0018135,
       "framework_id": 414
     },
     {
       "level": 256,
       "label": "percentile90",
-      "value": 0.002166,
+      "value": 0.002111,
       "framework_id": 414
     },
     {
       "level": 256,
       "label": "percentile99",
-      "value": 0.002576,
+      "value": 0.002508,
       "framework_id": 414
     },
     {
       "level": 256,
       "label": "percentile99999",
-      "value": 0.0043725,
+      "value": 0.0041625,
       "framework_id": 414
     },
     {
@@ -140667,13 +140667,13 @@
     {
       "level": 256,
       "label": "server_cpu_cores",
-      "value": 2.817,
+      "value": 2.788,
       "framework_id": 414
     },
     {
       "level": 256,
       "label": "server_cpu_saturation",
-      "value": 0.7042,
+      "value": 0.6971,
       "framework_id": 414
     },
     {
@@ -140697,31 +140697,31 @@
     {
       "level": 256,
       "label": "standard_deviation",
-      "value": 0.00051005,
+      "value": 0.00049325,
       "framework_id": 414
     },
     {
       "level": 256,
       "label": "total_bytes_received",
-      "value": 187961287.5,
+      "value": 97823628.0,
       "framework_id": 414
     },
     {
       "level": 256,
       "label": "total_requests",
-      "value": 2506150.5,
+      "value": 2574306.0,
       "framework_id": 414
     },
     {
       "level": 256,
       "label": "total_requests_per_s",
-      "value": 167060.17,
+      "value": 171604.67,
       "framework_id": 414
     },
     {
       "level": 512,
       "label": "average_latency",
-      "value": 0.00311435,
+      "value": 0.0030401,
       "framework_id": 414
     },
     {
@@ -140739,37 +140739,37 @@
     {
       "level": 512,
       "label": "minimum_latency",
-      "value": 0.0000325,
+      "value": 0.00003,
       "framework_id": 414
     },
     {
       "level": 512,
       "label": "percentile50",
-      "value": 0.003018,
+      "value": 0.002947,
       "framework_id": 414
     },
     {
       "level": 512,
       "label": "percentile75",
-      "value": 0.003836,
+      "value": 0.003739,
       "framework_id": 414
     },
     {
       "level": 512,
       "label": "percentile90",
-      "value": 0.004508,
+      "value": 0.00439,
       "framework_id": 414
     },
     {
       "level": 512,
       "label": "percentile99",
-      "value": 0.006072,
+      "value": 0.005936,
       "framework_id": 414
     },
     {
       "level": 512,
       "label": "percentile99999",
-      "value": 0.009453,
+      "value": 0.007965,
       "framework_id": 414
     },
     {
@@ -140781,13 +140781,13 @@
     {
       "level": 512,
       "label": "server_cpu_cores",
-      "value": 2.864,
+      "value": 2.828,
       "framework_id": 414
     },
     {
       "level": 512,
       "label": "server_cpu_saturation",
-      "value": 0.716,
+      "value": 0.7071,
       "framework_id": 414
     },
     {
@@ -140811,25 +140811,25 @@
     {
       "level": 512,
       "label": "standard_deviation",
-      "value": 0.0010901,
+      "value": 0.00105875,
       "framework_id": 414
     },
     {
       "level": 512,
       "label": "total_bytes_received",
-      "value": 184559962.5,
+      "value": 95816373.0,
       "framework_id": 414
     },
     {
       "level": 512,
       "label": "total_requests",
-      "value": 2460799.5,
+      "value": 2521483.5,
       "framework_id": 414
     },
     {
       "level": 512,
       "label": "total_requests_per_s",
-      "value": 164022.64,
+      "value": 168070.615,
       "framework_id": 414
     },
     {
@@ -156098,9 +156098,9 @@
     },
     {
       "id": 414,
-      "version": 0.4,
+      "version": 0.5,
       "label": "rama",
-      "specs": "v1",
+      "specs": "v2",
       "language": "rust",
       "website": "https://github.com/plabayo/rama"
     },
@@ -156515,7 +156515,7 @@
       "version": "0.17"
     }
   ],
-  "updated_at": "2026-12-13 19:06:51 UTC",
+  "updated_at": "2026-12-13 20:08:04 UTC",
   "version": 1,
   "hardware": {
     "cpus": 16,
