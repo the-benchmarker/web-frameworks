@@ -1,17 +1,30 @@
 specs: v1
 
 framework:
-  github: vlang/v
-  version: 1822cbb4b5316f433df4805bb68560fadd4df385
+  github: enghitalo/vanilla
+  version: 118f49c5e12339402ebdd46754e29347f7e2cb88
 
-  # Install as the `vanilla` module (import vanilla.http_server). `v install <url>`
-  # now namespaces by owner (~/.vmodules/enghitalo/vanilla), so clone to the
-  # expected path instead.
   download:
-    - mkdir -p $HOME/.vmodules && git clone https://github.com/enghitalo/vanilla $HOME/.vmodules/vanilla && git -C $HOME/.vmodules/vanilla checkout 1822cbb4b5316f433df4805bb68560fadd4df385
-
-  build_deps:
-    - liburing-dev linux-libc-dev liburing2
+    # vanilla builds with the V commit in its .v-version (f6b70881), not with
+    # the 0.5.2 release that v/Dockerfile installs for every V framework, so
+    # rebuild /opt/vlang (first on PATH) at that commit. `make` alone would
+    # bootstrap from vlang/vc HEAD, which drifts away from a pinned V source,
+    # so pin vc as well: 5cd5fb69 is the last vc snapshot before f6b70881 (vc
+    # has none generated from f6b70881 itself), and `local=1` keeps `make`
+    # from pulling vc forward again. The tcc bundle v/Dockerfile fetched stays.
+    - >-
+      git -C /opt/vlang fetch -q --depth 1 https://github.com/vlang/v f6b70881cf2aca10ac79d793ad113cc70cf9306f &&
+      git -C /opt/vlang checkout -q FETCH_HEAD &&
+      git -C /opt/vlang/vc fetch -q --depth 1 https://github.com/vlang/vc 5cd5fb69ef51616658f33fe6e39bec14d215c1e1 &&
+      git -C /opt/vlang/vc checkout -q FETCH_HEAD &&
+      make -C /opt/vlang local=1
+    # Install as the `vanilla` module (import vanilla.server, vanilla.core, ...),
+    # fetched at one pinned commit. `v install <url>` namespaces by owner
+    # (~/.vmodules/enghitalo/vanilla), so place it at the expected path instead.
+    - >-
+      git init -q $HOME/.vmodules/vanilla &&
+      git -C $HOME/.vmodules/vanilla fetch -q --depth 1 https://github.com/enghitalo/vanilla 118f49c5e12339402ebdd46754e29347f7e2cb88 &&
+      git -C $HOME/.vmodules/vanilla checkout -q FETCH_HEAD
 
   build_flags:
     - -prod
