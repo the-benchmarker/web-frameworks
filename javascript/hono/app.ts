@@ -1,5 +1,4 @@
 import { Hono } from 'hono';
-import { serve } from 'bun';
 
 const app = new Hono();
 app.onError((_error, c) => c.body(null, 500));
@@ -24,8 +23,12 @@ app.get('/serialization', (c) => {
 
 app.post('/deserialization', async (c) => {
   const type = (c.req.header('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
-  if (type !== 'application/json' && type !== 'text/x-json' &&
-      type !== 'application/jsonrequest' && !/^[^/\s]+\/[^/\s]+\+json$/.test(type)) {
+  if (
+    type !== 'application/json' &&
+    type !== 'text/x-json' &&
+    type !== 'application/jsonrequest' &&
+    !/^[^/\s]+\/[^/\s]+\+json$/.test(type)
+  ) {
     return c.body(null, 415);
   }
   if ([...new URL(c.req.url).searchParams].length !== 0) return c.body(null, 400);
@@ -36,12 +39,27 @@ app.post('/deserialization', async (c) => {
   } catch {
     return c.body(null, 400);
   }
-  if (!body || typeof body !== 'object' || Array.isArray(body) || !('items' in body) ||
-      !Array.isArray(body.items) || body.items.length !== 100) return c.body(null, 400);
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Array.isArray(body) ||
+    !('items' in body) ||
+    !Array.isArray(body.items) ||
+    body.items.length !== 100
+  )
+    return c.body(null, 400);
   let checksum = 0;
   for (const item of body.items) {
-    if (!item || typeof item !== 'object' || Array.isArray(item) ||
-        typeof item.id !== 'number' || !Number.isInteger(item.id) || item.id < 0 || item.id > 1000000) return c.body(null, 400);
+    if (
+      !item ||
+      typeof item !== 'object' ||
+      Array.isArray(item) ||
+      typeof item.id !== 'number' ||
+      !Number.isInteger(item.id) ||
+      item.id < 0 ||
+      item.id > 1000000
+    )
+      return c.body(null, 400);
     checksum += item.id;
   }
   return c.json({ count: 100, checksum });
@@ -64,8 +82,7 @@ app.post('/upload', async (c) => {
     return c.body(null, 400);
   }
   if (bytes === undefined) return c.body(null, 400);
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  const checksum = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const checksum = new Bun.CryptoHasher('sha256').update(bytes).digest('hex');
   return c.json({
     first_byte: bytes.length ? bytes[0] : null,
     last_byte: bytes.length ? bytes[bytes.length - 1] : null,
@@ -73,4 +90,4 @@ app.post('/upload', async (c) => {
   });
 });
 
-serve({ port: 3000, reusePort: true, fetch: app.fetch });
+Bun.serve({ port: 3000, reusePort: true, fetch: app.fetch });

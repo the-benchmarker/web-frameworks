@@ -12,5 +12,4 @@ server:
   command: "php public/index.php"
   relay: pipes
 logs:
-  mode: production
-  level: error
+  mode: none

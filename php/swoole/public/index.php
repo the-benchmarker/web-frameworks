@@ -6,6 +6,8 @@ use Swoole\Http\Response;
 
 $server = new Server('0.0.0.0', 3000, SWOOLE_BASE);
 $server->set([
+    'log_file' => '/dev/null',
+    'log_level' => SWOOLE_LOG_ERROR,
     'worker_num'        => swoole_cpu_num(),
     'enable_reuse_port' => true,
     'http_compression'  => false,

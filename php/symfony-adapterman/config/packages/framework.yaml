@@ -5,4 +5,4 @@ framework:
     handler_id: ~
 
   php_errors:
-    log: true
+    log: false

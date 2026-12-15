@@ -27,8 +27,12 @@ app.get('/serialization', (c) => {
 
 app.post('/deserialization', async (c) => {
   const type = (c.req.header('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
-  if (type !== 'application/json' && type !== 'text/x-json' &&
-      type !== 'application/jsonrequest' && !/^[^/\s]+\/[^/\s]+\+json$/.test(type)) {
+  if (
+    type !== 'application/json' &&
+    type !== 'text/x-json' &&
+    type !== 'application/jsonrequest' &&
+    !/^[^/\s]+\/[^/\s]+\+json$/.test(type)
+  ) {
     return c.body(null, 415);
   }
   if ([...new URL(c.req.url).searchParams].length !== 0) return c.body(null, 400);
@@ -39,12 +43,27 @@ app.post('/deserialization', async (c) => {
   } catch {
     return c.body(null, 400);
   }
-  if (!body || typeof body !== 'object' || Array.isArray(body) || !('items' in body) ||
-      !Array.isArray(body.items) || body.items.length !== 100) return c.body(null, 400);
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Array.isArray(body) ||
+    !('items' in body) ||
+    !Array.isArray(body.items) ||
+    body.items.length !== 100
+  )
+    return c.body(null, 400);
   let checksum = 0;
   for (const item of body.items) {
-    if (!item || typeof item !== 'object' || Array.isArray(item) ||
-        typeof item.id !== 'number' || !Number.isInteger(item.id) || item.id < 0 || item.id > 1000000) return c.body(null, 400);
+    if (
+      !item ||
+      typeof item !== 'object' ||
+      Array.isArray(item) ||
+      typeof item.id !== 'number' ||
+      !Number.isInteger(item.id) ||
+      item.id < 0 ||
+      item.id > 1000000
+    )
+      return c.body(null, 400);
     checksum += item.id;
   }
   return c.json({ count: 100, checksum });
@@ -62,7 +81,9 @@ app.post('/upload', async (c) => {
     let found = false;
     let invalid = false;
     await new Promise<void>((resolve, reject) => {
-      parser.on('field', (name) => { if (name === 'file') invalid = true; });
+      parser.on('field', (name) => {
+        if (name === 'file') invalid = true;
+      });
       parser.on('file', (name, stream, info) => {
         stream.on('error', reject);
         if (name !== 'file' || info.filename === undefined) return stream.resume();

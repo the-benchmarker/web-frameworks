@@ -12,6 +12,7 @@ framework:
   build:
     - /usr/local/openresty/luajit/bin/luarocks install lapis
     - lapis new
+    - sed -i -e 's|^error_log .*|error_log /dev/null emerg;|' -e '/^http {/a\  access_log off;' nginx.conf
 
 language:
   engines:

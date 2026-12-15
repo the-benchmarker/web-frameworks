@@ -16,7 +16,13 @@ def _parse_seed_query(raw_query: str) -> str | None:
     raw_k, raw_v = raw_query.split("=", 1)
     key = unquote_plus(raw_k)
     val = unquote_plus(raw_v)
-    if key != "seed" or len(val) != 8 or not val.isascii() or not val.isalpha() or not val.islower():
+    if (
+        key != "seed"
+        or len(val) != 8
+        or not val.isascii()
+        or not val.isalpha()
+        or not val.islower()
+    ):
         return None
     return val
 
@@ -193,7 +199,11 @@ def app(environ, start_response):
                 start_response("400 Bad Request", [])
                 return [b""]
             start_response("200 OK", _JSON_HEADERS)
-            return [json.dumps([{"seed": seed} for _ in range(100)], separators=(",", ":")).encode()]
+            return [
+                json.dumps(
+                    [{"seed": seed} for _ in range(100)], separators=(",", ":")
+                ).encode()
+            ]
 
     elif method == "POST":
         if path == "/user":
@@ -213,14 +223,22 @@ def app(environ, start_response):
                 start_response("400 Bad Request", [])
                 return [b""]
             start_response("200 OK", _JSON_HEADERS)
-            return [json.dumps({"count": 100, "checksum": checksum}, separators=(",", ":")).encode()]
+            return [
+                json.dumps(
+                    {"count": 100, "checksum": checksum}, separators=(",", ":")
+                ).encode()
+            ]
 
         if path == "/upload":
             ct = environ.get("CONTENT_TYPE", "")
             status, boundary = _extract_multipart_boundary(ct)
             if status != 200 or boundary is None:
                 start_response(
-                    "415 Unsupported Media Type" if status == 415 else "400 Bad Request",
+                    (
+                        "415 Unsupported Media Type"
+                        if status == 415
+                        else "400 Bad Request"
+                    ),
                     [],
                 )
                 return [b""]
@@ -234,7 +252,11 @@ def app(environ, start_response):
             start_response("200 OK", _JSON_HEADERS)
             return [
                 json.dumps(
-                    {"first_byte": first_byte, "last_byte": last_byte, "checksum": checksum},
+                    {
+                        "first_byte": first_byte,
+                        "last_byte": last_byte,
+                        "checksum": checksum,
+                    },
                     separators=(",", ":"),
                 ).encode()
             ]

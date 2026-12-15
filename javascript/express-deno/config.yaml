@@ -4,8 +4,3 @@ framework:
 
   engines:
     - deno
-
-language:
-  engines:
-    deno:
-      command: deno run --allow-net --allow-read --allow-env cluster.ts

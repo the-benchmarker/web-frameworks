@@ -1,11 +1,16 @@
 package main
 
 import (
+	"io"
+
 	"github.com/labstack/echo/v4"
 )
 
 func main() {
 	e := echo.New()
+	e.HideBanner = true
+	e.HidePort = true
+	e.Logger.SetOutput(io.Discard)
 
 	e.GET("/", func(c echo.Context) error {
 		_, err := c.Response().Write([]byte(""))

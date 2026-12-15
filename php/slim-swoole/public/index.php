@@ -33,6 +33,8 @@ $app->post('/user', function (Request $request, Response $response): Response {
 $server = new Server('0.0.0.0', 3000);
 
 $server->set([
+    'log_file' => '/dev/null',
+    'log_level' => SWOOLE_LOG_ERROR,
     'worker_num' => swoole_cpu_num(),
     'enable_coroutine' => false,
     'enable_reuse_port' => true,

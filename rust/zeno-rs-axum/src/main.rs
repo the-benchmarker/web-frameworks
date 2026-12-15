@@ -148,7 +148,6 @@ async fn main() {
     let mut route_map: HashMap<String, MethodHandler> = HashMap::new();
     for (method, path, node) in routes.lock().unwrap().drain(..) {
         let matchit_path = convert_path_to_matchit(&path);
-        println!("Registered route: {} {} -> matchit: {}", method, path, matchit_path);
         let entry = route_map
             .entry(matchit_path)
             .or_insert(MethodHandler { get: None, post: None });
@@ -180,8 +179,6 @@ async fn main() {
         }));
 
     let addr = SocketAddr::from(([0, 0, 0, 0], 3000));
-    println!("zeno-rs-axum server running on http://{}", addr);
-
     let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
     axum::serve(listener, app).await.unwrap();
 }

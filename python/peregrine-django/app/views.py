@@ -16,7 +16,13 @@ def _parse_seed_query(raw_query: str) -> str | None:
     raw_k, raw_v = raw_query.split("=", 1)
     key = unquote_plus(raw_k)
     val = unquote_plus(raw_v)
-    if key != "seed" or len(val) != 8 or not val.isascii() or not val.isalpha() or not val.islower():
+    if (
+        key != "seed"
+        or len(val) != 8
+        or not val.isascii()
+        or not val.isalpha()
+        or not val.islower()
+    ):
         return None
     return val
 

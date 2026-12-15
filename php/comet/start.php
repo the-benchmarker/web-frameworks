@@ -6,6 +6,8 @@ require_once __DIR__ . '/vendor/autoload.php';
 
 use Comet\Comet;
 
+Workerman\Worker::$logFile = '/dev/null';
+
 $app = new Comet([
     'port'    => 3000,
     'workers' => intval(WORKERS_COUNT),

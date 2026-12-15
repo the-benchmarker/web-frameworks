@@ -130,7 +130,7 @@ return [
         'excluded_dirs' => [],
 
         // Whether output the reload log
-        'log'           => true,
+        'log'           => false,
     ],
 
     /*

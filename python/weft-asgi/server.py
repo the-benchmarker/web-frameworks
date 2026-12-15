@@ -20,7 +20,13 @@ def _parse_seed_query(raw_query: bytes) -> str | None:
         val = unquote_plus(raw_v.decode("ascii"))
     except UnicodeDecodeError:
         return None
-    if key != "seed" or len(val) != 8 or not val.isascii() or not val.isalpha() or not val.islower():
+    if (
+        key != "seed"
+        or len(val) != 8
+        or not val.isascii()
+        or not val.isalpha()
+        or not val.islower()
+    ):
         return None
     return val
 
@@ -188,7 +194,9 @@ async def _read_body(receive) -> bytes:
 
 
 async def _send_empty(send, status: int) -> None:
-    await send({"type": "http.response.start", "status": status, "headers": _EMPTY_HEADERS})
+    await send(
+        {"type": "http.response.start", "status": status, "headers": _EMPTY_HEADERS}
+    )
     await send({"type": "http.response.body", "body": b""})
 
 
@@ -212,7 +220,9 @@ async def app(scope, receive, send):
         if path.startswith("/user/"):
             user_id = path[6:]
             if "/" not in user_id and _is_eight_ascii_digits(user_id):
-                await _send_json(send, json.dumps({"id": user_id}, separators=(",", ":")).encode())
+                await _send_json(
+                    send, json.dumps({"id": user_id}, separators=(",", ":")).encode()
+                )
                 return
             await _send_empty(send, 400)
             return
@@ -222,7 +232,9 @@ async def app(scope, receive, send):
             if seed is None:
                 await _send_empty(send, 400)
                 return
-            payload = json.dumps([{"seed": seed} for _ in range(100)], separators=(",", ":")).encode()
+            payload = json.dumps(
+                [{"seed": seed} for _ in range(100)], separators=(",", ":")
+            ).encode()
             await _send_json(send, payload)
             return
 
@@ -246,7 +258,9 @@ async def app(scope, receive, send):
             if checksum is None:
                 await _send_empty(send, 400)
                 return
-            payload = json.dumps({"count": 100, "checksum": checksum}, separators=(",", ":")).encode()
+            payload = json.dumps(
+                {"count": 100, "checksum": checksum}, separators=(",", ":")
+            ).encode()
             await _send_json(send, payload)
             return
 
@@ -266,7 +280,11 @@ async def app(scope, receive, send):
             last_byte = file_bytes[-1] if file_bytes else None
             checksum = hashlib.sha256(file_bytes).hexdigest()
             payload = json.dumps(
-                {"first_byte": first_byte, "last_byte": last_byte, "checksum": checksum},
+                {
+                    "first_byte": first_byte,
+                    "last_byte": last_byte,
+                    "checksum": checksum,
+                },
                 separators=(",", ":"),
             ).encode()
             await _send_json(send, payload)

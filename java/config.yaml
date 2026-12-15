@@ -1,5 +1,6 @@
 language:
   version: '27'
+  # GraalVM Community publishes JDK 25 as its latest stable image.
   graalvm_java:
     version: '25'
   compiler: maven

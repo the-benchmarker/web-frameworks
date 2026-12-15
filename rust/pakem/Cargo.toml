@@ -4,17 +4,6 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
-[profile.release]
-opt-level = 3
-debug = false
-debug-assertions = false
-lto = true
-panic = "abort"
-incremental = false
-codegen-units = 1
-rpath = false
-strip = false
-
 [dependencies]
 pakem = { version = "1.5", default-features = false, features = ["lite", "multipart"] }
 axum = { version = "0.8", features = ["multipart"] }
