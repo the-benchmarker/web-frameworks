@@ -6,3 +6,7 @@ framework:
 
   extensions:
     - laruence/yaf
+
+language:
+  # Yaf does not yet compile against PHP 8.6.
+  version: "8.5"

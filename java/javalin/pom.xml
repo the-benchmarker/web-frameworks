@@ -8,7 +8,7 @@
 	<name>benchmark</name>
 	<description>Demo project for rapidoid</description>
 	<properties>
-        <maven.compiler.release>21</maven.compiler.release>
+        <maven.compiler.release>27</maven.compiler.release>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 	</properties>
 
@@ -20,7 +20,7 @@
 		</dependency>
 		<dependency>
 				<groupId>org.slf4j</groupId>
-				<artifactId>slf4j-simple</artifactId>
+				<artifactId>slf4j-nop</artifactId>
 				<version>[2.0,3.0)</version>
 		</dependency>
 	</dependencies>
@@ -32,8 +32,6 @@
 				<artifactId>maven-compiler-plugin</artifactId>
 				<version>3.16.0</version>
 				<configuration>
-					<source>25</source>
-					<target>25</target>
 					<optimize>true</optimize>
 					<debug>false</debug>
 				</configuration>

@@ -7,5 +7,3 @@ local threadCount = system.threadCount()
 for _ = 1, threadCount do
 	task.spawn(vm.create("./serve").serve)
 end
-
-print(`Created {threadCount} server threads`)

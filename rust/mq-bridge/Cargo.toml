@@ -2,17 +2,14 @@
 #
 # the-benchmarker's language-level `rust/Dockerfile` copies only this framework
 # directory into the build context and runs `cargo build --release`, then runs
-# the produced `target/release/server` binary. The build context therefore has
-# no access to the surrounding mq-bridge checkout, so we depend on mq-bridge via
-# a pinned git reference (not a path dependency). Bump `tag` to benchmark a newer
-# release.
+# the produced `target/release/server` binary, so mq-bridge comes from crates.io.
 #
 # The binary MUST be named `server` to match the language engine command
 # (`/usr/src/app/target/release/server`).
 [package]
 name = "server"
 version = "0.0.0"
-edition = "2021"
+edition = "2024"
 publish = false
 
 [[bin]]
@@ -20,14 +17,12 @@ name = "server"
 path = "src/main.rs"
 
 [dependencies]
-mq-bridge = { version = "1.7", default-features = false, features = ["http"] }
+mq-bridge = { version = "2.0", default-features = false, features = ["http"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
-anyhow = "1"
-
-# Release profile knobs are also passed on the command line by the language
-# Dockerfile (`--config profile.release.*`); we set them here too so a plain
-# `cargo build --release` in this directory matches the benchmarked build.
-[profile.release]
-lto = true
-codegen-units = 1
-panic = "abort"
+base16ct = { version = "1", features = ["alloc"] }
+form_urlencoded = "1"
+futures-util = { version = "0.3", default-features = false }
+multer = "3"
+percent-encoding = "2"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.11"

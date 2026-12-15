@@ -23,4 +23,5 @@ if (\version_compare(\PHP_VERSION, '7.0.0', 'ge') // if php >= 7.0.0
 $http->transport = 'tcp';
 $http->onMessage = $vega->handler();
 $http->count = $cpuCount();
+Workerman\Worker::$logFile = '/dev/null';
 Workerman\Worker::runAll();

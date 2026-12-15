@@ -67,8 +67,4 @@ App()
   .any('/*', async (res: HttpResponse, req: HttpRequest) => {
     responseToUWebSocketsResponseEmitter(await app(uWebSocketsRequestToServerRequestFactory(req, res)), res);
   })
-  .listen(host, port, (listenSocket: unknown) => {
-    if (listenSocket) {
-      console.log(`Listening to ${host}:${port}`);
-    }
-  });
+  .listen(host, port, () => {});

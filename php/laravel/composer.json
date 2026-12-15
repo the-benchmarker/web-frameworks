@@ -2,7 +2,7 @@
   "$schema": "https://getcomposer.org/schema.json",
   "require": {
     "php": "^8.3",
-    "laravel/framework": "~13.45.0"
+    "laravel/framework": "~13.46.0"
   },
   "autoload": {
     "psr-4": {

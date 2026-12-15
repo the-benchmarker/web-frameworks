@@ -21,6 +21,4 @@ server.post('/user', function (req, res, next) {
   return next();
 });
 
-server.listen(3000, function () {
-  console.log('%s listening at %s', server.name, server.url);
-});
+server.listen(3000);

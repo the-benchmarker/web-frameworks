@@ -15,7 +15,7 @@
 
     <dropwizard.version>[5.0,5.1)</dropwizard.version>
 
-    <maven.compiler.release>21</maven.compiler.release>
+    <maven.compiler.release>27</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>
 

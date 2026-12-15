@@ -1,16 +1,7 @@
 [package]
 name = "server"
 version = "0.0.0"
-edition = "2021"
+edition = "2024"
 
 [dependencies]
 khttp = { version = "0.2", features = ["epoll"] }
-
-[profile.release]
-opt-level = 3
-codegen-units = 1
-panic = 'abort'
-lto = true
-debug = false
-incremental = false
-overflow-checks = false

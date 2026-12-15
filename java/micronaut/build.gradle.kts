@@ -25,9 +25,11 @@ application {
     mainClass.set("com.example.Application")
 }
 
+val jvmTarget = providers.gradleProperty("jvmTarget")
+
 java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    val target = jvmTarget.getOrElse(JavaVersion.current().majorVersion)
+    toolchain.languageVersion.set(JavaLanguageVersion.of(target.toInt()))
 }
 
 graalvmNative.toolchainDetection = false
@@ -51,5 +53,5 @@ micronaut {
 }
 
 tasks.named<io.micronaut.gradle.docker.NativeImageDockerfile>("dockerfileNative") {
-    jdkVersion = "25"
+    jdkVersion = jvmTarget.getOrElse("25")
 }

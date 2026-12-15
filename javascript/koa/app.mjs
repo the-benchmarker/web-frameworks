@@ -1,7 +1,7 @@
 import Koa from 'koa';
 import Router from '@koa/router';
 
-const app = new Koa();
+const app = new Koa({ silent: true });
 const router = new Router();
 
 router

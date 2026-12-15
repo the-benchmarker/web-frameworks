@@ -13,6 +13,11 @@ ext {
 apply(from: "$gradleScripts/kotlin.gradle")
 apply(from: "$gradleScripts/application.gradle")
 
+kotlin {
+    def target = providers.gradleProperty("jvmTarget").getOrElse(JavaVersion.current().majorVersion)
+    jvmToolchain(target.toInteger())
+}
+
 defaultTasks("installDist")
 
 application {

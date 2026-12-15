@@ -8,9 +8,6 @@
   ],
   "app": {
     "threads_num": 0,
-    "log": {
-      "log_level": "WARN"
-    },
     "idle_connection_timeout": 0,
     "enable_server_header": false,
     "enable_date_header": false

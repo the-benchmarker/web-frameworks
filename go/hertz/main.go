@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"io"
+
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/app/server"
+	"github.com/cloudwego/hertz/pkg/common/hlog"
 )
 
 func main() {
-
+	hlog.SetOutput(io.Discard)
 	r := server.New(
 		server.WithHostPorts(":3000"),
 		server.WithDisableHeaderNamesNormalizing(true),

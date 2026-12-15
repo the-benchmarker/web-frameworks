@@ -10,4 +10,4 @@ framework:
 language:
   engines:
     twisted:
-      command: PYTHONPATH=$(pwd) twistd -n web --class=server.application --port=tcp:3000
+      command: PYTHONPATH=$(pwd):${PYTHONPATH} twistd -n --logfile=/dev/null web --class=server.application --port=tcp:3000

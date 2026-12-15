@@ -1,5 +1,3 @@
-specs: v1
-
 # the-benchmarker/web-frameworks implementation config.
 # This file is maintained here and mirrored into the benchmark repository as
 # `c/cwist/config.yaml`. The matching application source is `main.c`.
@@ -24,7 +22,7 @@ framework:
     - libnghttp2-dev
 
   download:
-    - git clone --depth 1 --branch v4.4.4 --recurse-submodules --shallow-submodules https://github.com/c4punks/CWIST.git cwist
+    - git clone --depth 1 --branch v4.4.8 --recurse-submodules --shallow-submodules https://github.com/c4punks/CWIST.git cwist
 
   build:
     - cd cwist && make

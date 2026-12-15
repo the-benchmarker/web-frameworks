@@ -27,3 +27,7 @@ framework:
     - msgpack/msgpack-php
     - pie-extensions/redis
     - pecl/yaml
+
+language:
+  # igbinary 3.2.17RC1 does not compile with PHP 8.6.
+  version: "8.5"

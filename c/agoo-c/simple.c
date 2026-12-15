@@ -41,6 +41,11 @@ int main(int argc, char **argv) {
     printf("Failed to initialize Agoo. %s\n", err.msg);
     return err.code;
   }
+  agoo_log.console = false;
+  for (agooLogCat cat = agoo_log.cats; cat != NULL; cat = cat->next) {
+    cat->on = false;
+  }
+
   // Set the number of eval threads. No need for more than one in this
   // case. The multiple read/write threads do most of the work and are
   // adjusted automatically.

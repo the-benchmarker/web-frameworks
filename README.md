@@ -30,7 +30,7 @@ Every implementation listens on port `3000`. Existing v1 implementations use the
 | `GET` | `/user/:id` | `2xx` | The `id` path parameter |
 | `POST` | `/user` | `2xx` | Empty |
 
-Before a v1 implementation is benchmarked, the shared [Gherkin contract](.spec/v1/routing.feature) verifies these routes. The default v1 benchmark runs all three routes for 15 seconds each using `zrk --closed` and keep-alive, and records JSON reports. Concurrency and routes are configurable.
+Before a v1 implementation is benchmarked, the shared [Gherkin contract](.spec/v1/routing.feature) verifies these routes. The benchmark runs each [measured route](#measured-routes) for 15 seconds using `zrk --closed` and keep-alive, and records JSON reports. Concurrency and routes are configurable.
 
 ### Migrating an implementation to v2
 
@@ -50,15 +50,12 @@ implementations use v2** and **426 still select v1** in their framework
    make -f <language>/<framework>/.Makefile test
    ```
 
-The test target checks the selected v2 contract before benchmarking. The
-generated default workloads then measure dynamic routing, JSON
-serialization/deserialization, and multipart upload.
+The test target checks the selected v2 contract before benchmarking.
 
 Each framework's `config.yaml` selects its contract with a top-level `specs: v1`
-or `specs: v2`. Only the selected contract's tests and workloads run; omitting
-`specs` defaults to v2. Rails selects the four-workload
-[v2 scenario](SCENARIO.md): routing, JSON serialization/deserialization, and
-multipart uploads. Generate the commands before building the implementation:
+or `specs: v2`. Only the selected contract's tests run; omitting `specs`
+defaults to v2. Rails selects the [v2 scenario](SCENARIO.md). Generate the
+commands before building the implementation:
 
 ```bash
 bundle exec rake config
@@ -66,9 +63,10 @@ make -f ruby/rails/.Makefile build
 make -f ruby/rails/.Makefile test
 ```
 
-The generated commands use the workloads selected by the config. The contract
-runner reads the framework config and executes the matching Gherkin features
-with Cucumber. Repository unit tests run separately with `bundle exec rspec .spec`. v2 fixture mounts are included only for `specs: v2`.
+The contract runner reads the framework config and executes the matching
+Gherkin features with Cucumber. Repository unit tests run separately with
+`bundle exec rspec .spec`. V2 fixture mounts are included when the selected
+contract is v2, including when `specs` is omitted.
 Request bodies and varying inputs are controlled by Lua scripts in
 [`.load_scripts/`](.load_scripts/), shared by warmup and both measurement
 passes. Deserialization has no query parameters or seed: its JSON body contains
@@ -85,9 +83,16 @@ verify that responses stay uncompressed.
 | `deserialization.lua` | `POST /deserialization` |
 | `upload.lua` | `POST /upload` |
 
-The v1 default measures its three routes. V2 measures dynamic routing, JSON
-serialization, JSON deserialization, and multipart uploads. `GET /` and
-`POST /user` are still required and checked by the v2 correctness suite.
+#### Measured routes
+
+Until every implementation uses v2, the results rank v1 and v2
+implementations together, so every implementation is measured on the same two
+routes: `GET /` and `POST /user`, which require the same response under both
+contracts. `GET /user/:id` is checked by both correctness suites but not
+measured: v1 returns the ID as plain text, while v2 validates it and returns
+JSON, so ranking v1 and v2 implementations on it would compare different work.
+The v2 workloads (dynamic routing, JSON serialization, JSON deserialization,
+and multipart uploads) are measured once every implementation uses v2.
 The exact mapping used by command generation is in
 [`.tasks/workloads.rb`](.tasks/workloads.rb).
 

@@ -1,14 +1,15 @@
 language:
-  version: '2.4'
+  version: '2.5'
 
   java:
-    version: '27.0'
+    version: '27'
 
   files:
     - "**/*.gradle"
     - "**/*.kts"
     - "**/*.kt"
     - "**/*.conf"
+    - "src/main/resources/logback.xml"
     - "**/*.properties"
 
   engines:

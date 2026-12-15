@@ -1,0 +1,180 @@
+openapi: 3.2.0
+info:
+  title: Web frameworks benchmark
+  description: The six routes of SCENARIO.md, version 2.
+  version: "2"
+paths:
+  /:
+    get:
+      operationId: root
+      description: Static routing.
+      responses:
+        "200":
+          description: An empty body.
+  /user/{id}:
+    get:
+      operationId: user
+      description: Dynamic routing.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9]{8}$"
+      responses:
+        "200":
+          description: The ID from the path.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                properties:
+                  id:
+                    type: string
+  /user:
+    post:
+      operationId: createUser
+      description: Method dispatch.
+      responses:
+        "200":
+          description: An empty body.
+  /serialization:
+    get:
+      operationId: serialization
+      description: JSON serialization.
+      parameters:
+        - name: query
+          in: querystring
+          required: true
+          content:
+            application/x-www-form-urlencoded:
+              schema:
+                type: object
+                required:
+                  - seed
+                properties:
+                  seed:
+                    type: string
+                    pattern: "^[a-z]{8}$"
+                additionalProperties: false
+      responses:
+        "200":
+          description: 100 objects with the seed.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Seed"
+  /deserialization:
+    post:
+      operationId: deserialization
+      description: JSON deserialization.
+      parameters:
+        - name: query
+          in: querystring
+          content:
+            application/x-www-form-urlencoded:
+              schema:
+                type: object
+                additionalProperties: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Items"
+      responses:
+        "200":
+          description: The item count and the sum of the IDs.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - count
+                  - checksum
+                properties:
+                  count:
+                    type: integer
+                    format: int64
+                  checksum:
+                    type: integer
+                    format: int64
+  /upload:
+    post:
+      operationId: upload
+      description: Multipart upload.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  description: The uploaded file. An unselected file input arrives as a part with an empty filename.
+                  type: array
+                  items:
+                    type: string
+                    contentMediaType: application/octet-stream
+      responses:
+        "200":
+          description: The first and last bytes of the file and its SHA-256.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - first_byte
+                  - last_byte
+                  - checksum
+                properties:
+                  first_byte:
+                    type:
+                      - integer
+                      - "null"
+                  last_byte:
+                    type:
+                      - integer
+                      - "null"
+                  checksum:
+                    type: string
+        "400":
+          description: No uploaded file, more than one, or a text field named `file`.
+components:
+  schemas:
+    Seed:
+      type: object
+      required:
+        - seed
+      properties:
+        seed:
+          $ref: "#/components/schemas/SeedText"
+    SeedText:
+      type: string
+      x-rust-type: crate::SeedText
+    Items:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          minItems: 100
+          maxItems: 100
+          items:
+            type: object
+            required:
+              - id
+            properties:
+              id:
+                type: integer
+                format: int64
+                minimum: 0
+                maximum: 1000000

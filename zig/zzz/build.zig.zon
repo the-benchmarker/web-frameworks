@@ -37,8 +37,8 @@
     // internet connectivity.
     .dependencies = .{
         .zzz = .{
-            .url = "git+https://github.com/tardy-org/zzz?ref=v0.3.3#56bae659fd69f1cbd4201fb552f5adae4c51fd9c",
-            .hash = "zzz-0.3.3-4HoaJlJUAgCw2_i0zpvhMo5T5Oz9KGjtNrmep0GjyXUM",
+            .url = "git+https://github.com/tardy-org/zzz?ref=v0.3.4#38a2bd52b110b692e479a9ce7e0a5ea66d2a0f47",
+            .hash = "zzz-0.3.3-4HoaJilWAgCIQJNpS3v2rhHXv5igXl4CuDoeaEmPZug4",
         },
     },
     .paths = .{

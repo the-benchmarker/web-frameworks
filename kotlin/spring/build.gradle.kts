@@ -5,6 +5,11 @@ plugins {
 	kotlin("plugin.spring") version "2.5.+"
 }
 
+kotlin {
+	val target = providers.gradleProperty("jvmTarget").getOrElse(JavaVersion.current().majorVersion)
+	jvmToolchain(target.toInt())
+}
+
 group = "benchmark.spring-boot"
 version = "0.0.1"
 

@@ -4,6 +4,10 @@ framework:
   website: fatfreeframework.com
   version: 3.9
 
+  # PHP 8.6's optimizer pass 5 generates an invalid opcode in Fat-Free.
+  before_build:
+    - echo 'opcache.optimization_level=0x7FFEBFEF' > /usr/local/etc/php/conf.d/99-fatfree.ini
+
   nginx_conf:
     - |
       location / {
