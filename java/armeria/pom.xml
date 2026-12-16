@@ -13,7 +13,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <maven.compiler.release>27</maven.compiler.release>
-        <armeria.version>[1.43,1.44)</armeria.version>
+        <armeria.version>[1.44,1.45)</armeria.version>
         <slf4j.version>[1.7,)</slf4j.version>
     </properties>
 
