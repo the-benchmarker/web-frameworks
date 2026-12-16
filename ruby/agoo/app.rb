@@ -1,10 +1,11 @@
 require 'agoo'
 
 Agoo::Log.configure(dir: '',
-                    console: true,
-                    classic: true,
-                    colorize: true,
+                    console: false,
                     states: {
+                      FATAL: false,
+                      ERROR: false,
+                      WARN: false,
                       INFO: false,
                       DEBUG: false,
                       connect: false,

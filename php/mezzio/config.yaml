@@ -2,7 +2,15 @@ specs: v1
 
 framework:
   website: docs.mezzio.dev
-  version: 3.27
+  version: 3.29
+
+  build_deps:
+    - libonig-dev
+
+  modules_config:
+    - mbstring --disable-mbregex
+  modules:
+    - mbstring
 
   bootstrap:
     - mkdir /usr/src/app/data

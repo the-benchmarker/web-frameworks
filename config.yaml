@@ -24,6 +24,8 @@ service: |
   EnvironmentFile=/etc/web
   WorkingDirectory=/opt/web
   ExecStart={{{command}}}
+  StandardOutput=null
+  StandardError=null
   User=cloudy
 
   [Install]
@@ -35,7 +37,8 @@ providers:
       - cd {{{language}}}/{{{framework}}} && docker build -f {{{manifest}}} -t {{{language}}}.{{{framework}}}.{{{variant}}} . && cd -
 
     metadata:
-      - docker run -td --network host {{#v2}}--mount type=bind,source="$$(pwd)/deserialization.json",target=/deserialization.json,readonly --mount type=bind,source="$$(pwd)/upload.bin",target=/upload.bin,readonly {{/v2}}{{{cpuset}}}{{{language}}}.{{{framework}}}.{{{variant}}} > {{{language}}}/{{{framework}}}/cid-{{{variant}}}.txt
+      # CI enables capture only while checking for unexpected request logs.
+      - docker run -td --log-driver=$(or $(CONTAINER_LOG_DRIVER),none) --network host {{{docker_run_options}}} {{#v2}}--mount type=bind,source="$$(pwd)/deserialization.json",target=/deserialization.json,readonly --mount type=bind,source="$$(pwd)/upload.bin",target=/upload.bin,readonly {{/v2}}{{{cpuset}}}{{{language}}}.{{{framework}}}.{{{variant}}} > {{{language}}}/{{{framework}}}/cid-{{{variant}}}.txt
       # - "timeout 60 sh -c 'until [ \"$(docker inspect $(cat {{{language}}}/{{{framework}}}/cid-{{{variant}}}.txt) | jq -r \".[0].State.Health.Status // \\\"none\\\"\")\" = \"healthy\" ]; do sleep 1; done' || echo \"Warning: Container health check timeout after 60 seconds\""
       - echo "127.0.0.1" > {{{language}}}/{{{framework}}}/ip-{{{variant}}}.txt   
 
@@ -45,9 +48,32 @@ providers:
 
     unbuild:
       - docker stop `cat {{{language}}}/{{{framework}}}/cid-{{{variant}}}.txt`
-      - echo "**********************************************"
-      - docker logs `cat {{{language}}}/{{{framework}}}/cid-{{{variant}}}.txt`
-      - echo "**********************************************"
+
+    # Foreground container for local debugging, attached until Ctrl+C
+    run:
+      - docker run --rm -it --init --log-driver=none --network host {{#v2}}--mount type=bind,source="$$(pwd)/deserialization.json",target=/deserialization.json,readonly --mount type=bind,source="$$(pwd)/upload.bin",target=/upload.bin,readonly {{/v2}}{{{cpuset}}}{{#docker_run_options}}{{{docker_run_options}}} {{/docker_run_options}}{{{language}}}.{{{framework}}}.{{{variant}}}
+
+  kiri:
+    build:
+      - cd {{{language}}}/{{{framework}}} && bash ../../.tasks/kiri-build.sh -f {{{manifest}}} -t {{{language}}}.{{{framework}}}.{{{variant}}} . && cd -
+
+    metadata:
+      # On macOS Kiri's host network belongs to its VM, so publish the benchmark
+      # port for the host load generator. On Linux host networking already
+      # exposes the port; publishing it too can occupy the server's socket.
+      - kiri run -td --log-driver=none --network host {{{kiri_port_mapping}}}{{{docker_run_options}}} {{#v2}}--mount type=bind,source="$$(pwd)/deserialization.json",target=/deserialization.json,readonly --mount type=bind,source="$$(pwd)/upload.bin",target=/upload.bin,readonly {{/v2}}{{{language}}}.{{{framework}}}.{{{variant}}} > {{{language}}}/{{{framework}}}/cid-{{{variant}}}.txt
+      - echo "127.0.0.1" > {{{language}}}/{{{framework}}}/ip-{{{variant}}}.txt
+
+    clean:
+      - kiri ps -a -q --filter ancestor={{{language}}}.{{{framework}}}.{{{variant}}} | xargs kiri
+        rm -f
+
+    unbuild:
+      - kiri stop `cat {{{language}}}/{{{framework}}}/cid-{{{variant}}}.txt`
+
+    # Foreground container for local debugging, attached until Ctrl+C.
+    run:
+      - kiri run --rm -it --init --log-driver=none --network host {{{kiri_port_mapping}}}{{#v2}}--mount type=bind,source="$$(pwd)/deserialization.json",target=/deserialization.json,readonly --mount type=bind,source="$$(pwd)/upload.bin",target=/upload.bin,readonly {{/v2}}{{#docker_run_options}}{{{docker_run_options}}} {{/docker_run_options}}{{{language}}}.{{{framework}}}.{{{variant}}}
 
   digitalocean:
     build:

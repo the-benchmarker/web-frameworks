@@ -1,0 +1,8 @@
+specs: v1
+
+framework:
+  github: amphp/http-server
+  version: 3.4
+
+  engines:
+    - revolt

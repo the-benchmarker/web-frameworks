@@ -3,6 +3,9 @@ language:
   files:
     - "**/*.cr"
     - shard.yml
+  environment:
+    LOG_LEVEL: none
+
   engines:
     default:
       command: /app/bin/server

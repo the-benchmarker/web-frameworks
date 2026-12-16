@@ -1,7 +1,8 @@
 # Benchmark scenarios
 
-The suite has two independent HTTP contracts. Each framework's `config.yaml`
-selects its version with `specs: v1` or `specs: v2`; omission selects v2.
+The suite has two independent HTTP contracts. V2 is the default, so each
+framework's `config.yaml` can omit `specs`; no explicit `specs: v2` override is
+needed. Set `specs: v1` only to select the legacy contract.
 The executable contracts live in [.spec/v1](.spec/v1) and [.spec/v2](.spec/v2).
 
 ## V1: legacy routing
@@ -28,6 +29,9 @@ apply to v2. New implementations should implement this version.
 Performance measurements use dynamic routing, JSON serialization, JSON
 deserialization, and multipart uploads. `GET /` and `POST /user` are required
 for correctness but are excluded from the default v2 performance workloads.
+Until every implementation uses v2, all implementations are measured on
+`GET /` and `POST /user` only, the routes that v1 and v2 answer the same way
+(see [Measured routes](README.md#measured-routes)).
 
 ## Runtime requirements
 
@@ -83,7 +87,7 @@ as a string so leading zeros survive. Decode percent-encoded path characters bef
 validation: `/user/%30%30%30%30%30%30%34%32` has ID `00000042`.
 
 Reject invalid IDs with `400`, or `404` if routing rejects the path. Read the ID
-from the route parameters; query or body parameters cannot replace it.
+from the route parameters; query parameters cannot replace it.
 
 ## 3. Method dispatch
 

@@ -35,7 +35,7 @@ void run() {
  */
 int main(int argc, const char * argv[]) {
 
-  oatpp::base::Environment::init();
+  oatpp::base::Environment::init(nullptr);
 
   run();
   

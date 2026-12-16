@@ -19,10 +19,6 @@ const Respond = http.Respond;
 
 fn signal_handler(sig: std.os.linux.SIG) callconv(.c) void {
     _ = sig;
-    //var buf: [4096]u8 = undefined;
-    //const stdout = std.Io.File.stdout().writer(&buf);
-    //stdout.interface.print("Got signal!\n", .{}) catch @panic("Unexpected failure");
-    //stdout.interface.flush();
     @panic("");
 }
 
@@ -71,11 +67,6 @@ pub fn main(init: std.process.Init) !void {
         router: *const Router,
         socket: *const Secsock,
     };
-
-
-
-    const stdout = std.Io.File.stdout();
-    try stdout.writeStreamingAll(init.io, "Ready to serve!\n");
 
     try t.entry(
         EntryParams{ .router = &router, .socket = &socket },

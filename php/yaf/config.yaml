@@ -1,0 +1,12 @@
+specs: v1
+
+framework:
+  github: laruence/yaf
+  version: 3.3
+
+  extensions:
+    - laruence/yaf
+
+language:
+  # Yaf does not yet compile against PHP 8.6.
+  version: "8.5"

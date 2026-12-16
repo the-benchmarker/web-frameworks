@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "barejs": "~0.2.4",
+    "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.72.0"
+  }
+}

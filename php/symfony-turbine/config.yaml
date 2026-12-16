@@ -1,0 +1,19 @@
+specs: v2
+
+language:
+  version: "8.5"
+
+framework:
+  website: symfony.com
+  version: 8.2
+  engines:
+    - turbine
+  environment:
+    APP_ROOT: /var/www/html/public
+  files:
+    - bin/console
+    - config/**/*.yaml
+    - .env.local.php
+  bootstrap:
+    - mkdir -p var/log var/cache
+    - php bin/console cache:warmup --no-debug

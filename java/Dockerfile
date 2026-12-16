@@ -11,6 +11,7 @@
 {{#language.compiler.maven}}
   {{#graalvm}}
     FROM maven:3-eclipse-temurin-{{language.graalvm_java.version}} AS build
+    ENV MAVEN_ARGS="-Dmaven.compiler.release={{language.graalvm_java.version}}"
   {{/graalvm}}
   {{^graalvm}}
     FROM maven:3-eclipse-temurin-{{language.version}} AS build
@@ -79,6 +80,9 @@ RUN ln -sfv "$JAVA_HOME/bin/java" /usr/bin/java
 {{#environment}}
   ENV {{{.}}}
 {{/environment}}
+
+# Disable java.util.logging in the runtime image, including HTTP server errors.
+RUN echo '.level=OFF' > "$JAVA_HOME/conf/logging.properties"
 
 HEALTHCHECK CMD curl --fail http://0.0.0.0:3000 || exit 1
 

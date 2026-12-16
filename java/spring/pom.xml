@@ -6,7 +6,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>[4.1,4.2)</version>
+		<version>[4.2,4.3)</version>
 		<relativePath /> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>benchmark.spring-boot</groupId>
@@ -16,7 +16,7 @@
 	<description>Benchmark for Spring Web Mvc (thread per request model)</description>
 
 	<properties>
-		<maven.compiler.release>21</maven.compiler.release>
+		<maven.compiler.release>27</maven.compiler.release>
 	</properties>
 
 	<dependencies>

@@ -10,8 +10,8 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <maven.compiler.release>25</maven.compiler.release>
-        <jetty.version>12.1.14</jetty.version>
+        <maven.compiler.release>27</maven.compiler.release>
+        <jetty.version>12.1.16</jetty.version>
         <log4j.version>2.26.1</log4j.version>
     </properties>
 

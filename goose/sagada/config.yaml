@@ -1,0 +1,24 @@
+reviewers:
+  - grepjava
+
+framework:
+  github: grepjava/sagada
+  version: 0.1
+
+  build_deps:
+    - libssl-dev
+
+  bin_deps:
+    - libssl3t64
+
+  download:
+    - wget -q https://codeload.github.com/grepjava/baguio/tar.gz/refs/tags/v0.1.0 -O baguio.tar.gz
+    - wget -q https://codeload.github.com/grepjava/sagada/tar.gz/refs/tags/v0.1.0 -O sagada.tar.gz
+    - mkdir baguio && tar xzf baguio.tar.gz -C baguio --strip-components=1
+    - mkdir sagada && tar xzf sagada.tar.gz -C sagada --strip-components=1
+
+  build:
+    - goose build -O2 server.goose -o server
+
+  binaries:
+    - server

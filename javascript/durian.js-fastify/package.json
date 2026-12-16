@@ -13,7 +13,6 @@
   ],
   "scripts": {
     "build": "durian build",
-    "pm2": "bun --bun pm2-runtime start src/main.ts -i max",
     "start": "durian start",
     "start:debug": "durian start:debug",
     "start:dev": "durian start:dev",
@@ -35,7 +34,7 @@
   "dependencies": {
     "durian.js": "^12.0.0",
     "@nestjs/platform-fastify": "^12.0.0",
-    "@fastify/static": "^10.0.0",
+    "@fastify/static": "^11.0.0",
     "@fastify/view": "^12.0.0"
   }
 }

@@ -1,29 +1,53 @@
-import cluster, { type Worker } from 'node:cluster';
+import cluster from 'node:cluster';
+import { availableParallelism } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
-function startServer() {
-  const server = Bun.serve({
-    hostname: '0.0.0.0',
-    port: 3000,
-    reusePort: true,
-    development: false,
-    routes: {
-      '/': () => new Response(null, { status: 204 }),
-      '/user': () => new Response(null, { status: 204 }),
-      '/user/:id': ({ params }) => new Response(params.id, { status: 200 }),
-    },
-  });
-
-  console.debug(`Worker PID: ${process.pid} listening on ${server.url}`);
+const configuredWorkers = process.env.BUN_WORKERS;
+const workerCount = configuredWorkers === undefined ? availableParallelism() : Number(configuredWorkers);
+if (
+  (configuredWorkers !== undefined && !/^[1-9]\d*$/.test(configuredWorkers)) ||
+  !Number.isSafeInteger(workerCount) ||
+  workerCount < 1
+) {
+  throw new Error('BUN_WORKERS must be a positive integer');
 }
 
-function forkWorkers() {
-  console.log(`Primary PID: ${process.pid}`);
-  for (let i = 0; i < navigator.hardwareConcurrency; i++) cluster.fork();
+// Every framework has its own build context, so this launcher is kept identical
+// across Bun frameworks. A worker entrypoint may be passed as the first argument.
+cluster.setupPrimary({ exec: fileURLToPath(new URL(process.argv[2] ?? './app.ts', import.meta.url)) });
 
-  cluster.on('exit', (worker, code, signal) => {
-    console.error(`Worker PID: ${worker.process.pid} died with code ${code} and signal ${signal}`);
-  });
+const workers = new Set<cluster.Worker>();
+let stopping = false;
+let exitCode = 0;
+let timeout: ReturnType<typeof setTimeout> | undefined;
+
+function shutdown(code: number) {
+  if (stopping) return;
+  stopping = true;
+  exitCode = code;
+  if (workers.size === 0) process.exit(exitCode);
+
+  for (const worker of workers) worker.process.kill('SIGTERM');
+  timeout = setTimeout(() => {
+    for (const worker of workers) worker.process.kill('SIGKILL');
+  }, 5000);
 }
 
-if (cluster.isPrimary) forkWorkers();
-else startServer();
+cluster.on('exit', (worker, code, signal) => {
+  workers.delete(worker);
+  if (!stopping) {
+    console.error(`Worker ${worker.process.pid} exited unexpectedly (code ${code}, signal ${signal})`);
+    shutdown(1);
+  }
+  if (stopping && workers.size === 0) {
+    clearTimeout(timeout);
+    process.exit(exitCode);
+  }
+});
+
+process.on('SIGINT', () => shutdown(0));
+process.on('SIGTERM', () => shutdown(0));
+
+for (let i = 0; i < workerCount; i++) {
+  workers.add(cluster.fork());
+}

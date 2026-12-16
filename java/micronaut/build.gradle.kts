@@ -1,7 +1,7 @@
 plugins {
-    id("io.micronaut.application") version "5.0.+"
+    id("io.micronaut.application") version "5.1.+"
     id("com.gradleup.shadow") version "9.+"
-    id("io.micronaut.aot") version "5.0.+"
+    id("io.micronaut.aot") version "5.1.+"
 }
 
 version = "0.1"
@@ -25,9 +25,11 @@ application {
     mainClass.set("com.example.Application")
 }
 
+val jvmTarget = providers.gradleProperty("jvmTarget")
+
 java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    val target = jvmTarget.getOrElse(JavaVersion.current().majorVersion)
+    toolchain.languageVersion.set(JavaLanguageVersion.of(target.toInt()))
 }
 
 graalvmNative.toolchainDetection = false
@@ -51,5 +53,5 @@ micronaut {
 }
 
 tasks.named<io.micronaut.gradle.docker.NativeImageDockerfile>("dockerfileNative") {
-    jdkVersion = "25"
+    jdkVersion = jvmTarget.getOrElse("25")
 }

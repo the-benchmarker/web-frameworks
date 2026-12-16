@@ -4,6 +4,14 @@ framework:
   website: coresky.net
   version: 0.54
 
+  build_deps:
+    - libonig-dev
+
+  modules_config:
+    - mbstring --disable-mbregex
+  modules:
+    - mbstring
+
   files:
     - vendor/bin/sky
     - main/config.yaml
@@ -20,7 +28,11 @@ framework:
     - |
       location / {
           try_files $uri $uri/ /index.php;
-          fastcgi_pass unix:/var/run/php-fpm.sock;
+          fastcgi_pass unix:/run/php-fpm.sock;
           fastcgi_param   SCRIPT_FILENAME     $document_root/index.php;
           include fastcgi_params;
       }
+
+language:
+  # CoreSky's error handler fails on PHP 8.6 deprecations during warmup.
+  version: "8.5"

@@ -138,6 +138,7 @@ namespace :db do
             id: framework_id,
             version: config.dig('framework', 'version'),
             label: framework,
+            specs: framework_config.fetch('specs', 'v2'),
             language:,
             website: "#{scheme}://#{website}"
           }
@@ -157,13 +158,20 @@ namespace :db do
     data.merge!(
       updated_at: Time.now.utc,
       version: 1,
-      hardware: {
-        cpus: Etc.nprocessors,
-        memory: 7_733_008,
-        cpu_name: 'M1 Eight-Core Processor',
-        os: Etc.uname
-      }
+      hardware: host_hardware
     )
+
+    # Refuse to replace results that this export cannot sit next to (see
+    # results_problems): a partial board, a pinned/unpinned mix, a changed host.
+    if File.exist?('data.json') && ENV['ACCEPT_RESULTS'] != '1'
+      problems = results_problems(JSON.load_file('data.json', symbolize_names: true),
+                                  JSON.parse(data.to_json, symbolize_names: true))
+      unless problems.empty?
+        abort "data.json was not written:\n#{problems.map { "  - #{it}" }.join("\n")}\n" \
+              'Re-run the affected frameworks on the same host and settings, or set ACCEPT_RESULTS=1 ' \
+              'when the change is intended (for example a harness change).'
+      end
+    end
 
     File.write('data.json', JSON.pretty_generate(data))
     File.write('data.min.json', data.to_json)

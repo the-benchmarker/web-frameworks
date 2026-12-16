@@ -2,12 +2,15 @@ specs: v1
 
 framework:
   website: slimframework.com
-  version: 4.15
+  version: 4.16
 
   engines:
     - swoole
 
 language:
+  # Swoole does not support PHP 8.6 yet.
+  version: "8.5"
+
   engines:
     swoole:
       command: php public/index.php

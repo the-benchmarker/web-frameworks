@@ -13,12 +13,11 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
-        <!-- Sets the Java compiler to version 21 and preserves parameter names,
-        which is critical for Aspectran's runtime argument mapping. -->
-        <maven.compiler.release>21</maven.compiler.release>
+        <maven.compiler.release>27</maven.compiler.release>
+        <!-- Aspectran uses parameter names for runtime argument mapping. -->
         <maven.compiler.parameters>true</maven.compiler.parameters>
 
-        <aspectran.version>9.8.2</aspectran.version>
+        <aspectran.version>9.8.4</aspectran.version>
     </properties>
 
     <dependencies>

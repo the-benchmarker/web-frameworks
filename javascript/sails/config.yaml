@@ -15,4 +15,4 @@ framework:
   bootstrap:
     - npm -g install sails
 
-  command: sails lift --prod
+  command: sails lift --prod --log.level=silent

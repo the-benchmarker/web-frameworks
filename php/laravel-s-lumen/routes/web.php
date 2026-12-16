@@ -2,17 +2,6 @@
 
 /** @var \Laravel\Lumen\Routing\Router $router */
 
-/*
-|--------------------------------------------------------------------------
-| Application Routes
-|--------------------------------------------------------------------------
-|
-| Here is where you can register all of the routes for an application.
-| It is a breeze. Simply tell Lumen the URIs it should respond to
-| and give it the Closure to call when that URI is requested.
-|
-*/
-
-$router->get('/', 'ApplicationController@index');
-$router->get('/user/{id}', 'UserController@show');
-$router->post('/user', 'UserController@create');
+$router->get('/', fn () => '');
+$router->get('/user/{id}', fn (string $id) => $id);
+$router->post('/user', fn () => '');

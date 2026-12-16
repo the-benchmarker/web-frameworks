@@ -6,15 +6,22 @@ reviewers:
 
 framework:
   github: spiral/framework
-  version: 3.18
+  version: 3.19
 
   engines:
     - road-runner
+
+  build_deps:
+    - libonig-dev
+
+  modules_config:
+    - mbstring --disable-mbregex
+  modules:
+    - mbstring
 
   bootstrap:
     - php public/index.php configure
 
 language:
-  engines:
-    road-runner:
-      command: ./rr serve
+  # The protobuf extension used by RoadRunner does not yet compile on PHP 8.6.
+  version: "8.5"

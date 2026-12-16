@@ -5,10 +5,10 @@ reviewers:
 
 framework:
   website: phalcon.io
-  version: 5.23
+  version: 5.24
 
   extensions:
-    - phalcon/cphalcon
+    - phalcon/cphalcon:^5.24.0
 
   nginx_conf:
     - |
@@ -16,7 +16,7 @@ framework:
           rewrite ^/(.*)$ /index.php?_url=$1 last;
       }
       location = /index.php {
-        fastcgi_pass unix:/var/run/php-fpm.sock;
+        fastcgi_pass unix:/run/php-fpm.sock;
         fastcgi_param   SCRIPT_FILENAME         $document_root/index.php;
         include fastcgi_params;
       }

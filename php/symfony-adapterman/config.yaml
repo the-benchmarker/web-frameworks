@@ -1,8 +1,8 @@
-specs: v1
+specs: v2
 
 framework:
   website: symfony.com
-  version: 8.1
+  version: 8.2
 
   files:
     - bin/console

@@ -7,6 +7,8 @@ language:
     version: '1.4'
   deno:
     version: '2.9'
+  carne:
+    version: 0.1
 
   engines:
     node:
@@ -44,7 +46,7 @@ language:
     deno:
       bootstrap:
         - deno install
-      command: deno serve --parallel --port 3000 --allow-net --allow-read --allow-env app.ts
+      command: deno serve --quiet --parallel --port 3000 --allow-net --allow-read --allow-env app.ts
     happyx:
       bootstrap:
         - npm install
@@ -55,6 +57,8 @@ language:
       command: bun run cluster.ts
       files:
         - bunfig.toml
+    carne:
+      command: carne run app.js
 
 framework:
   engines:

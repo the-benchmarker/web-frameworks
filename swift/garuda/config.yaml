@@ -1,11 +1,9 @@
-specs: v1
-
 reviewers:
   - grepjava
 
 framework:
   github: grepjava/garuda
-  version: 2.1
+  version: 2.2
   name: garuda
 
 environment:

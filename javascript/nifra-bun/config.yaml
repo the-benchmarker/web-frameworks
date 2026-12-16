@@ -1,7 +1,5 @@
-specs: v1
-
 framework:
   website: nifra.dev
-  version: '5.12'
+  version: 5.19
   engines:
     - bun

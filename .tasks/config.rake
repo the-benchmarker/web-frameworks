@@ -4,6 +4,7 @@ require 'mustache'
 require 'shellwords'
 require 'json'
 require 'etc'
+require 'fileutils'
 require_relative 'workloads'
 
 MANIFESTS = {
@@ -83,8 +84,9 @@ def commands_for(language, framework, variant, provider = 'docker')
   language_config = YAML.safe_load_file(File.join(directory, language, 'config.yaml'))
   framework_config = YAML.safe_load_file(File.join(directory, language, framework, 'config.yaml'))
   app_config = main_config.recursive_merge(language_config).recursive_merge(framework_config)
-  # The framework's specs value selects the three v1 routes or the four v2
-  # workloads. ROUTES may narrow or replace either default list.
+  # The framework's specs value selects its correctness suite; every
+  # implementation is measured on the same routes (see workloads.rb), which
+  # ROUTES may replace.
   specs = framework_config.fetch('specs', 'v2')
   routes = BenchmarkWorkloads.routes(specs: specs)
 
@@ -92,16 +94,20 @@ def commands_for(language, framework, variant, provider = 'docker')
   server_cpus = ENV.fetch('SERVER_CPUS', nil)
   load_cpus = ENV.fetch('LOAD_CPUS', nil)
   cpuset = server_cpus ? "--cpuset-cpus=#{server_cpus} " : ''
+  docker_run_options = app_config.dig('language', 'docker_run_options').to_s
   taskset = load_generator_prefix(load_cpus)
 
-  options = { language: language, framework: framework, variant: variant, cpuset: cpuset, v2: specs == 'v2', manifest: "#{MANIFESTS[:container]}.#{variant}" }
+  options = { language: language, framework: framework, variant: variant, cpuset: cpuset,
+              kiri_port_mapping: RUBY_PLATFORM.include?('linux') ? '' : '-p 127.0.0.1:3000:3000 ',
+              docker_run_options: docker_run_options, v2: specs == 'v2', manifest: "#{MANIFESTS[:container]}.#{variant}" }
   commands = { build: [], collect: [], clean: [], warmup: [], unbuild: [], test: [], 'memory-idle': [] }
   prerequisites = Hash.new { |h, k| h[k] = [] }
 
-  # Compile first, only for non containers
-  if app_config.key?('binaries') && !provider.start_with?('docker', 'podman')
+  # Compile first, only for non-container providers. Kiri implements Docker's
+  # Engine API, so it builds and runs the image itself just like Docker does.
+  if app_config.key?('binaries') && !provider.start_with?('docker', 'podman', 'kiri')
     commands << "docker build -f #{MANIFESTS[:container]}.#{variant} -t #{language}.#{framework} ."
-    commands << "docker run -td #{language}.#{framework} > cid.txt"
+    commands << "docker run -td --log-driver=none #{language}.#{framework} > cid.txt"
     app_config['binaries'].each do |out|
       if out.count(File::Separator).positive?
         FileUtils.mkdir_p(File.join(directory, File.dirname(out)))
@@ -118,6 +124,14 @@ def commands_for(language, framework, variant, provider = 'docker')
 
   main_config['providers'][provider]['metadata'].each do |cmd|
     commands[:build] << Mustache.render(cmd, options).to_s
+  end
+
+  # `run` builds the image and keeps the container in the foreground until
+  # Ctrl+C, for poking at one framework by hand. It writes no cid/ip file, so
+  # it is independent of build/test/collect/unbuild.
+  if main_config['providers'][provider].key?('run')
+    run_commands = main_config['providers'][provider]['build'] + main_config['providers'][provider]['run']
+    commands[:run] = run_commands.map { |cmd| Mustache.render(cmd, options).to_s }
   end
 
   if app_config.key?('bootstrap') && main_config['providers'][provider].key?('exec')
@@ -142,6 +156,7 @@ def commands_for(language, framework, variant, provider = 'docker')
 
   hostname = File.join(directory, language, framework, "ip-#{variant}.txt")
   cid_file = File.join(directory, language, framework, "cid-#{variant}.txt")
+  container_cli = provider == 'kiri' ? 'kiri' : 'docker'
   saturation_probe = File.join(File.dirname(__FILE__), 'saturation.rb')
   latency_probe = File.join(File.dirname(__FILE__), 'latency_rate.rb')
   zrk = "#{taskset}zrk --plain --closed -t #{threads}"
@@ -179,11 +194,11 @@ def commands_for(language, framework, variant, provider = 'docker')
     end
 
     # Sample CPU usage before and after collection.
-    commands[target] << "ruby #{saturation_probe} --cid #{cid_file} --start --state #{saturation_state}"
+    commands[target] << "ruby #{saturation_probe} --container-cli #{container_cli} --cid #{cid_file} --start --state #{saturation_state}"
 
     commands[target] << zrk_cmds.join(' && ')
 
-    commands[target] << "ruby #{saturation_probe} --cid #{cid_file} --stop --state #{saturation_state} --out #{saturation_out}"
+    commands[target] << "ruby #{saturation_probe} --container-cli #{container_cli} --cid #{cid_file} --stop --state #{saturation_state} --out #{saturation_out}"
   end
 
   concurrencies.split(',').each do |c|
@@ -223,6 +238,21 @@ def create_dockerfile(directory, engine, config)
 
     files << { source: source.gsub("#{directory}/", ''), target: target }
   end
+
+  # Files in a framework's .<engine> directory are copied to the image root
+  # and override the generic files generated for that engine.
+  engine_directory = File.join(directory, ".#{engine}")
+  engine_files = Dir.glob(File.join(engine_directory, '**', '*'), File::FNM_DOTMATCH)
+                    .select { |file| File.file?(file) }
+                    .map do |file|
+    {
+      source: file.delete_prefix("#{directory}/"),
+      target: file.delete_prefix("#{engine_directory}/")
+    }
+  end
+
+  files.reject! { |file| engine_files.any? { |engine_file| engine_file[:target] == file[:target] } }
+  files.concat(engine_files)
 
   static_files = []
 
@@ -297,6 +327,13 @@ def generate_dockerfiles(directory, engines, config)
   engines.each do |engine|
     engine.each do |name, data|
       variables = custom_config(language_config, framework_config, data)
+      language = directory.split(File::SEPARATOR, 2).first
+      if language == 'ruby' && name == 'falcon'
+        FileUtils.cp(File.join(language, '.falcon', 'falcon.rb'), File.join(directory, 'falcon.rb'))
+      end
+      if language == 'ruby' && name == 'puma'
+        FileUtils.cp(File.join(language, '.puma', 'puma.rb'), File.join(directory, 'puma.rb'))
+      end
       variables['bootstrap'] = bootstrap_commands(source_configs, name)
       variables['environment'] = environment_variables(source_configs, name)
       variables['files'].each { |f| f.prepend(directory, File::SEPARATOR) unless f.start_with?(directory) }.uniq!
@@ -340,13 +377,13 @@ def bootstrap_commands(configs, engine)
   end
 end
 
-def create_makefile(language, framework, engines)
+def create_makefile(language, framework, engines, provider = 'docker')
   path = File.join(language, framework, MANIFESTS[:build])
 
   File.open(path, 'w') do |makefile|
     names = engines.flat_map(&:keys)
     names.each_with_index do |engine, index|
-      result = commands_for(language, framework, engine)
+      result = commands_for(language, framework, engine, provider)
       result[:commands].each do |target, cmds|
         # Preserve the first engine as the default for existing callers.
         makefile.puts "#{target}: #{target}.#{engine}" if index.zero?
@@ -365,6 +402,12 @@ end
 
 desc 'Create Dockerfiles and Makefiles'
 task :config do
+  provider = ENV.fetch('PROVIDER', 'docker')
+  providers = YAML.safe_load_file('config.yaml').fetch('providers')
+  unless providers.key?(provider)
+    abort "Unknown PROVIDER=#{provider.inspect}. Available providers: #{providers.keys.join(', ')}"
+  end
+
   Dir.glob('*/*/config.yaml').each do |path|
     dir = File.dirname(path)
 
@@ -374,7 +417,7 @@ task :config do
     generate_dockerfiles(dir, engines, config)
 
     language, framework = dir.split(File::SEPARATOR)
-    create_makefile(language, framework, engines)
+    create_makefile(language, framework, engines, provider)
   end
 end
 

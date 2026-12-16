@@ -9,9 +9,14 @@ framework:
 
   build_deps:
     - libicu-dev
+    - libonig-dev
+
+  modules_config:
+    - mbstring --disable-mbregex
 
   modules:
     - intl
+    - mbstring
 
   environment:
     CI_ENVIRONMENT: production
@@ -19,3 +24,6 @@ framework:
   bootstrap:
     - mkdir writable/cache -p
     - chown -R www-data:www-data writable/cache
+
+language:
+  version: "8.5"

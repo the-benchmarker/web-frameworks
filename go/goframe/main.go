@@ -15,6 +15,10 @@ const (
 
 func main() {
 	s := g.Server()
+	s.SetAccessLogEnabled(false)
+	s.SetErrorLogEnabled(false)
+	s.SetLogStdout(false)
+	s.SetDumpRouterMap(false)
 	s.SetHandler(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case routeRoot, routeUser:
