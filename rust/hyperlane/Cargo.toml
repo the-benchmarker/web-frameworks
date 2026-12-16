@@ -13,4 +13,4 @@ categories = ["network-programming", "web-programming"]
 exclude = ["target", "Cargo.lock", "sh", ".github", "logs", "**/*.log"]
 
 [dependencies]
-hyperlane = "=23.6.0"
+hyperlane = "=24.0.0"
