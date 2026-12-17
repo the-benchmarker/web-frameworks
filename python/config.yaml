@@ -83,7 +83,7 @@ language:
       bootstrap:
         - pip install granian
       environment:
-        INTERFACE: asgi
+        INTERFACE: rsgi
         PYTHON_APP: server:app
       command: >
         granian \

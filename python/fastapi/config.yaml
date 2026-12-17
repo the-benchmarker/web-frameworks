@@ -12,3 +12,9 @@ framework:
     - hypercorn
     - daphne
     - granian
+
+language:
+  engines:
+    granian:
+      environment:
+        INTERFACE: asgi
