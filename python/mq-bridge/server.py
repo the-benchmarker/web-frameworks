@@ -1,8 +1,21 @@
 """the-benchmarker/web-frameworks server for mq-bridge (Python).
 
-Implements the v2 scenario (SCENARIO.md). mq-bridge handles HTTP in Rust and
-calls ``handle`` for every request. A process runs Python on one core at a time,
-so there is one process per CPU; they share the port through ``SO_REUSEPORT``.
+Implements the v2 scenario (SCENARIO.md) on ``0.0.0.0:3000``:
+
+======  ========================  ===========================================
+Method  Path                      Response
+======  ========================  ===========================================
+GET     ``/``                     200, empty body
+GET     ``/user/:id``             ``{"id":"00000042"}``
+POST    ``/user``                 200, empty body
+GET     ``/serialization?seed=``  array of 100 ``{"seed":"abcdefgh"}``
+POST    ``/deserialization``      ``{"count":100,"checksum":4950}``
+POST    ``/upload``               first byte, last byte and SHA-256 of a file
+======  ========================  ===========================================
+
+mq-bridge handles HTTP in Rust on its inline-response fast path and calls
+``handle`` for every request. A process runs Python on one core at a time, so
+there is one process per CPU; they share the port through ``SO_REUSEPORT``.
 """
 
 import logging
@@ -27,12 +40,17 @@ CONFIG = {
             # Accept loops per process. With 1 the port is bound without SO_REUSEPORT.
             "workers": 2,
             "concurrency_limit": 65536,
+            "inline_response_fast_path": True,
             "server_protocol": "http1_only",
             # The only request header the handlers read; no other becomes metadata.
             "forward_headers": ["content-type"],
         }
     },
-    "output": {"response": {}},
+    "output": {
+        "response": {},
+        # Otherwise every reply carries a generated `correlation_id` header.
+        "middlewares": [{"metadata": {"remove": ["correlation_id"]}}],
+    },
 }
 
 USER_PREFIX = "/user/"
@@ -64,8 +82,8 @@ def serialization(query: str) -> Message:
     params = parse_qsl(query, keep_blank_values=True)
     if len(params) != 1 or params[0][0] != "seed" or not is_seed(params[0][1]):
         raise HttpError(400)
-    seed = params[0][1]
-    return json_reply([{"seed": seed} for _ in range(ITEM_COUNT)])
+    # One dict, listed 100 times: it serializes the same as 100 copies.
+    return json_reply([{"seed": params[0][1]}] * ITEM_COUNT)
 
 
 def is_item_id(value) -> bool:
@@ -176,7 +194,9 @@ def dispatch(message: Message) -> Message:
             return Message(b"")
         content_type = metadata.get("content-type", "")
         if path == "/deserialization":
-            return deserialization(message, content_type, metadata.get("http_query", ""))
+            return deserialization(
+                message, content_type, metadata.get("http_query", "")
+            )
         if path == "/upload":
             return upload(message, content_type)
     raise HttpError(404)
@@ -198,9 +218,11 @@ def serve() -> None:
 def main() -> None:
     # On exit, multiprocessing terminates the daemon workers.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())
-    workers = [Process(target=serve, daemon=True) for _ in range(os.process_cpu_count() or 1)]
+    count = int(os.environ.get("MQB_WORKERS", 0)) or os.process_cpu_count() or 1
+    workers = [Process(target=serve, daemon=True) for _ in range(count)]
     for worker in workers:
         worker.start()
+    # If one worker stops, stop the rest too instead of serving with fewer.
     wait([worker.sentinel for worker in workers])
     sys.exit("A worker stopped")
 

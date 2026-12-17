@@ -17,7 +17,9 @@ name = "server"
 path = "src/main.rs"
 
 [dependencies]
-mq-bridge = { version = "2.0", default-features = false, features = ["http"] }
+# 2.1: the `metadata` middleware that drops `correlation_id` is not in 2.0.
+mq-bridge = { version = "2.1", default-features = false, features = ["http"] }
+mimalloc = { version = "0.1", default-features = false }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 base16ct = { version = "1", features = ["alloc"] }
 form_urlencoded = "1"
@@ -26,11 +28,3 @@ multer = "3"
 percent-encoding = "2"
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.11"
-
-# Release profile knobs are also passed on the command line by the language
-# Dockerfile (`--config profile.release.*`); we set them here too so a plain
-# `cargo build --release` in this directory matches the benchmarked build.
-[profile.release]
-lto = true
-codegen-units = 1
-panic = "abort"
