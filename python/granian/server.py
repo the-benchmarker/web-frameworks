@@ -4,8 +4,6 @@ from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 from urllib.parse import parse_qsl
 
-from multipart import MultipartSegment, PushMultipartParser, parse_options_header
-
 
 def serialize(query):
     params = parse_qsl(
@@ -39,23 +37,109 @@ def deserialize(body):
     return {"count": len(items), "checksum": checksum}
 
 
+# Multipart helpers adapted from the benchmark's Weft entry (MIT, see LICENSE):
+# https://github.com/the-benchmarker/web-frameworks/blob/40bdc22d9aaefc070dc8c9634001f89e02489790/python/weft/server.py
+def _extract_multipart_boundary(ct: bytes | None) -> tuple[int, bytes | None]:
+    if not ct:
+        return 415, None
+    parts = ct.split(b";")
+    if parts[0].strip().lower() != b"multipart/form-data":
+        return 415, None
+    for param in parts[1:]:
+        eq = param.find(b"=")
+        if eq == -1:
+            continue
+        if param[:eq].strip().lower() == b"boundary":
+            v = param[eq + 1 :].strip()
+            if len(v) >= 2 and v[0:1] == b'"' and v[-1:] == b'"':
+                v = v[1:-1]
+            if not v:
+                return 400, None
+            return 200, v
+    return 400, None
+
+
+def _parse_content_disposition(header_val: bytes) -> tuple[str | None, str | None]:
+    name = None
+    filename = None
+    for param in header_val.split(b";")[1:]:
+        eq = param.find(b"=")
+        if eq == -1:
+            continue
+        k = param[:eq].strip().lower()
+        v = param[eq + 1 :].strip()
+        if len(v) >= 2 and v[0:1] == b'"' and v[-1:] == b'"':
+            v = v[1:-1]
+        if k == b"name":
+            name = v.decode("latin-1")
+        elif k == b"filename":
+            filename = v.decode("latin-1")
+    return name, filename
+
+
+def _parse_multipart_upload(body: bytes, boundary: bytes) -> bytes | None:
+    delim = b"--" + boundary
+    if not body.startswith(delim + b"\r\n"):
+        return None
+    pos = len(delim) + 2
+    search_token = b"\r\n" + delim
+    token_len = len(search_token)
+    body_len = len(body)
+    found_file: bytes | None = None
+
+    while True:
+        hdr_end = body.find(b"\r\n\r\n", pos)
+        if hdr_end == -1:
+            return None
+        raw_headers = body[pos:hdr_end]
+        part_name = None
+        part_filename = None
+        for line in raw_headers.split(b"\r\n"):
+            colon = line.find(b":")
+            if colon == -1:
+                continue
+            if line[:colon].strip().lower() == b"content-disposition":
+                part_name, part_filename = _parse_content_disposition(line[colon + 1 :])
+
+        data_start = hdr_end + 4
+        scan = data_start
+        next_delim_pos = -1
+        is_end = False
+        while True:
+            idx = body.find(search_token, scan)
+            if idx == -1:
+                return None
+            after = idx + token_len
+            if after + 2 <= body_len and body[after : after + 2] == b"--":
+                next_delim_pos = idx
+                is_end = True
+                break
+            if after + 2 <= body_len and body[after : after + 2] == b"\r\n":
+                next_delim_pos = idx
+                is_end = False
+                break
+            scan = idx + 1
+
+        part_data = body[data_start:next_delim_pos]
+        if part_name == "file":
+            if part_filename is None:
+                return None
+            if part_filename != "":
+                if found_file is not None:
+                    return None
+                found_file = part_data
+
+        if is_end:
+            return found_file
+        pos = next_delim_pos + token_len + 2
+
+
 def upload(body, boundary):
     if not re.fullmatch(
-        r"[a-zA-Z0-9'()+_,./:=? -]{1,70}", boundary
-    ) or boundary.endswith(" "):
+        rb"[a-zA-Z0-9'()+_,./:=? -]{1,70}", boundary
+    ) or boundary.endswith(b" "):
         raise ValueError
-    data = None
-    selected = False
-    with PushMultipartParser(boundary, strict=True) as parser:
-        for event in parser.parse(body):
-            if isinstance(event, MultipartSegment):
-                selected = event.name == "file" and event.filename != ""
-                if selected:
-                    if event.filename is None or data is not None:
-                        raise ValueError
-                    data = bytearray()
-            elif selected and event:
-                data.extend(event)
+    data = _parse_multipart_upload(body, boundary)
     if data is None:
         raise ValueError
     return {
@@ -66,12 +150,13 @@ def upload(body, boundary):
 
 
 def handle_post(path, query, content_type, body):
-    media, options = parse_options_header(content_type)
     if path == "/upload":
-        if media != "multipart/form-data":
-            return 415, None
-        return 200, upload(body, options.get("boundary", ""))
+        status, boundary = _extract_multipart_boundary(content_type.encode("utf-8"))
+        if boundary is None:
+            return status, None
+        return 200, upload(body, boundary)
 
+    media = content_type.split(";", 1)[0].strip().lower()
     if media not in (
         "application/json",
         "text/x-json",
