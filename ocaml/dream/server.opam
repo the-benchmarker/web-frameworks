@@ -4,4 +4,8 @@ depends: [
   "ocaml" {>= "5.5.0"}
   "dream" {= "2.0.0"}
   "dune" {>= "2.0.0"}
+  "yojson"
+  "digestif"
+  "lwt"
+  "multipart_form"
 ]
