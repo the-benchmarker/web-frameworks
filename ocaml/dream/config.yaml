@@ -1,6 +1,7 @@
 reviewers:
   - pyx
   - aantron
+  - Willenbrink
 
 framework:
   website: camlworks.github.io/dream/
