@@ -16,7 +16,7 @@
 	<description>Benchmark for Spring Web Mvc (thread per request model)</description>
 
 	<properties>
-		<maven.compiler.release>21</maven.compiler.release>
+		<maven.compiler.release>27</maven.compiler.release>
 	</properties>
 
 	<dependencies>

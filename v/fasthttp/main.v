@@ -39,7 +39,6 @@ fn main() {
 		return
 	}
 
-	println('Starting fasthttp server on port http://localhost:3000...')
 
 	server.run() or { eprintln('error: ${err}') }
 }

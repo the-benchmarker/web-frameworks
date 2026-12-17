@@ -11,6 +11,8 @@ $worker_num = swoole_cpu_num();
  */
 $pool = new Pool($worker_num);
 $pool->set([
+    'log_file' => '/dev/null',
+    'log_level' => SWOOLE_LOG_ERROR,
     'worker_num'        => swoole_cpu_num(),
     'enable_reuse_port' => true,
     'http_compression'  => false,

@@ -20,11 +20,12 @@ class UserInfoHandler(tornado.web.RequestHandler):
 
 def main():
     app = tornado.web.Application(
+        log_function=lambda handler: None,
         handlers=[
             (r"/", MainHandler),
             (r"/user", UserHandler),
             (r"/user/(\d+)", UserInfoHandler),
-        ]
+        ],
     )
     server = tornado.httpserver.HTTPServer(app)
     server.bind(3000)

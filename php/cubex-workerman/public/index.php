@@ -16,6 +16,6 @@ $worker = CubexWorker::create(
 $worker->setCount(shell_exec('nproc') ? shell_exec('nproc') : 32);
 
 \Workerman\Worker::$pidFile = 'cubex.pid';
-\Workerman\Worker::$logFile = 'cubex.log';
+\Workerman\Worker::$logFile = '/dev/null';
 
 \Workerman\Worker::runAll();

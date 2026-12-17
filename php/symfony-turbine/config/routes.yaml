@@ -1,0 +1,29 @@
+ping:
+  path: /
+  controller: App\Controller\ApplicationController::ping
+  methods: [GET]
+
+user:
+  path: /user/{id}
+  controller: App\Controller\ApplicationController::user
+  methods: [GET]
+
+create:
+  path: /user
+  controller: App\Controller\ApplicationController::create
+  methods: [POST]
+
+serialization:
+  path: /serialization
+  controller: App\Controller\ApplicationController::serialization
+  methods: [GET]
+
+deserialization:
+  path: /deserialization
+  controller: App\Controller\ApplicationController::deserialization
+  methods: [POST]
+
+upload:
+  path: /upload
+  controller: App\Controller\ApplicationController::upload
+  methods: [POST]

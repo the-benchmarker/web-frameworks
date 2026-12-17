@@ -21,7 +21,7 @@ language:
       environment:
         WORKER_CLASS: aiohttp.GunicornUVLoopWebWorker
       command: >
-        gunicorn --log-level warning  \
+        gunicorn --error-logfile /dev/null \
           --bind 0.0.0.0:3000  \
           --reuse-port  \
           --workers $(nproc) \

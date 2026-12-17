@@ -24,3 +24,6 @@ framework:
   bootstrap:
     - mkdir writable/cache -p
     - chown -R www-data:www-data writable/cache
+
+language:
+  version: "8.5"

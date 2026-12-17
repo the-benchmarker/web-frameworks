@@ -7,4 +7,5 @@ server:
     appenders: []
 
 logging:
-  level: ERROR
+  level: OFF
+  appenders: []

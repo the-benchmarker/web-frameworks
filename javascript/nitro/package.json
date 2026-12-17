@@ -4,6 +4,7 @@
     "build": "nitro build"
   },
   "dependencies": {
+    "@fastify/busboy": "~3.2.7",
     "nitropack": "~2.14.0"
   }
 }

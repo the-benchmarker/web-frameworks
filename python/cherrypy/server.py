@@ -24,7 +24,10 @@ class UserAPI:
 WebRoot.user = UserAPI()
 
 
-global_config = {"environment": "production" if IS_STANDALONE else "embedded"}
+global_config = {
+    "environment": "production" if IS_STANDALONE else "embedded",
+    "log.screen": False,
+}
 config = {"/user": {"request.dispatch": cherrypy.dispatch.MethodDispatcher()}}
 
 

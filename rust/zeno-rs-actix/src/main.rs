@@ -180,7 +180,6 @@ async fn main() -> std::io::Result<()> {
     let mut route_map: HashMap<String, MethodHandler> = HashMap::new();
     for (method, path, node) in routes.lock().unwrap().drain(..) {
         let matchit_path = convert_path_to_matchit(&path);
-        println!("Registered route: {} {} -> matchit: {}", method, path, matchit_path);
         let entry = route_map
             .entry(matchit_path)
             .or_insert(MethodHandler { get: None, post: None });
@@ -201,8 +200,6 @@ async fn main() -> std::io::Result<()> {
         router: Arc::new(matchit_router),
         parent_scope,
     });
-
-    println!("zeno-rs-actix server running on http://0.0.0.0:3000");
 
     HttpServer::new(move || {
         App::new()

@@ -29,6 +29,8 @@ opcache.jit_buffer_size=128M
 ; see https://github.com/php/php-src/blob/master/php.ini-production
 zend.assertions=-1
 display_errors=Off
+log_errors=Off
+error_log=/dev/null
 error_reporting=E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED
 EOT
 
@@ -93,17 +95,24 @@ HEALTHCHECK CMD curl --fail http://0.0.0.0:3000 || exit 1
   RUN if [ $(nproc) = 1 ] ; then sed -i 's/\(pm\.max_children =\).*/\1 512/g' /usr/local/etc/php-fpm.d/www.conf ; else sed -i 's/\(pm\.max_children =\).*/\1 1024/g' /usr/local/etc/php-fpm.d/www.conf ; fi
   # use static pm
   RUN sed -i 's/\(pm =\).*/\1 static/g' /usr/local/etc/php-fpm.d/www.conf
-  # disable access log
-  RUN sed -i 's/^;\? *access\.log.*/access.log = \/dev\/null/' /usr/local/etc/php-fpm.d/www.conf
-
   RUN rm -fr /usr/local/etc/php-fpm.d/zz-docker.conf
+
+  # The upstream image also enables access logging in docker.conf.
+  RUN sed -i '/^[[:space:]]*access\.log[[:space:]]*=/d' /usr/local/etc/php-fpm.d/*.conf
+  COPY <<'EOT' /usr/local/etc/php-fpm.d/zz-benchmark.conf
+[global]
+error_log = /dev/null
+log_level = alert
+[www]
+catch_workers_output = no
+EOT
 
   # Nginx configuration
   COPY <<'EOT' /usr/src/nginx.conf
   user www-data;
   worker_cpu_affinity auto;
   worker_processes  auto;
-  error_log stderr error;
+  error_log /dev/null emerg;
   #worker_rlimit_nofile 2000000;
   #timer_resolution 1s;
   daemon off;

@@ -77,4 +77,5 @@ $server->onMessage = new OnMessage(
     $app
 );
 
+Worker::$logFile = '/dev/null';
 Worker::runAll();

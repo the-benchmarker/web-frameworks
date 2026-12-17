@@ -18,6 +18,4 @@ uWS
     const handler = app.handler();
     handler(req, res);
   })
-  .listen(3000, () => {
-    console.log('Server started on port 3000');
-  });
+  .listen(3000, () => {});

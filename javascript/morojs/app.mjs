@@ -2,7 +2,6 @@ import { hash } from 'node:crypto';
 import { availableParallelism } from 'node:os';
 import { createApp } from '@morojs/moro';
 
-process.env.LOG_LEVEL = 'error';
 process.env.NODE_ENV = 'production';
 
 const app = await createApp({
@@ -24,7 +23,7 @@ const app = await createApp({
       workers: availableParallelism(),
     },
   },
-  logger: { level: 'warn' },
+  logger: false,
 });
 
 // SCENARIO.md: every ID and seed is exactly eight characters. JS's `$` also

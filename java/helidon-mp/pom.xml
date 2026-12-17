@@ -16,7 +16,7 @@
     <version>1.0-SNAPSHOT</version>
 
     <properties>
-        <maven.compiler.release>${java.specification.version}</maven.compiler.release>
+        <maven.compiler.release>27</maven.compiler.release>
     </properties>
 
     <dependencies>

@@ -16,5 +16,4 @@ if (cluster.isPrimary) {
   process.on('SIGTERM', shutdown);
 } else {
   await import(`./${process.env.NODE_APP}`);
-  console.log(`Worker ${process.pid} started`);
 }

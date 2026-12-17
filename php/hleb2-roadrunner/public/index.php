@@ -3,8 +3,6 @@
 use Spiral\RoadRunner;
 use Nyholm\Psr7;
 
-ini_set('display_errors', 'stderr');
-
 include __DIR__ . "/../vendor/autoload.php";
 
 $worker = RoadRunner\Worker::create();
@@ -41,7 +39,7 @@ while ($request = $psr7->waitRequest()) {
     try {
         $response = $app->load($request)->getResponse();
         $psr7->respond(new Psr7\Response(...$response->getArgs()));
-    } catch (\Throwable $e) {
-        $app->errorLog($e);
+    } catch (\Throwable) {
+        $psr7->respond(new Psr7\Response(500));
     }
 }

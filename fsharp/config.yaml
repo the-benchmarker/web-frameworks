@@ -11,6 +11,7 @@ language:
     default:
       command: dotnet /usr/src/app/out/web.dll
       environment:
+        Logging__LogLevel__Default: None
         ASPNETCORE_URLS: http://*:3000
 
 framework:

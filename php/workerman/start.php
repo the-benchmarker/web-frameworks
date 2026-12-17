@@ -14,4 +14,5 @@ $worker->onMessage = static function ($connection, $request) {
         default => $connection->send( \str_starts_with($path, '/user/') ? \substr($path, 6) : ''),
     };
 };
+Worker::$logFile = '/dev/null';
 Worker::runAll();

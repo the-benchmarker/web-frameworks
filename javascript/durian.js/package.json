@@ -13,7 +13,6 @@
   ],
   "scripts": {
     "build": "durian build",
-    "pm2": "bun --bun pm2-runtime start src/main.ts -i max",
     "start": "durian start",
     "start:debug": "durian start:debug",
     "start:dev": "durian start:dev",

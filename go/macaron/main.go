@@ -1,13 +1,16 @@
 package main
 
 import (
+	"io"
 	"net/http"
 
 	"gopkg.in/macaron.v1"
 )
 
 func main() {
-	m := macaron.Classic()
+	m := macaron.NewWithLogger(io.Discard)
+	m.Use(macaron.Recovery())
+	m.Use(macaron.Static("public"))
 	m.Get("/", func() string {
 		return ""
 	})
