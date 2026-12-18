@@ -1,7 +1,7 @@
 framework:
   website: github.com/marcomq/mq-bridge
   github: marcomq/mq-bridge
-  version: 2.0
+  version: 2.1
 
   engines:
     - mq-bridge
