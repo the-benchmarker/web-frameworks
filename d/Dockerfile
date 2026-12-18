@@ -10,6 +10,13 @@ RUN apt-get -qq update && \
     xz-utils && \
   rm -rf /var/lib/apt/lists/*
 
+{{#build_deps.length}}
+  ARG DEBIAN_FRONTEND=noninteractive
+  RUN apt-get -qq update && \
+    apt-get -y install --no-install-recommends {{#build_deps}}{{{.}}} {{/build_deps}} && \
+    rm -rf /var/lib/apt/lists/*
+{{/build_deps.length}}
+
 RUN curl -L -o ldc2.tar.xz https://github.com/ldc-developers/ldc/releases/download/v1.43.0/ldc2-1.43.0-linux-{{#arch}}{{{.}}}{{/arch}}.tar.xz && \
   tar xf ldc2.tar.xz && \
   rm ldc2.tar.xz && \
