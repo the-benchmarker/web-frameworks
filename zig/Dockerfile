@@ -8,7 +8,9 @@ RUN apt-get -qq update && \
   apt-get -qy install --no-install-recommends \
     wget \
     xz-utils \
-    ca-certificates && \
+    ca-certificates \
+    {{#deps}}{{{.}}} {{/deps}} \
+    {{#build_deps}}{{{.}}} {{/build_deps}} && \
   rm -rf /var/lib/apt/lists/*
 
 # Download the specified Zig binary from the official website
@@ -41,7 +43,7 @@ RUN zig build -Doptimize=ReleaseSafe
 FROM debian:13-slim
 
 RUN apt-get -qq update && \
-  apt-get -y install --no-install-recommends ca-certificates curl && \
+  apt-get -y install --no-install-recommends ca-certificates curl {{#deps}}{{{.}}} {{/deps}} && \
   rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /home/ziguser/zig-out/bin/server /server
