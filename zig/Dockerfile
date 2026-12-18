@@ -23,6 +23,10 @@ ENV PATH="/usr/local/zig:$PATH"
 
 WORKDIR /home/ziguser
 
+{{#bootstrap}}
+  RUN {{{.}}}
+{{/bootstrap}}
+
 {{#files}}
   COPY --chown=ziguser:ziguser '{{source}}' '{{target}}'
 {{/files}}
