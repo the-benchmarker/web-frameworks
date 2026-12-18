@@ -20,6 +20,10 @@ ENV PATH="$PATH:$CWD/ldc2/bin" \
 
 WORKDIR /usr/src/app
 
+{{#bootstrap}}
+  RUN {{{.}}}
+{{/bootstrap}}
+
 {{#files}}
   COPY '{{source}}' '{{target}}'
 {{/files}}
