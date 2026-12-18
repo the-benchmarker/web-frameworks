@@ -27,6 +27,8 @@ RUN opam repository set-url default https://opam.ocaml.org && opam update
   RUN {{{.}}}
 {{/bootstrap}}
 
+RUN ln -sfv /usr/bin/opam-2.6 /usr/bin/opam
+
 HEALTHCHECK CMD curl --fail http://0.0.0.0:3000 || exit 1
 
 ENTRYPOINT {{{command}}}
