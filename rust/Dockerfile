@@ -9,6 +9,10 @@ WORKDIR /usr/src/app
     rm -rf /var/lib/apt/lists/*
 {{/build_deps.length}}
 
+{{#bootstrap}}
+  RUN {{{.}}}
+{{/bootstrap}}
+
 {{#files}}
   COPY '{{source}}' '{{target}}'
 {{/files}}
