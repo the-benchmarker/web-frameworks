@@ -18,6 +18,8 @@ RUN ln -sfv /usr/bin/opam-2.6 /usr/bin/opam
 
 USER opam
 
+RUN opam repository set-url default https://opam.ocaml.org 
+RUN opam update
 RUN opam init --reinit -ny
 
 {{#files}}
