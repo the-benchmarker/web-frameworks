@@ -1,4 +1,4 @@
-val ZioHttpVersion = "3.12.0"
+val ZioHttpVersion = "3.12.1"
 
 name := "server"
 
