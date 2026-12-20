@@ -1,13 +1,8 @@
-specs: v2
-
 language:
   engines:
     falcon:
       bootstrap:
         - bundle add falcon-rails
-      environment:
-        # Console levels run from debug (0) to fatal (4).
-        CONSOLE_LEVEL: "5"
 
 framework:
   website: rubyonrails.org

@@ -1,0 +1,19 @@
+framework:
+  github: c4punks/CWIST
+  version: "4.6"
+
+  # The cwist dub package links the C library CWIST v4.6.3 through
+  # pkg-config; dub.json points at the binding in this checkout.
+  build_deps:
+    - git
+    - build-essential
+    - cmake
+    - pkg-config
+    - libzstd-dev
+    - libbrotli-dev
+    - libcurl4-openssl-dev
+    - libnghttp2-dev
+
+  bootstrap:
+    - git clone --depth 1 --branch v4.6.6 --recurse-submodules --shallow-submodules https://github.com/c4punks/CWIST.git /opt/cwist
+    - cd /opt/cwist && make -j"$(nproc)" && make install PREFIX=/usr/local

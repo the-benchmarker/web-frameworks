@@ -24,7 +24,6 @@ func (Empty) Post() string {
 
 func main() {
 	t := tango.New(
-		tango.Logging(),
 		tango.Recovery(false),
 		tango.Return(),
 		tango.Param(),

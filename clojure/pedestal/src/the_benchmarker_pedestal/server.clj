@@ -8,5 +8,4 @@
 (defn -main
   "The entry-point for 'lein run'"
   [& args]
-  (println "\nCreating your server...")
   (server/start runnable-service))

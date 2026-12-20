@@ -11,15 +11,12 @@ public class Main {
     public static void main(String[] args) {
 
         Config config = Config.create();
-        WebServer server = WebServer.builder()
+        WebServer.builder()
                 .config(config.get("server"))
                 .routing(Main::routing)
                 .port(3000)
                 .build()
                 .start();
-
-        System.out.println("WEB server is up! http://localhost:" + server.port() + "/");
-
     }
 
 

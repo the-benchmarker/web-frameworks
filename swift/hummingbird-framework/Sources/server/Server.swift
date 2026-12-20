@@ -1,8 +1,10 @@
 import Hummingbird
+import Logging
 
 @main
 struct Server {
     static func main() async throws {
+        LoggingSystem.bootstrap { _ in SwiftLogNoOpLogHandler() }
         let env = Environment()
         let serverHostName = env.get("SERVER_HOSTNAME") ?? "127.0.0.1"
         let serverPort = env.get("SERVER_PORT", as: Int.self) ?? 8080

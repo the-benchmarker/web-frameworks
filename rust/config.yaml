@@ -5,6 +5,32 @@ language:
     - "**/*.rs"
     - Cargo.toml
 
+  # Apply one release profile to every image built by rust/Dockerfile.
+  build_flags:
+    # Optimize request handling for throughput, rather than build speed or binary size.
+    - --config 'profile.release.opt-level=3'
+    # The measured server does not need debug information.
+    - --config 'profile.release.debug=false'
+    # Skip debug assertions on measured paths; ordinary assertions remain enabled.
+    - --config 'profile.release.debug-assertions=false'
+    # Use release arithmetic; implementations must still produce correct responses.
+    - --config 'profile.release.overflow-checks=false'
+    # Optimize across framework and application crates, at the cost of longer builds.
+    - --config 'profile.release.lto=true'
+    # Avoid unwinding overhead; an unexpected panic terminates the server.
+    - --config 'profile.release.panic="abort"'
+    # Benchmark images are built cleanly, so incremental artifacts are unnecessary.
+    - --config 'profile.release.incremental=false'
+    # Optimize each crate as a whole, at the cost of build parallelism.
+    - --config 'profile.release.codegen-units=1'
+    # The separate runtime image cannot rely on build-time library paths.
+    - --config 'profile.release.rpath=false'
+    # Keep symbols for diagnosing failures; stripping mainly reduces binary size.
+    - --config 'profile.release.strip=false'
+
+  environment:
+    RUST_LOG: "off"
+
   engines:
     default:
       command: /usr/src/app/target/release/server

@@ -4,6 +4,11 @@ plugins {
     id("com.gradleup.shadow") version "+"
 }
 
+kotlin {
+    val target = providers.gradleProperty("jvmTarget").getOrElse(JavaVersion.current().majorVersion)
+    jvmToolchain(target.toInt())
+}
+
 application {
     mainClass = "benchmark.javalin.BenchKt"
 }
@@ -14,7 +19,7 @@ repositories {
 
 dependencies {
     implementation("io.javalin:javalin:7.3.+")
-    implementation("org.slf4j:slf4j-simple:2.0.+")
+    implementation("org.slf4j:slf4j-nop:2.0.+")
 }
 
 tasks {

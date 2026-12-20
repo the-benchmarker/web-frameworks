@@ -9,7 +9,7 @@ language:
     twisted:
       build_deps:
         - gcc
-      command: twistd --python=server.py --nodaemon
+      command: twistd --logfile=/dev/null --python=server.py --nodaemon
     greenlet:
       build_deps:
         - gcc
@@ -24,7 +24,7 @@ language:
         PYTHON_APP: server:app
       command: >
         gunicorn \
-          --log-level critical \
+          --error-logfile /dev/null \
           --bind 0.0.0.0:3000 \
           --reuse-port \
           --workers $(nproc) \
@@ -42,7 +42,7 @@ language:
         - libpcre2-dev
       bootstrap:
         - pip install uwsgi
-      command: uwsgi --http 0.0.0.0:3000 --module ${PYTHON_APP}
+      command: uwsgi --disable-logging --logto /dev/null --http 0.0.0.0:3000 --module ${PYTHON_APP}
     waitress:
       environment:
         PYTHON_APP: server:app
@@ -58,7 +58,7 @@ language:
         - pip install uvicorn[standard]
       command: >
         uvicorn \
-          --log-level critical \
+          --no-access-log \
           --host 0.0.0.0 \
           --port 3000 \
           --workers $(nproc) \
@@ -78,16 +78,16 @@ language:
         - pip install daphne
       environment:
         PYTHON_APP: server:app
-      command: daphne -b 0.0.0.0 -p 3000 ${PYTHON_APP}
+      command: daphne --verbosity 0 -b 0.0.0.0 -p 3000 ${PYTHON_APP}
     granian:
       bootstrap:
         - pip install granian
       environment:
-        INTERFACE: asgi
+        INTERFACE: rsgi
         PYTHON_APP: server:app
       command: >
         granian \
-          --log-level critical \
+          --no-log --no-access-log \
           --interface ${INTERFACE} \
           --host 0.0.0.0 \
           --port 3000 \
@@ -101,7 +101,7 @@ language:
         PYTHON_APP: server:app
       command: >
         peregrine \
-          --log-level error \
+          --log-level silent \
           --protocol ${INTERFACE} \
           --host 0.0.0.0 \
           --port 3000 \
@@ -109,13 +109,13 @@ language:
           ${PYTHON_APP}
     weft:
       bootstrap:
-        - pip install 'weft-server>=0.2,<0.3'
+        - pip install 'weft-server>=0.3,<0.4'
       environment:
         INTERFACE: asgi
         PYTHON_APP: server:app
       command: >
         weft \
-          --log-level error \
+          --log-level critical \
           --protocol ${INTERFACE} \
           --host 0.0.0.0 \
           --port 3000 \

@@ -26,11 +26,9 @@ service hostname do
 			end
 			rack_application.call(env)
 		end)
-		logging = verbose
 		caching = cache
 
 		Protocol::HTTP::Middleware.build do
-			use Falcon::Middleware::Verbose if logging
 			use Async::HTTP::Cache::General if caching
 			run app
 		end

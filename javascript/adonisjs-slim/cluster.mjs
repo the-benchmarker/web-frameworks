@@ -9,5 +9,4 @@ if (numCpus > 1 && cluster.isPrimary) {
   }
 } else {
   await import(`./${process.env.NODE_APP}`);
-  console.log(`Worker ${process.pid} running at:`);
 }

@@ -1,5 +1,3 @@
-import org.gradle.api.JavaVersion.VERSION_21
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
 plugins {
@@ -13,6 +11,11 @@ buildscript {
         mavenCentral()
         gradlePluginPortal()
     }
+}
+
+kotlin {
+    val target = providers.gradleProperty("jvmTarget").getOrElse(JavaVersion.current().majorVersion)
+    jvmToolchain(target.toInt())
 }
 
 application {

@@ -22,4 +22,5 @@ $http_worker->onMessage = static function ($connection, $request) {
     $connection->send(run());
 };
 
+Worker::$logFile = '/dev/null';
 Worker::runAll();

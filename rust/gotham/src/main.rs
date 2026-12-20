@@ -8,8 +8,6 @@ use serde::Deserialize;
 
 fn main() {
     let addr = "0.0.0.0:3000";
-    println!("Listening for requests at http://{}", addr);
-
     let router = build_simple_router(|route| {
         route.get("/").to_async_borrowing(say_ok);
         route.post("/user").to_async_borrowing(say_ok);
@@ -22,7 +20,7 @@ fn main() {
     gotham::start(addr, router).expect("Failed to start gotham");
 }
 
-async fn say_ok(state: &mut State) -> Result<impl IntoResponse, HandlerError> {
+async fn say_ok(state: &mut State) -> Result<impl IntoResponse + use<>, HandlerError> {
     Ok(create_empty_response(state, StatusCode::OK))
 }
 
@@ -31,6 +29,6 @@ struct PathExtractor {
     id: String,
 }
 
-async fn log_user(state: &mut State) -> Result<impl IntoResponse, HandlerError> {
+async fn log_user(state: &mut State) -> Result<impl IntoResponse + use<>, HandlerError> {
     Ok(PathExtractor::take_from(state).id)
 }

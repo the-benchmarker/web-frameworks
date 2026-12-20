@@ -14,6 +14,8 @@ language:
         - bundle add falcon
       environment:
         PORT: 3000
+        # Console levels run from debug (0) to fatal (4).
+        CONSOLE_LEVEL: "5"
       command: bundle exec falcon host
       build_deps:
         - libssl-dev

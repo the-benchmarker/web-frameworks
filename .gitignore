@@ -23,6 +23,7 @@ FRAMEWORKS.yaml
 venv
 */*/cid.txt
 */.Makefile
+/.server-cpus-online
 
 /lib/**/*.cr
 /vendor

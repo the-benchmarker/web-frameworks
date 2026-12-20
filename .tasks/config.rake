@@ -93,7 +93,7 @@ def commands_for(language, framework, variant, provider = 'docker')
   # Pin the server and load generator independently when CPU sets are supplied.
   server_cpus = ENV.fetch('SERVER_CPUS', nil)
   load_cpus = ENV.fetch('LOAD_CPUS', nil)
-  cpuset = server_cpus ? "--cpuset-cpus=#{server_cpus} " : ''
+  cpuset = server_cpu_options(server_cpus)
   docker_run_options = app_config.dig('language', 'docker_run_options').to_s
   taskset = load_generator_prefix(load_cpus)
 
@@ -107,7 +107,7 @@ def commands_for(language, framework, variant, provider = 'docker')
   # Engine API, so it builds and runs the image itself just like Docker does.
   if app_config.key?('binaries') && !provider.start_with?('docker', 'podman', 'kiri')
     commands << "docker build -f #{MANIFESTS[:container]}.#{variant} -t #{language}.#{framework} ."
-    commands << "docker run -td #{language}.#{framework} > cid.txt"
+    commands << "docker run -td --log-driver=none #{language}.#{framework} > cid.txt"
     app_config['binaries'].each do |out|
       if out.count(File::Separator).positive?
         FileUtils.mkdir_p(File.join(directory, File.dirname(out)))
@@ -407,6 +407,9 @@ task :config do
   unless providers.key?(provider)
     abort "Unknown PROVIDER=#{provider.inspect}. Available providers: #{providers.keys.join(', ')}"
   end
+
+  # The server containers mount this as their list of online CPUs.
+  write_server_cpus_online(ENV.fetch('SERVER_CPUS', nil))
 
   Dir.glob('*/*/config.yaml').each do |path|
     dir = File.dirname(path)

@@ -31,6 +31,13 @@ RUN --mount=type=cache,id=pip-cache-3.14,target=/root/.cache/pip \
   ENV {{{.}}}
 {{/environment}}
 
+# Load before the application and in each server worker, after build tools have run.
+COPY <<'PYTHON' /opt/benchmark/sitecustomize.py
+import logging
+logging.disable()
+PYTHON
+ENV PYTHONPATH=/opt/benchmark
+
 HEALTHCHECK CMD curl --fail http://0.0.0.0:3000 || exit 1
 
 ENTRYPOINT {{{command}}}

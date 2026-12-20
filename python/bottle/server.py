@@ -21,7 +21,7 @@ def user():
 if __name__ == "__main__":
     import sys
 
-    options = {"host": "0.0.0.0", "port": sys.argv[1]}
+    options = {"quiet": True, "host": "0.0.0.0", "port": sys.argv[1]}
     if len(sys.argv) > 2:
         options["server"] = sys.argv[2]
     app.run(**options)

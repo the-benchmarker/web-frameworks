@@ -5,10 +5,16 @@ reviewers:
 
 framework:
   website: fastapi.tiangolo.com
-  version: 0.166
+  version: 0.168
 
   engines:
     - uvicorn
     - hypercorn
     - daphne
     - granian
+
+language:
+  engines:
+    granian:
+      environment:
+        INTERFACE: asgi
