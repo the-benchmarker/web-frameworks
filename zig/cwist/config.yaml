@@ -2,7 +2,7 @@ framework:
   github: c4punks/CWIST
   version: "0.3"
 
-  # The cwist Zig package links the C library CWIST v4.6.3 through
+  # The cwist Zig package links the C library CWIST v4.6.7 through
   # pkg-config; build.zig.zon points at the binding in this checkout.
   deps:
     - libbrotli1
@@ -21,5 +21,5 @@ framework:
     - libnghttp2-dev
 
   bootstrap:
-    - git clone --depth 1 --branch v4.6.6 --recurse-submodules --shallow-submodules https://github.com/c4punks/CWIST.git /opt/cwist
+    - git clone --depth 1 --branch v4.6.7 --recurse-submodules --shallow-submodules https://github.com/c4punks/CWIST.git /opt/cwist
     - cd /opt/cwist && make -j"$(nproc)" && make install PREFIX=/usr/local
