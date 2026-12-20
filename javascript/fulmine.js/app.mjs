@@ -59,6 +59,10 @@ app.post('/deserialization', express.json({ type: JSON_TYPES }), function (req, 
 
 app.post('/upload', express.multipart({ limit: '1mb' }), function (req, res) {
   if (req.body === undefined) return res.sendStatus(req.is('multipart/form-data') === false ? 415 : 400);
+  const boundary = /;\s*boundary\s*=\s*(?:"([^"]*)"|([^\s;]*))(?=\s*(?:;|$))/i.exec(req.get('content-type') ?? '');
+  const value = boundary?.[1] ?? boundary?.[2] ?? '';
+  if (!/^[0-9A-Za-z'()+_,.\/:=? -]{0,69}[0-9A-Za-z'()+_,.\/:=?-]$/.test(value) ||
+      (boundary?.[1] === undefined && !/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(value))) return res.sendStatus(400);
   const uploads = req.files.filter((file) => file.fieldname === 'file');
   // a part named file with no filename is a text field, and lands in req.body
   if (uploads.length !== 1 || req.body.file !== undefined) return res.sendStatus(400);

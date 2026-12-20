@@ -89,6 +89,7 @@ Feature: Multipart upload
       | content-length | missing boundary |
       | content-length | empty boundary |
       | content-length | quoted empty boundary |
+      | content-length | boundary a@b |
       | chunked | no file |
       | chunked | wrong field |
       | chunked | text file field |
@@ -107,6 +108,7 @@ Feature: Multipart upload
       | chunked | missing boundary |
       | chunked | empty boundary |
       | chunked | quoted empty boundary |
+      | chunked | boundary a@b |
 
   Scenario Outline: Query parameters cannot supply a file
     Given request bodies use <transport>
