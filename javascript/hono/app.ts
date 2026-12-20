@@ -66,8 +66,16 @@ app.post('/deserialization', async (c) => {
 });
 
 app.post('/upload', async (c) => {
-  const type = (c.req.header('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
+  const contentType = c.req.header('content-type') ?? '';
+  const type = contentType.split(';', 1)[0].trim().toLowerCase();
   if (type !== 'multipart/form-data') return c.body(null, 415);
+  const boundary = /;\s*boundary\s*=\s*(?:"([^"]*)"|([^\s;]*))(?=\s*(?:;|$))/i.exec(contentType);
+  const value = boundary?.[1] ?? boundary?.[2] ?? '';
+  if (
+    !/^[0-9A-Za-z'()+_,.\/:=? -]{0,69}[0-9A-Za-z'()+_,.\/:=?-]$/.test(value) ||
+    (boundary?.[1] === undefined && !/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(value))
+  )
+    return c.body(null, 400);
 
   let bytes: Uint8Array<ArrayBuffer> | undefined;
   try {

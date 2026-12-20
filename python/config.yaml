@@ -83,7 +83,7 @@ language:
       bootstrap:
         - pip install granian
       environment:
-        INTERFACE: asgi
+        INTERFACE: rsgi
         PYTHON_APP: server:app
       command: >
         granian \
@@ -109,7 +109,7 @@ language:
           ${PYTHON_APP}
     weft:
       bootstrap:
-        - pip install 'weft-server>=0.2,<0.3'
+        - pip install 'weft-server>=0.3,<0.4'
       environment:
         INTERFACE: asgi
         PYTHON_APP: server:app
