@@ -18,7 +18,7 @@ framework:
     - libnghttp2-dev
 
   download:
-    - git clone --depth 1 --branch v4.6.6 --recurse-submodules --shallow-submodules https://github.com/c4punks/CWIST.git cwist
+    - git clone --depth 1 --branch v4.6.7 --recurse-submodules --shallow-submodules https://github.com/c4punks/CWIST.git cwist
 
   build:
     - cd cwist && make -j"$(nproc)" && make install PREFIX=/usr/local
