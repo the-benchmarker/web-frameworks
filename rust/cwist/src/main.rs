@@ -184,5 +184,7 @@ fn main() -> Result<(), cwist::Error> {
     app.get("/serialization", serialization)?;
     app.post("/deserialization", deserialization)?;
     app.post("/upload", upload)?;
-    app.listen(3000)
+    // SAFETY: called from main while single-threaded, matching C's cwist_app_listen
+    // (one forked worker per online CPU core), and main exits immediately after return.
+    unsafe { app.listen_forking(3000) }
 }
