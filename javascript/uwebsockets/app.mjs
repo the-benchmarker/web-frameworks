@@ -16,7 +16,9 @@ const app = App();
 const ID = /^[0-9]{8}$/;
 const SEED = /^[a-z]{8}$/;
 const SEED_QUERY = /^seed=([a-z]{8})$/;
-const BOUNDARY = /;\s*boundary\s*=\s*(?:"([^"]*)"|([^\s;]*))/i;
+const BOUNDARY = /;\s*boundary\s*=\s*(?:"([^"]*)"|([^\s;]*))(?=\s*(?:;|$))/i;
+const BOUNDARY_VALUE = /^[0-9A-Za-z'()+_,.\/:=? -]{0,69}[0-9A-Za-z'()+_,.\/:=?-]$/;
+const HTTP_TOKEN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 const DISPOSITION = /^content-disposition\s*:\s*form-data\s*(;.*)?$/im;
 const PARAM = /;\s*([^\s=;]+)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^\s;]*))/g;
 const HEADER_END = Buffer.from('\r\n\r\n');
@@ -183,9 +185,10 @@ app.post('/deserialization', (res, req) => {
 // POST "/upload" => 200 with first/last byte and SHA-256 of the uploaded "file" part
 app.post('/upload', (res, req) => {
   const contentType = req.getHeader('content-type');
-  const boundary = BOUNDARY.exec(contentType)?.slice(1).find((value) => value !== undefined) ?? '';
+  const boundaryParam = BOUNDARY.exec(contentType);
+  const boundary = boundaryParam?.[1] ?? boundaryParam?.[2] ?? '';
   const error = mediaType(contentType) !== 'multipart/form-data' ? UNSUPPORTED_MEDIA_TYPE
-    : boundary === '' || boundary.length > 70 ? BAD_REQUEST : null;
+    : !BOUNDARY_VALUE.test(boundary) || (boundaryParam[1] === undefined && !HTTP_TOKEN.test(boundary)) ? BAD_REQUEST : null;
   withBody(res, (body) => {
     if (error) return error;
     const file = uploadedFile(body, boundary);

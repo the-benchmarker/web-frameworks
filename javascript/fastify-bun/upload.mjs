@@ -1,6 +1,13 @@
 import Busboy from '@fastify/busboy';
 import { createHash } from 'node:crypto';
 
+export function validBoundary(contentType) {
+  const boundary = /;\s*boundary\s*=\s*(?:"([^"]*)"|([^\s;]*))(?=\s*(?:;|$))/i.exec(contentType);
+  const value = boundary?.[1] ?? boundary?.[2] ?? '';
+  return /^[0-9A-Za-z'()+_,.\/:=? -]{0,69}[0-9A-Za-z'()+_,.\/:=?-]$/.test(value) &&
+    (boundary?.[1] !== undefined || /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(value));
+}
+
 export async function summarizeUpload(source, contentType) {
   const parser = new Busboy({
     headers: { 'content-type': contentType },

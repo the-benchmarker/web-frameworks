@@ -61,8 +61,12 @@ app.uwsLite.post('/deserialization', { body: 'text', limit: '1mb', headers: ['co
 });
 
 // a body that is not multipart/form-data is not read and leaves req.body undefined, a malformed one is a 400
-app.uwsLite.post('/upload', { body: 'multipart', limit: '1mb' }, function (req, res) {
+app.uwsLite.post('/upload', { body: 'multipart', limit: '1mb', headers: ['content-type'] }, function (req, res) {
   if (req.body === undefined) return res.sendStatus(415);
+  const boundary = /;\s*boundary\s*=\s*(?:"([^"]*)"|([^\s;]*))(?=\s*(?:;|$))/i.exec(req.get('content-type') ?? '');
+  const value = boundary?.[1] ?? boundary?.[2] ?? '';
+  if (!/^[0-9A-Za-z'()+_,.\/:=? -]{0,69}[0-9A-Za-z'()+_,.\/:=?-]$/.test(value) ||
+      (boundary?.[1] === undefined && !/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(value))) return res.sendStatus(400);
   const uploads = req.files.filter((file) => file.fieldname === 'file');
   // a part named file with no filename is a text field, and lands in req.body
   if (uploads.length !== 1 || req.body.file !== undefined) return res.sendStatus(400);

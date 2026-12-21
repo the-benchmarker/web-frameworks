@@ -463,6 +463,25 @@ WORKING-STORAGE SECTION.
 01 STATUS-400              BINARY-SHORT UNSIGNED VALUE 400.
 01 STATUS-415              BINARY-SHORT UNSIGNED VALUE 415.
 01 STATUS-500              BINARY-SHORT UNSIGNED VALUE 500.
+01 CT-AT                   BINARY-LONG.
+01 CT-LEN                  BINARY-LONG.
+01 CT-END                  BINARY-LONG.
+01 CT-POS                  BINARY-LONG.
+01 PARAM-AT                BINARY-LONG.
+01 PARAM-LEN               BINARY-LONG.
+01 PARAM-NAME              PIC X(8).
+01 PARAM-IS-BOUNDARY       PIC X.
+01 BOUNDARY-FOUND          PIC X.
+01 BOUNDARY-OK             PIC X.
+01 BOUNDARY-QUOTED         PIC X.
+01 BOUNDARY-LEN            BINARY-LONG.
+01 BOUNDARY-CHAR           PIC X.
+01 BOUNDARY-LAST           PIC X.
+01 BOUNDARY-MATCHES        BINARY-LONG.
+01 BOUNDARY-CHARS          PIC X(74) VALUE
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'()+_,-./:=?".
+01 BOUNDARY-TOKEN-CHARS    PIC X(69) VALUE
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'+_-.".
 LINKAGE SECTION.
 COPY "necronomicon.cpy".
 COPY "nec-views.cpy".
@@ -474,6 +493,13 @@ PROCEDURE DIVISION USING NEC-CTX.
         GOBACK
     END-IF
     IF NF-ERROR NOT = 0
+        MOVE STATUS-400 TO NEC-STATUS
+        GOBACK
+    END-IF
+    *> RFC 2046 section 5.1.1: validate the boundary parameter as well as
+    *> the multipart body. The framework parser accepts invalid boundaries.
+    PERFORM VALIDATE-BOUNDARY
+    IF BOUNDARY-OK NOT = "Y"
         MOVE STATUS-400 TO NEC-STATUS
         GOBACK
     END-IF
@@ -545,4 +571,126 @@ PROCEDURE DIVISION USING NEC-CTX.
     CALL "nec-json-write" USING RESP-DOC ROOT NEC-OUT
     CALL "nec-json-free" USING RESP-DOC
     GOBACK.
+
+VALIDATE-BOUNDARY.
+    MOVE "N" TO BOUNDARY-OK BOUNDARY-FOUND
+    CALL "nec-find-header" USING NEC-CTX "content-type" CT-AT CT-LEN
+    IF CT-LEN = 0
+        EXIT PARAGRAPH
+    END-IF
+    SET ADDRESS OF NEC-REQ-BYTES TO NEC-REQ-PTR
+    COMPUTE CT-END = CT-AT + CT-LEN
+    MOVE CT-AT TO CT-POS
+    *> Skip the media type; nec-form-parse has already checked it.
+    PERFORM UNTIL CT-POS >= CT-END OR NEC-REQ-BYTES(CT-POS:1) = ";"
+        ADD 1 TO CT-POS
+    END-PERFORM
+    PERFORM UNTIL CT-POS >= CT-END
+        IF NEC-REQ-BYTES(CT-POS:1) NOT = ";"
+            EXIT PARAGRAPH
+        END-IF
+        ADD 1 TO CT-POS
+        PERFORM SKIP-CT-SPACE
+        MOVE CT-POS TO PARAM-AT
+        PERFORM UNTIL CT-POS >= CT-END
+            IF NEC-REQ-BYTES(CT-POS:1) = "=" OR ";" OR " " OR X"09"
+                EXIT PERFORM
+            END-IF
+            ADD 1 TO CT-POS
+        END-PERFORM
+        COMPUTE PARAM-LEN = CT-POS - PARAM-AT
+        IF PARAM-LEN = 0
+            EXIT PARAGRAPH
+        END-IF
+        MOVE "N" TO PARAM-IS-BOUNDARY
+        IF PARAM-LEN = 8
+            MOVE FUNCTION LOWER-CASE(NEC-REQ-BYTES(PARAM-AT:8)) TO PARAM-NAME
+            IF PARAM-NAME = "boundary"
+                IF BOUNDARY-FOUND = "Y"
+                    EXIT PARAGRAPH
+                END-IF
+                MOVE "Y" TO PARAM-IS-BOUNDARY BOUNDARY-FOUND
+                MOVE ZERO TO BOUNDARY-LEN
+                MOVE SPACE TO BOUNDARY-LAST
+            END-IF
+        END-IF
+        PERFORM SKIP-CT-SPACE
+        IF CT-POS >= CT-END OR NEC-REQ-BYTES(CT-POS:1) NOT = "="
+            EXIT PARAGRAPH
+        END-IF
+        ADD 1 TO CT-POS
+        PERFORM SKIP-CT-SPACE
+        IF CT-POS >= CT-END
+            EXIT PARAGRAPH
+        END-IF
+        MOVE "N" TO BOUNDARY-QUOTED
+        IF NEC-REQ-BYTES(CT-POS:1) = '"'
+            MOVE "Y" TO BOUNDARY-QUOTED
+            ADD 1 TO CT-POS
+        END-IF
+        PERFORM UNTIL CT-POS >= CT-END
+            MOVE NEC-REQ-BYTES(CT-POS:1) TO BOUNDARY-CHAR
+            IF BOUNDARY-QUOTED = "Y"
+                IF BOUNDARY-CHAR = '"'
+                    EXIT PERFORM
+                END-IF
+                IF BOUNDARY-CHAR = X"5C"
+                    ADD 1 TO CT-POS
+                    IF CT-POS >= CT-END
+                        EXIT PARAGRAPH
+                    END-IF
+                    MOVE NEC-REQ-BYTES(CT-POS:1) TO BOUNDARY-CHAR
+                END-IF
+            ELSE
+                IF BOUNDARY-CHAR = ";" OR " " OR X"09"
+                    EXIT PERFORM
+                END-IF
+            END-IF
+            IF PARAM-IS-BOUNDARY = "Y"
+                ADD 1 TO BOUNDARY-LEN
+                IF BOUNDARY-LEN > 70
+                    EXIT PARAGRAPH
+                END-IF
+                MOVE ZERO TO BOUNDARY-MATCHES
+                IF BOUNDARY-QUOTED = "Y"
+                    INSPECT BOUNDARY-CHARS TALLYING BOUNDARY-MATCHES
+                        FOR ALL BOUNDARY-CHAR
+                    IF BOUNDARY-CHAR NOT = SPACE AND BOUNDARY-MATCHES = 0
+                        EXIT PARAGRAPH
+                    END-IF
+                ELSE
+                    INSPECT BOUNDARY-TOKEN-CHARS TALLYING BOUNDARY-MATCHES
+                        FOR ALL BOUNDARY-CHAR
+                    IF BOUNDARY-MATCHES = 0
+                        EXIT PARAGRAPH
+                    END-IF
+                END-IF
+                MOVE BOUNDARY-CHAR TO BOUNDARY-LAST
+            END-IF
+            ADD 1 TO CT-POS
+        END-PERFORM
+        IF BOUNDARY-QUOTED = "Y"
+            IF CT-POS >= CT-END
+                EXIT PARAGRAPH
+            END-IF
+            ADD 1 TO CT-POS
+        END-IF
+        IF PARAM-IS-BOUNDARY = "Y"
+            IF BOUNDARY-LEN = 0 OR BOUNDARY-LAST = SPACE
+                EXIT PARAGRAPH
+            END-IF
+        END-IF
+        PERFORM SKIP-CT-SPACE
+    END-PERFORM
+    IF BOUNDARY-FOUND = "Y"
+        MOVE "Y" TO BOUNDARY-OK
+    END-IF.
+
+SKIP-CT-SPACE.
+    PERFORM UNTIL CT-POS >= CT-END
+        IF NEC-REQ-BYTES(CT-POS:1) NOT = SPACE AND X"09"
+            EXIT PERFORM
+        END-IF
+        ADD 1 TO CT-POS
+    END-PERFORM.
 END PROGRAM upload.

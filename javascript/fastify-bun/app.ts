@@ -1,5 +1,5 @@
 import fastify from 'fastify';
-import { summarizeUpload } from './upload.mjs';
+import { summarizeUpload, validBoundary } from './upload.mjs';
 
 const jsonContentType = /^\s*(?:application\/(?:json|jsonrequest)|text\/x-json|[^/;\s]+\/[^/;\s]+\+json)\s*(?:;|$)/i;
 const multipartContentType = /^\s*multipart\/form-data\s*(?:;|$)/i;
@@ -67,7 +67,7 @@ app.post(
     onRequest: async (request, reply) => {
       const contentType = request.headers['content-type'] ?? '';
       if (!multipartContentType.test(contentType)) return reply.code(415).send();
-      if (/;\s*boundary\s*=\s*(?:;|$)/i.test(contentType.replace(/"(?:\\.|[^"\\])*"/g, '""'))) {
+      if (!validBoundary(contentType)) {
         return reply.code(400).send();
       }
     },

@@ -52,7 +52,7 @@ SERVER_CPUS_ONLINE = '.server-cpus-online'
 def server_cpu_options(server_cpus)
   return '' unless server_cpus
 
-  options = "--cpuset-cpus=#{server_cpus} "
+  options = "--cpuset-cpus=#{server_cpus.gsub(/\s+/, '')} "
   return options unless cpuset_size(server_cpus)
 
   "#{options}--mount type=bind,source=\"$$(pwd)/#{SERVER_CPUS_ONLINE}\"," \

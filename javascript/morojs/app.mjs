@@ -109,7 +109,12 @@ app.post('/deserialization').handler((req, res) => {
 // repeated `file` part from a single one. A part named file with no filename
 // is a text field; one with filename="" is an unselected file input.
 app.post('/upload').handler((req, res) => {
-  if (mediaType(req.headers['content-type']) !== 'multipart/form-data') return res.status(415).end();
+  const contentType = req.headers['content-type'] ?? '';
+  if (mediaType(contentType) !== 'multipart/form-data') return res.status(415).end();
+  const boundary = /;\s*boundary\s*=\s*(?:"([^"]*)"|([^\s;]*))(?=\s*(?:;|$))/i.exec(contentType);
+  const value = boundary?.[1] ?? boundary?.[2] ?? '';
+  if (!/^[0-9A-Za-z'()+_,.\/:=? -]{0,69}[0-9A-Za-z'()+_,.\/:=?-]$/.test(value) ||
+      (boundary?.[1] === undefined && !/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(value))) return res.status(400).end();
   const body = req.body;
   if (!body || typeof body !== 'object' || !Array.isArray(body.parts)) return res.status(400).end();
   let file = null;
