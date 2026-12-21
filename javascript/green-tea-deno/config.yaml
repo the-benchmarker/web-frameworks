@@ -1,0 +1,7 @@
+framework:
+  website: green-tea.expressive-tea.io
+  github: Expressive-Tea/green-tea
+  version: 26.11
+
+  engines:
+    - deno

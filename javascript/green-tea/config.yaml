@@ -1,0 +1,21 @@
+framework:
+  website: green-tea.expressive-tea.io
+  github: Expressive-Tea/green-tea
+  version: 26.11
+
+  files:
+    - app.ts
+    - routes.ts
+    - tsconfig.json
+    - package.json
+    - cluster.mjs
+
+  bootstrap:
+    - npm install
+    - npm run build
+
+language:
+  engines:
+    node:
+      environment:
+        NODE_APP: dist/app.js

@@ -1,0 +1,15 @@
+{
+  "type": "module",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@green-tea/core": "26.11.0-rc.3",
+    "busboy": "~1.6.0",
+    "reflect-metadata": "~0.2.2"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.0",
+    "@types/node": "^22.0.0"
+  }
+}
