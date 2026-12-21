@@ -183,5 +183,5 @@ pub fn main() !void {
     try app.get("/serialization", {}, serialization);
     try app.post("/deserialization", {}, deserialization);
     try app.post("/upload", {}, upload);
-    try app.listen(3000);
+    try app.listenFromEnv(3000);
 }
