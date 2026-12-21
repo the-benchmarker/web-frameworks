@@ -4,5 +4,5 @@ environment:
   sdk: "^3.13.0"
 
 dependencies:
-  relic: ^2.0.0
-  relic_native: ^2.0.0
+  relic: ^2.1.1
+  relic_native: ^2.1.1
