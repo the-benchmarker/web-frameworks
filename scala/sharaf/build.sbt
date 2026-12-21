@@ -1,4 +1,4 @@
-val SharafVersion = "0.25.0"
+val SharafVersion = "0.26.0"
 
 name := "server"
 
