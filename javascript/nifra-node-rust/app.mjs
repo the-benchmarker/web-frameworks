@@ -12,13 +12,6 @@ const JSON_INIT = { headers: { 'content-type': 'application/json' } };
 const fail = (c, code) => c.text('', code);
 const json = (c, text) => c.text(text, JSON_INIT);
 
-function seedOf(url) {
-  const at = url.indexOf('?');
-  if (at < 0) return null;
-  const pairs = [...new URLSearchParams(url.slice(at + 1))];
-  return pairs.length === 1 && pairs[0][0] === 'seed' && SEED.test(pairs[0][1]) ? pairs[0][1] : null;
-}
-
 const BOUNDARY = /^[0-9A-Za-z'()+_,\-./:=?]{1,70}$/;
 const CRLF = Buffer.from('\r\n');
 const HEADER_END = Buffer.from('\r\n\r\n');
@@ -41,6 +34,9 @@ function boundaryOf(header) {
   return boundary !== null && BOUNDARY.test(boundary) ? boundary : null;
 }
 
+// A Buffer over the same bytes: `Buffer.from(bytes)` would copy the whole body.
+const asBuffer = (bytes) => Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
 // The bytes of the one uploaded `file` part, or null when the body is malformed or holds no, or
 // more than one, uploaded file. A part with an empty filename is an unselected input and is skipped.
 function uploadedFile(body, boundary) {
@@ -55,7 +51,7 @@ function uploadedFile(body, boundary) {
     const headEnd = body.indexOf(HEADER_END, at);
     if (headEnd < 0) return null;
     const head = body.toString('latin1', at + 2, headEnd + 2);
-    let end = body.indexOf(next, headEnd + 2);
+    let end = body.indexOf(next, headEnd + 4);
     while (end >= 0) {
       const after = end + next.length;
       if ((body[after] === 45 && body[after + 1] === 45) || (body[after] === 13 && body[after + 1] === 10)) break;
@@ -77,7 +73,9 @@ function uploadedFile(body, boundary) {
 }
 
 export function createApp() {
-  return server()
+  // The one route that reads a JSON body keeps only `items[].id`, each checked to be a bounded
+  // integer, and never merges the parsed object into anything, so the poisoning walk adds nothing.
+  return server({ protoPoisoning: 'ignore' })
     .get('/', staticResponse())
     .get('/user/:id', (c) => {
       const { id } = c.params;
@@ -85,17 +83,18 @@ export function createApp() {
     })
     .post('/user', staticResponse())
     .get('/serialization', RAW, (c) => {
-      const seed = seedOf(c.request.url);
-      if (seed === null) return fail(c, 400);
-      return json(c, `[${new Array(100).fill(`{"seed":"${seed}"}`).join(',')}]`);
+      const query = c.query;
+      const seed = query.size === 1 ? query.get('seed') : null;
+      if (seed === null || !SEED.test(seed)) return fail(c, 400);
+      const one = `{"seed":"${seed}"}`;
+      return json(c, `[${(one + ',').repeat(99)}${one}]`);
     })
     .post('/deserialization', RAW, async (c) => {
-      const req = c.request;
-      if (!JSON_TYPE.test(mediaType(req.headers.get('content-type')))) return fail(c, 415);
-      if (req.url.includes('?')) return fail(c, 400);
+      if (!JSON_TYPE.test(mediaType(c.header('content-type')))) return fail(c, 415);
+      if (c.query.size !== 0) return fail(c, 400);
       let body;
       try {
-        body = JSON.parse(await req.text());
+        body = await c.boundedJson();
       } catch {
         return fail(c, 400);
       }
@@ -110,12 +109,11 @@ export function createApp() {
       return json(c, `{"count":100,"checksum":${checksum}}`);
     })
     .post('/upload', RAW, async (c) => {
-      const req = c.request;
-      const type = req.headers.get('content-type') ?? '';
+      const type = c.header('content-type') ?? '';
       if (!MULTIPART_TYPE.test(mediaType(type))) return fail(c, 415);
       const boundary = boundaryOf(type);
       if (boundary === null) return fail(c, 400);
-      const file = uploadedFile(Buffer.from(await req.arrayBuffer()), boundary);
+      const file = uploadedFile(asBuffer(await c.boundedBody()), boundary);
       if (file === null) return fail(c, 400);
       const last = file.length - 1;
       const checksum = createHash('sha256').update(file).digest('hex');

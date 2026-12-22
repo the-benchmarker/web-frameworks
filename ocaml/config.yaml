@@ -3,8 +3,6 @@ language:
 
   engines:
     default:
-      bootstrap:
-        - opam install --deps-only --yes . --verbose
       command: opam exec -- dune exec --root . ./server.exe
 
 framework:

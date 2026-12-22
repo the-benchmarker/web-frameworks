@@ -33,6 +33,42 @@ def cpuset_size(spec)
   end
 end
 
+# What the server container reads as /sys/devices/system/cpu/online when
+# SERVER_CPUS is set. `rake config` writes it at the repository root.
+SERVER_CPUS_ONLINE = '.server-cpus-online'
+
+# docker run options that give the server container its CPUs. Empty string
+# when SERVER_CPUS is unset, which leaves the command byte-identical to the
+# unpinned form.
+#
+# --cpuset-cpus limits where the container runs, but the container still
+# reports every CPU of the host as online. A server that sizes itself from the
+# affinity mask (nproc, Go, Rust, the JVM, .NET, Node's availableParallelism)
+# then starts one worker per allotted CPU, while one that asks for the online
+# count (sysconf(_SC_NPROCESSORS_ONLN): get_nprocs, std::thread::
+# hardware_concurrency, Nim, Dart, Python's os.cpu_count) starts one per host
+# CPU. Mounting the allotted set over the online list makes both answers the
+# same, so every server is measured with the CPU count it was given.
+def server_cpu_options(server_cpus)
+  return '' unless server_cpus
+
+  options = "--cpuset-cpus=#{server_cpus.gsub(/\s+/, '')} "
+  return options unless cpuset_size(server_cpus)
+
+  "#{options}--mount type=bind,source=\"$$(pwd)/#{SERVER_CPUS_ONLINE}\"," \
+    'target=/sys/devices/system/cpu/online,readonly '
+end
+
+# Writes the file server_cpu_options mounts, in the kernel's own format (a CPU
+# list and a newline). Returns its path, nil when there is nothing to write.
+def write_server_cpus_online(server_cpus, directory = Dir.pwd)
+  return nil unless cpuset_size(server_cpus)
+
+  path = File.join(directory, SERVER_CPUS_ONLINE)
+  File.write(path, "#{server_cpus.gsub(/\s+/, '')}\n")
+  path
+end
+
 # The -R of the fixed-rate latency pass (LATENCY_RATE). "N%" is N percent of
 # the closed-loop achieved_rate handed in, nil when that run left no result
 # (the caller decides what to do); a plain integer is an absolute rate, the

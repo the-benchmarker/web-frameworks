@@ -5,7 +5,7 @@ language:
   version: "8.5"
 
 framework:
-  website: macropay-solutions.github.io/php-framework-docs
+  website: macropay-solutions.com
   github: macropay-solutions/php-framework
   version: 1.1
 

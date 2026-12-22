@@ -7,3 +7,5 @@ framework:
   website: camlworks.github.io/dream/
   github: camlworks/dream
   version: 2.0
+  bootstrap:
+    - opam install . --deps-only -y

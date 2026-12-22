@@ -3,9 +3,13 @@ package io.github.suppierk.shoostr.benchmark;
 import static com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS;
 import static com.fasterxml.jackson.databind.DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS;
 
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonDeserializer;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.suppierk.shoostr.Codec;
 import io.github.suppierk.shoostr.Options;
 import io.github.suppierk.shoostr.Request;
@@ -26,6 +30,7 @@ import java.util.regex.Pattern;
 
 public final class Bench {
   private static final int ITEM_COUNT = 100;
+  private static final int UPLOAD_BUFFER_SIZE = 16 * 1024;
   private static final int MAX_ID = 1_000_000;
   private static final Pattern PATH_ID = Pattern.compile("\\d{8}");
   private static final Pattern SEED = Pattern.compile("[a-z]{8}");
@@ -40,7 +45,7 @@ public final class Bench {
         .codec(new JsonCodec())
         .routes(
             routes -> {
-              routes.get("/", (request, response) -> response.text(""));
+              routes.get("/", (request, response) -> response.status(200));
 
               routes.get(
                   "/user/{id}",
@@ -53,7 +58,7 @@ public final class Bench {
                     response.body(MediaType.APPLICATION_JSON, Map.of("id", id));
                   });
 
-              routes.post("/user", (request, response) -> response.text(""));
+              routes.post("/user", (request, response) -> response.status(200));
 
               routes.get(
                   "/serialization",
@@ -89,7 +94,7 @@ public final class Bench {
     return items;
   }
 
-  private static Map<String, Integer> sumItemIds(Request.Typed request) throws Exception {
+  private static Summary sumItemIds(Request.Typed request) throws Exception {
     if (!isJson(mediaType(request))) {
       throw new UnsupportedMediaTypeException();
     }
@@ -97,26 +102,86 @@ public final class Bench {
       throw new BadRequestException();
     }
 
-    final var items = request.body(ObjectNode.class).path("items");
-    if (!items.isArray() || items.size() != ITEM_COUNT) {
-      throw new BadRequestException();
-    }
+    return request.body(Summary.class);
+  }
 
-    var checksum = 0;
-    for (final var item : items) {
-      final var id = item.path("id");
-      if (!id.canConvertToInt() || !id.canConvertToExactIntegral()) {
+  @JsonDeserialize(using = SummaryDeserializer.class)
+  private record Summary(int count, long checksum) {}
+
+  /** Validate and sum the IDs in one pass over the buffered request body. */
+  private static final class SummaryDeserializer extends JsonDeserializer<Summary> {
+    @Override
+    public Summary deserialize(JsonParser parser, DeserializationContext context) throws IOException {
+      if (!parser.isExpectedStartObjectToken()) {
         throw new BadRequestException();
       }
 
-      final var value = id.intValue();
-      if (value < 0 || value > MAX_ID) {
+      Summary summary = null;
+      while (parser.nextToken() != JsonToken.END_OBJECT) {
+        final var name = parser.currentName();
+        parser.nextToken();
+        if (!"items".equals(name)) {
+          parser.skipChildren();
+        } else if (summary != null || !parser.isExpectedStartArrayToken()) {
+          throw new BadRequestException();
+        } else {
+          summary = readItems(parser);
+        }
+      }
+      if (summary == null) {
         throw new BadRequestException();
       }
-      checksum += value;
+      return summary;
     }
 
-    return Map.of("count", items.size(), "checksum", checksum);
+    private static Summary readItems(JsonParser parser) throws IOException {
+      int count = 0;
+      long checksum = 0;
+      while (parser.nextToken() != JsonToken.END_ARRAY) {
+        if (count == ITEM_COUNT || !parser.isExpectedStartObjectToken()) {
+          throw new BadRequestException();
+        }
+        checksum += readItemId(parser);
+        count++;
+      }
+      if (count != ITEM_COUNT) {
+        throw new BadRequestException();
+      }
+      return new Summary(count, checksum);
+    }
+
+    private static int readItemId(JsonParser parser) throws IOException {
+      int id = -1;
+      while (parser.nextToken() != JsonToken.END_OBJECT) {
+        final var name = parser.currentName();
+        final var token = parser.nextToken();
+        if (!"id".equals(name)) {
+          parser.skipChildren();
+          continue;
+        }
+        if (id != -1) {
+          throw new BadRequestException();
+        }
+        if (token == JsonToken.VALUE_NUMBER_INT) {
+          id = parser.getIntValue();
+        } else if (token == JsonToken.VALUE_NUMBER_FLOAT) {
+          try {
+            id = parser.getDecimalValue().intValueExact();
+          } catch (ArithmeticException failure) {
+            throw new BadRequestException(failure);
+          }
+        } else {
+          throw new BadRequestException();
+        }
+        if (id < 0 || id > MAX_ID) {
+          throw new BadRequestException();
+        }
+      }
+      if (id < 0) {
+        throw new BadRequestException();
+      }
+      return id;
+    }
   }
 
   private static boolean isJson(MediaType mediaType) {
@@ -147,16 +212,28 @@ public final class Bench {
       throw new BadRequestException(failure);
     }
 
-    byte[] bytes;
+    final var sha = MessageDigest.getInstance("SHA-256");
+    int first = -1;
+    int last = -1;
     try (final var content = files.getFirst().content()) {
-      bytes = content.readAllBytes();
+      final var buffer = new byte[UPLOAD_BUFFER_SIZE];
+      int n;
+      while ((n = content.read(buffer)) != -1) {
+        if (n == 0) {
+          continue;
+        }
+        if (first < 0) {
+          first = Byte.toUnsignedInt(buffer[0]);
+        }
+        last = Byte.toUnsignedInt(buffer[n - 1]);
+        sha.update(buffer, 0, n);
+      }
     }
 
-    final var digest = MessageDigest.getInstance("SHA-256").digest(bytes);
-
+    final var digest = sha.digest();
     final var result = new LinkedHashMap<String, Object>();
-    result.put("first_byte", bytes.length == 0 ? null : Byte.toUnsignedInt(bytes[0]));
-    result.put("last_byte", bytes.length == 0 ? null : Byte.toUnsignedInt(bytes[bytes.length - 1]));
+    result.put("first_byte", first < 0 ? null : first);
+    result.put("last_byte", last < 0 ? null : last);
     result.put("checksum", HexFormat.of().formatHex(digest));
 
     return result;
