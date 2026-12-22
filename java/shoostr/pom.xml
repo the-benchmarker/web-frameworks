@@ -16,7 +16,7 @@
         <dependency>
             <groupId>io.github.suppierk</groupId>
             <artifactId>shoostr-core</artifactId>
-            <version>2026.12.22.0</version>
+            <version>2026.12.22.1</version>
         </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
