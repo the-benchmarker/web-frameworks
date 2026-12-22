@@ -68,15 +68,22 @@ class App < Roda
       bad_request.call(415) unless App.media_type(r) == 'multipart/form-data'
       boundary = r.content_type.to_s.match(/;\s*boundary=(?:"([^"]*)"|([^;\s]*))/i)&.captures&.compact&.first
       bad_request.call unless boundary&.match?(%r{\A[0-9A-Za-z'()+_,\-./:=? ]{1,70}\z})
-      begin
-        params = r.POST
-      rescue StandardError
-        bad_request.call
+      tempfiles = []
+      factory = r.env['rack.multipart.tempfile_factory'] || Rack::Multipart::Parser::TEMPFILE_FACTORY
+      r.env['rack.multipart.tempfile_factory'] = lambda do |filename, content_type|
+        tempfile = factory.call(filename, content_type)
+        tempfiles << tempfile
+        tempfile
       end
-      pairs = r.env['rack.request.form_pairs'] || []
-      file = params['file']
-      bad_request.call unless file.is_a?(Hash) && file[:tempfile] && pairs.count { |key, _| key == 'file' } == 1
       begin
+        begin
+          params = r.POST
+        rescue StandardError
+          bad_request.call
+        end
+        pairs = r.env['rack.request.form_pairs'] || []
+        file = params['file']
+        bad_request.call unless file.is_a?(Hash) && file[:tempfile] && pairs.count { |key, _| key == 'file' } == 1
         io = file[:tempfile]
         io.rewind
         bytes = io.read.b
@@ -86,7 +93,7 @@ class App < Roda
           checksum: Digest::SHA256.hexdigest(bytes)
         })
       ensure
-        r.env['rack.tempfiles']&.each { |f| f.close! rescue nil }
+        (tempfiles + (r.env['rack.tempfiles'] || [])).uniq.each { |f| f.close! rescue nil }
       end
     end
   end
