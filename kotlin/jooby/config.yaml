@@ -2,7 +2,7 @@ specs: v1
 
 framework:
   website: jooby.io
-  version: 4.5
+  version: 4.7
 
   command: >
     /opt/java/openjdk/bin/java -server
