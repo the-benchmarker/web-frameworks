@@ -1,6 +1,16 @@
 open Lwt.Infix
 open Common
 
+let valid_boundary boundary =
+  let length = String.length boundary in
+  let valid_char = function
+    | 'a'..'z' | 'A'..'Z' | '0'..'9'
+    | '\'' | '(' | ')' | '+' | '_' | ',' | '-' | '.' | '/' | ':' | '=' | '?' | ' ' -> true
+    | _ -> false
+  in
+  length > 0 && length <= 70 && boundary.[length - 1] <> ' ' &&
+  String.for_all valid_char boundary
+
 (* Dream's multipart parser may return completed parts even if the body ends
    before the closing delimiter. Check for that delimiter before parsing. *)
 let has_closing_boundary request body =
@@ -12,7 +22,7 @@ let has_closing_boundary request body =
        | Error _ -> false
        | Ok content_type ->
            (match List.find_opt (fun (name, _) -> String.lowercase_ascii name = "boundary") content_type.parameters with
-            | Some (_, (Parameters.String boundary | Parameters.Token boundary)) when boundary <> "" ->
+            | Some (_, (Parameters.String boundary | Parameters.Token boundary)) when valid_boundary boundary ->
                 let delimiter = "\r\n--" ^ boundary ^ "--" in
                 String.ends_with ~suffix:delimiter body ||
                 Option.is_some (String.find_first ~sub:(delimiter ^ "\r\n") body)
