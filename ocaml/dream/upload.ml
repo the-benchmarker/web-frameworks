@@ -14,13 +14,8 @@ let has_closing_boundary request body =
            (match List.find_opt (fun (name, _) -> String.lowercase_ascii name = "boundary") content_type.parameters with
             | Some (_, (Parameters.String boundary | Parameters.Token boundary)) when boundary <> "" ->
                 let delimiter = "\r\n--" ^ boundary ^ "--" in
-                let len = String.length body and dlen = String.length delimiter in
-                let rec find i =
-                  if i + dlen > len then false
-                  else if body.[i] = '\r' && String.sub body i dlen = delimiter &&
-                          (i + dlen = len || (i + dlen + 2 <= len && String.sub body (i + dlen) 2 = "\r\n"))
-                  then true else find (i + 1)
-                in find 0
+                String.ends_with ~suffix:delimiter body ||
+                Option.is_some (String.find_first ~sub:(delimiter ^ "\r\n") body)
             | _ -> false))
 
 let upload_file request =
