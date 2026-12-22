@@ -14,10 +14,13 @@ RUN apt-get -qq update && \
     curl && \
   rm -rf /var/lib/apt/lists/*
 
+RUN ln -sfv /usr/bin/opam-2.6 /usr/bin/opam
+
 USER opam
 
-# The image's default repository is a bundled, outdated local Git snapshot.
-RUN opam repository set-url default https://opam.ocaml.org && opam update
+RUN opam init --reinit -ny
+RUN opam repository set-url default https://opam.ocaml.org
+RUN opam update
 
 {{#files}}
   COPY '{{source}}' '{{target}}'
