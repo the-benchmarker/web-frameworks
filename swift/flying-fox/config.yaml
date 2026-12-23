@@ -2,5 +2,5 @@ specs: v1
 
 framework:
   github: swhitty/FlyingFox
-  version: 0.28
+  version: 0.29
   name: flying-fox
