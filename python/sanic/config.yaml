@@ -18,3 +18,4 @@ language:
     gunicorn:
       environment:
         WORKER_CLASS: asgi
+        PYTHON_APP: server:asgi_app

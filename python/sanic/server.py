@@ -2,15 +2,27 @@ import json
 import multiprocessing
 import re
 from decimal import Decimal, InvalidOperation
+from email import policy
+from email.parser import BytesParser
 from hashlib import sha256
 from urllib.parse import parse_qsl, unquote
 
 from sanic import Sanic
+from sanic.request import parse_multipart_form
 from sanic.response import empty, raw, text
 
 app = Sanic("benchmark")
 
 JSON_TYPES = ("application/json", "text/x-json", "application/jsonrequest")
+
+
+async def asgi_app(scope, receive, send):
+    async def send_response(message):
+        if message["type"] == "http.response.start":
+            message["headers"] = list(message.get("headers", ()))
+        await send(message)
+
+    await app(scope, receive, send_response)
 
 
 def json_response(data):
@@ -95,7 +107,30 @@ async def upload(request):
     if media_type(request) != "multipart/form-data":
         return empty(415)
     try:
+        content_type = request.headers["content-type"]
+        message = BytesParser(policy=policy.default).parsebytes(
+            b"Content-Type: " + content_type.encode("ascii") + b"\r\n\r\n" + request.body
+        )
+        boundary = message.get_boundary()
+        if (
+            not boundary
+            or not re.fullmatch(r"[0-9A-Za-z'()+_,./:=? -]{0,69}[0-9A-Za-z'()+_,./:=?-]", boundary)
+            or not message.is_multipart()
+            or message.defects
+            or any(part.defects for part in message.iter_parts())
+        ):
+            return empty(400)
+        replacement = b"sanic-multipart-boundary"
+        while replacement in request.body:
+            replacement += b"x"
+        delimiter = re.compile(
+            rb"(?m)^--" + re.escape(boundary.encode("ascii")) + rb"(?=--(?:\r\n|$)|\r\n)"
+        )
+        body = delimiter.sub(b"--" + replacement, request.body)
+        request.parsed_form, request.parsed_files = parse_multipart_form(body, replacement)
         files = [f for f in request.files.getlist("file") if f.name != ""]
+        if request.form.getlist("file"):
+            return empty(400)
     except Exception:
         return empty(400)
     if len(files) != 1:
