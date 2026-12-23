@@ -96,7 +96,15 @@ repository metadata in `benchmarker.cr`. New implementations must implement the
 default v2 contract. Verify every route over HTTP against the framework's Docker
 container.
 
-## Python source checks
+## Source checks
+
+CI runs one job per language with matching source changes. To add a language,
+register its Git path patterns and checker command in `.spec/source_checks.py`.
+The command receives the matching filenames as individual arguments and must
+exit with a nonzero status on failure. Scope any runtime or dependency setup
+in the `source-checks` job to that language.
+
+### Python
 
 CI checks each added, renamed, or modified `.py` and `.pyi` file in full.
 Use Python 3.14 in a virtual environment and run these commands from the
@@ -104,7 +112,7 @@ repository root. Stage new files first so Git includes them in the diff.
 
 ```bash
 python -m pip install -r .spec/python/requirements.txt
-python .spec/python/check.py origin/develop
+python .spec/source_checks.py origin/develop python
 ```
 
 Ruff checks formatting, 79-column lines, imports, naming, docstrings,

@@ -29,6 +29,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       files: ${{ steps.file_changes.outputs.files }}
+      source_checks: ${{ steps.file_changes.outputs.source_checks }}
       languages: ${{ steps.set-languages.outputs.languages }}
     steps:
       - name: Checkout
@@ -44,6 +45,8 @@ jobs:
           set -euo pipefail
           files=$(git diff --name-only -z "$BASE_SHA" "$HEAD_SHA" | jq -Rsc 'split("\u0000") | map(select(length > 0))')
           echo "files=$files" >> "$GITHUB_OUTPUT"
+          checks=$(python3 .spec/source_checks.py "$BASE_SHA")
+          echo "source_checks=$checks" >> "$GITHUB_OUTPUT"
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
@@ -57,10 +60,14 @@ jobs:
         env:
           FILES: ${{ steps.file_changes.outputs.files }}
 
-  python:
-    name: Python source checks
+  source-checks:
+    name: Source checks (${{ matrix.language }})
     needs: changes
-    if: contains(needs.changes.outputs.files, '.py')
+    if: ${{ fromJson(needs.changes.outputs.source_checks)[0] != null }}
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJson(needs.changes.outputs.source_checks) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -69,14 +76,17 @@ jobs:
           # Check the PR merge commit against its base parent.
           fetch-depth: 2
       - uses: actions/setup-python@v6
+        if: matrix.language == 'python'
         with:
           python-version: "3.14"
-      - name: Install source check tools
+      - name: Install Python source check tools
+        if: matrix.language == 'python'
         run: python -m pip install -r .spec/python/requirements.txt
-      - name: Check changed Python files
+      - name: Check changed source files
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: python .spec/python/check.py "$BASE_SHA"
+          LANGUAGE: ${{ matrix.language }}
+        run: python3 .spec/source_checks.py "$BASE_SHA" "$LANGUAGE"
 
   frameworks:
     needs: changes
