@@ -57,6 +57,27 @@ jobs:
         env:
           FILES: ${{ steps.file_changes.outputs.files }}
 
+  python:
+    name: Python source checks
+    needs: changes
+    if: contains(needs.changes.outputs.files, '.py')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Check the PR merge commit against its base parent.
+          fetch-depth: 2
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Install source check tools
+        run: python -m pip install -r .spec/python/requirements.txt
+      - name: Check changed Python files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python .spec/python/check.py "$BASE_SHA"
+
   frameworks:
     needs: changes
     if: ${{ fromJson(needs.changes.outputs.languages).include[0] != null }}

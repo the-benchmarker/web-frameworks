@@ -96,6 +96,26 @@ repository metadata in `benchmarker.cr`. New implementations must implement the
 default v2 contract. Verify every route over HTTP against the framework's Docker
 container.
 
+## Python source checks
+
+CI checks each added, renamed, or modified `.py` and `.pyi` file in full.
+Use Python 3.14 in a virtual environment and run these commands from the
+repository root. Stage new files first so Git includes them in the diff.
+
+```bash
+python -m pip install -r .spec/python/requirements.txt
+python .spec/python/check.py origin/develop
+```
+
+Ruff checks formatting, 79-column lines, imports, naming, docstrings,
+annotations and modern Python syntax. Use built-in generics, `X | Y` unions,
+`type` aliases and native deferred annotations. The formatter omits parentheses
+around multiple exceptions when there is no `as` clause.
+
+Mypy checks each file separately because frameworks share module names.
+It checks local types without installing framework dependencies. Run the
+framework tests as well to verify routing and responses.
+
 ## Running in Docker
 
 Install Docker, Ruby and Bundler, `jq`, and
