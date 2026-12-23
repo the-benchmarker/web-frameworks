@@ -45,7 +45,7 @@ jobs:
           set -euo pipefail
           files=$(git diff --name-only -z "$BASE_SHA" "$HEAD_SHA" | jq -Rsc 'split("\u0000") | map(select(length > 0))')
           echo "files=$files" >> "$GITHUB_OUTPUT"
-          checks=$(python3 .spec/source_checks.py "$BASE_SHA")
+          checks=$(bash .spec/source_checks.sh "$BASE_SHA")
           echo "source_checks=$checks" >> "$GITHUB_OUTPUT"
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
@@ -78,15 +78,15 @@ jobs:
       - uses: actions/setup-python@v6
         if: matrix.language == 'python'
         with:
-          python-version: "3.14"
+          python-version: "3.15"
       - name: Install Python source check tools
         if: matrix.language == 'python'
-        run: python -m pip install -r .spec/python/requirements.txt
+        run: pip install -r .spec/python/requirements.txt
       - name: Check changed source files
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           LANGUAGE: ${{ matrix.language }}
-        run: python3 .spec/source_checks.py "$BASE_SHA" "$LANGUAGE"
+        run: bash .spec/source_checks.sh "$BASE_SHA" "$LANGUAGE"
 
   frameworks:
     needs: changes

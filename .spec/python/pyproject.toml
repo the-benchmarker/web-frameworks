@@ -1,5 +1,5 @@
 [tool.ruff]
-target-version = "py314"
+target-version = "py315"
 line-length = 79
 
 [tool.ruff.lint]
@@ -14,10 +14,10 @@ select = [
 convention = "pep257"
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"__future__.annotations".msg = "Use Python 3.14's native deferred annotations."
+"__future__.annotations".msg = "Use Python 3.15's native deferred annotations."
 
 [tool.mypy]
-python_version = "3.14"
+python_version = "3.15"
 disallow_untyped_defs = true
 disallow_any_generics = true
 # The apps have independent, sometimes incompatible dependencies.

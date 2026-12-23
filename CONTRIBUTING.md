@@ -99,20 +99,20 @@ container.
 ## Source checks
 
 CI runs one job per language with matching source changes. To add a language,
-register its Git path patterns and checker command in `.spec/source_checks.py`.
-The command receives the matching filenames as individual arguments and must
-exit with a nonzero status on failure. Scope any runtime or dependency setup
-in the `source-checks` job to that language.
+list one Git path pattern per line in `.spec/<language>/paths` and add a Bash
+script at `.spec/<language>/check.sh`. The script receives each matching file
+as a separate argument and must exit with a nonzero status on failure. Scope
+runtime and dependency setup in the `source-checks` job to that language.
 
 ### Python
 
 CI checks each added, renamed, or modified `.py` and `.pyi` file in full.
-Use Python 3.14 in a virtual environment and run these commands from the
+Use Bash 4.4 or newer and a Python 3.15 virtual environment. Run from the
 repository root. Stage new files first so Git includes them in the diff.
 
 ```bash
-python -m pip install -r .spec/python/requirements.txt
-python .spec/source_checks.py origin/develop python
+pip install -r .spec/python/requirements.txt
+bash .spec/source_checks.sh origin/develop python
 ```
 
 Ruff checks formatting, 79-column lines, imports, naming, docstrings,
