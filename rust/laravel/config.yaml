@@ -1,6 +1,6 @@
 framework:
   github: laravel/rust
-  version: 0.4
+  version: 0.5
 
 environment:
   APP_ENV: production
