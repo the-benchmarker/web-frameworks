@@ -1,19 +1,27 @@
 import json
+import logging
 import multiprocessing
 import re
 from decimal import Decimal, InvalidOperation
 from email import policy
-from email.parser import BytesParser
 from hashlib import sha256
+from secrets import token_hex
 from urllib.parse import parse_qsl, unquote
 
 from sanic import Sanic
+from sanic.headers import parse_content_header
 from sanic.request import parse_multipart_form
 from sanic.response import empty, raw, text
 
+# Apply to the native server and every ASGI worker, including error logs.
+logging.disable(logging.CRITICAL)
 app = Sanic("benchmark")
+app.config.ACCESS_LOG = False
 
 JSON_TYPES = ("application/json", "text/x-json", "application/jsonrequest")
+TOKEN = r"[!#$%&'*+.^_`|~0-9A-Za-z-]+"
+JSON_SUFFIX = re.compile(rf"{TOKEN}/{TOKEN}\+json")
+BOUNDARY = re.compile(r"[0-9A-Za-z'()+_,./:=? -]{0,69}[0-9A-Za-z'()+_,./:=?-]")
 
 
 async def asgi_app(scope, receive, send):
@@ -78,7 +86,7 @@ async def serialization(request):
 @app.post("/deserialization")
 async def deserialization(request):
     media = media_type(request)
-    if media not in JSON_TYPES and not re.fullmatch(r"[^/\s]+/[^/\s]+\+json", media):
+    if media not in JSON_TYPES and not JSON_SUFFIX.fullmatch(media):
         return empty(415)
     if request.query_string:
         return empty(400)
@@ -102,37 +110,80 @@ async def deserialization(request):
     return json_response({"count": len(items), "checksum": checksum})
 
 
+def validate_part(body, start, end):
+    header_end = body.find(b"\r\n\r\n", start, end)
+    if header_end < 0:
+        raise ValueError("Incomplete part headers")
+    disposition = None
+    for line in body[start:header_end].decode().split("\r\n"):
+        name, sep, value = line.partition(":")
+        if not sep or not re.fullmatch(TOKEN, name) or "\n" in value or "\r" in value:
+            raise ValueError("Malformed part header")
+        if name.lower() == "content-disposition":
+            if disposition is not None:
+                raise ValueError("Duplicate Content-Disposition")
+            disposition, params = parse_content_header(value.strip())
+            if disposition != "form-data" or "name" not in params:
+                raise ValueError("Invalid Content-Disposition")
+    if disposition is None:
+        raise ValueError("Missing Content-Disposition")
+
+
+def multipart_form(request):
+    content_type = request.headers["content-type"]
+    header = policy.default.header_factory("Content-Type", content_type)
+    value = header.params.get("boundary", "")
+    if header.defects or not BOUNDARY.fullmatch(value):
+        raise ValueError("Invalid boundary")
+
+    body = request.body
+    boundary = value.encode("ascii")
+    delimiter = re.compile(rb"--" + re.escape(boundary) + rb"(--)?([ \t]*)(?=\r\n|\Z)")
+    markers = []
+    for match in delimiter.finditer(body):
+        # A bare LF can occur in binary data. Only CRLF begins a delimiter line.
+        if match.start() and body[match.start() - 2 : match.start()] != b"\r\n":
+            continue
+        if markers:
+            validate_part(body, markers[-1].end() + 2, match.start() - 2)
+        markers.append(match)
+        if match[1]:
+            break
+    else:
+        raise ValueError("Missing closing boundary")
+    if len(markers) < 2:
+        raise ValueError("Missing opening boundary")
+
+    # Sanic 25.12 splits on the raw boundary, even inside headers and file data.
+    # Use request.files directly unless a collision or padding needs normalization.
+    if (
+        boundary.strip(b"-")
+        and body.count(boundary) == len(markers)
+        and not any(m[2] for m in markers)
+    ):
+        return request.form, request.files
+
+    replacement = token_hex(16).encode()
+    while replacement in body:
+        replacement = token_hex(16).encode()
+    view = memoryview(body)
+    parts = [view[a.end() : b.start()] for a, b in zip(markers, markers[1:])]
+    marker = b"--" + replacement
+    normalized = marker + marker.join(parts) + marker + b"--\r\n"
+    return parse_multipart_form(normalized, replacement)
+
+
 @app.post("/upload")
 async def upload(request):
     if media_type(request) != "multipart/form-data":
         return empty(415)
     try:
-        content_type = request.headers["content-type"]
-        message = BytesParser(policy=policy.default).parsebytes(
-            b"Content-Type: " + content_type.encode("ascii") + b"\r\n\r\n" + request.body
-        )
-        boundary = message.get_boundary()
-        if (
-            not boundary
-            or not re.fullmatch(r"[0-9A-Za-z'()+_,./:=? -]{0,69}[0-9A-Za-z'()+_,./:=?-]", boundary)
-            or not message.is_multipart()
-            or message.defects
-            or any(part.defects for part in message.iter_parts())
-        ):
-            return empty(400)
-        replacement = b"sanic-multipart-boundary"
-        while replacement in request.body:
-            replacement += b"x"
-        delimiter = re.compile(
-            rb"(?m)^--" + re.escape(boundary.encode("ascii")) + rb"(?=--(?:\r\n|$)|\r\n)"
-        )
-        body = delimiter.sub(b"--" + replacement, request.body)
-        request.parsed_form, request.parsed_files = parse_multipart_form(body, replacement)
-        files = [f for f in request.files.getlist("file") if f.name != ""]
-        if request.form.getlist("file"):
-            return empty(400)
-    except Exception:
+        form, uploaded = multipart_form(request)
+    except (ValueError, LookupError, TypeError):
         return empty(400)
+    if form.getlist("file"):
+        return empty(400)
+    files = [f for f in uploaded.getlist("file") if f.name != ""]
     if len(files) != 1:
         return empty(400)
     data = files[0].body
