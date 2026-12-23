@@ -21,7 +21,7 @@ strip = false
 
 [dependencies]
 laravel-rust = "0.4"
-mimalloc = "0.1"
+mimalloc = "3.0"
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.10"
 axum = { version = "0.8", features = ["multipart"] }

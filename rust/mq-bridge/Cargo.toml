@@ -19,7 +19,7 @@ path = "src/main.rs"
 [dependencies]
 # 2.1: the `metadata` middleware that drops `correlation_id` is not in 2.0.
 mq-bridge = { version = "2.1", default-features = false, features = ["http"] }
-mimalloc = { version = "0.1", default-features = false }
+mimalloc = { version = "3.0", default-features = false }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 base16ct = { version = "1", features = ["alloc"] }
 form_urlencoded = "1"
