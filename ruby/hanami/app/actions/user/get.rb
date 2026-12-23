@@ -3,7 +3,10 @@ module Benchmark
     module User
       class Get < Benchmark::Action
         def handle(request, response)
-          response.body = request.params[:id]
+          id = ::Rack::Utils.unescape_path(request.params[:id])
+          halt 400 unless id.match?(/\A[0-9]{8}\z/)
+
+          render_json(response, id: id)
         end
       end
     end
