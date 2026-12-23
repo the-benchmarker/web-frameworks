@@ -12,13 +12,6 @@ const EMPTY_200 = { status: 200, headers: { 'content-type': 'text/plain' } };
 const fail = (code) => new Response('', { status: code });
 const json = (text) => new Response(text, JSON_INIT);
 
-function seedOf(url) {
-  const at = url.indexOf('?');
-  if (at < 0) return null;
-  const pairs = [...new URLSearchParams(url.slice(at + 1))];
-  return pairs.length === 1 && pairs[0][0] === 'seed' && SEED.test(pairs[0][1]) ? pairs[0][1] : null;
-}
-
 const BOUNDARY = /^[0-9A-Za-z'()+_,\-./:=?]{1,70}$/;
 const CRLF = Buffer.from('\r\n');
 const HEADER_END = Buffer.from('\r\n\r\n');
@@ -83,17 +76,29 @@ app.get('/user/:id', (ctx) => {
   try {
     id = rawId.includes('%') ? decodeURIComponent(rawId) : rawId;
   } catch {
-    return fail(400);
+    return ctx.status(400).text('');
   }
-  return ID.test(id) ? json(`{"id":"${id}"}`) : fail(400);
+  return ID.test(id)
+    ? ctx.setHeader('content-type', 'application/json').text(`{"id":"${id}"}`)
+    : ctx.status(400).text('');
 });
 
 app.post('/user', () => new Response('', EMPTY_200));
 
 app.get('/serialization', (ctx) => {
-  const seed = seedOf(ctx.req.url);
-  if (seed === null) return fail(400);
-  return json(`[${new Array(100).fill(`{"seed":"${seed}"}`).join(',')}]`);
+  const q = ctx.query;
+  const seed = q.seed;
+  if (
+    typeof seed !== 'string' ||
+    !SEED.test(seed) ||
+    Object.keys(q).length !== 1 ||
+    ctx.queryAll('seed').length !== 1
+  ) {
+    return ctx.status(400).text('');
+  }
+  return ctx
+    .setHeader('content-type', 'application/json')
+    .text(`[${new Array(100).fill(`{"seed":"${seed}"}`).join(',')}]`);
 });
 
 app.post('/deserialization', async (ctx) => {

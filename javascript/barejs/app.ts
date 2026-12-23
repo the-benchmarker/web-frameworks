@@ -1,5 +1,7 @@
 import { BareJS, type Context } from 'barejs';
 
+process.env.NODE_ENV = 'production';
+
 const ID = /^[0-9]{8}$/;
 const SEED = /^[a-z]{8}$/;
 const JSON_TYPE = /^(?:application\/(?:[^/;\s]+\+json|json|jsonrequest)|text\/x-json)$/i;
@@ -7,14 +9,18 @@ const MULTIPART_TYPE = /^multipart\/form-data$/i;
 
 const mediaType = (header: string | null) => (header ?? '').split(';', 1)[0]!.trim();
 const JSON_INIT = { status: 200, headers: { 'content-type': 'application/json' } };
-const EMPTY_200 = { status: 200, headers: { 'content-type': 'text/plain' } };
 const fail = (code: number) => new Response('', { status: code });
 const json = (text: string) => new Response(text, JSON_INIT);
 
 function seedOf(url: string): string | null {
   const at = url.indexOf('?');
   if (at < 0) return null;
-  const pairs = [...new URLSearchParams(url.slice(at + 1))];
+  const qs = url.slice(at + 1);
+  if (qs.length === 13 && qs.startsWith('seed=')) {
+    const val = qs.slice(5);
+    return SEED.test(val) ? val : null;
+  }
+  const pairs = [...new URLSearchParams(qs)];
   return pairs.length === 1 && pairs[0]![0] === 'seed' && SEED.test(pairs[0]![1]) ? pairs[0]![1] : null;
 }
 
@@ -74,7 +80,7 @@ function uploadedFile(body: Buffer, boundary: string): Buffer | null {
 
 const app = new BareJS();
 
-app.get('/', () => new Response('', EMPTY_200));
+app.get('/', () => '');
 
 app.get('/user/:id', (ctx: Context) => {
   const rawId = ctx.params.id ?? '';
@@ -87,7 +93,7 @@ app.get('/user/:id', (ctx: Context) => {
   return ID.test(id) ? json(`{"id":"${id}"}`) : fail(400);
 });
 
-app.post('/user', () => new Response('', EMPTY_200));
+app.post('/user', () => '');
 
 app.get('/serialization', (ctx: Context) => {
   const seed = seedOf(ctx.req.url);
