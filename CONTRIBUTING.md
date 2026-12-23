@@ -98,22 +98,31 @@ container.
 
 ## Source checks
 
-CI runs one job per language with matching source changes. To add a language,
-list one Git path pattern per line in `.spec/<language>/paths` and add a Bash
-script at `.spec/<language>/check.sh`. The script receives each matching file
-as a separate argument and must exit with a nonzero status on failure. Scope
-runtime and dependency setup in the `source-checks` job to that language.
+CI checks each added, renamed or modified source file in full. Deleted and
+untouched files are skipped. A mixed PR runs one job per affected language.
+Use Bash 4.4 or newer from the repository root and stage new files first.
 
-### Python
+| Job | Files | Checks | Local setup |
+| --- | --- | --- | --- |
+| `go` | `.go` | Formatting and simplifications with `gofmt -s` | Go 1.27 |
+| `javascript` | JavaScript and TypeScript, including JSX, TSX, CommonJS and ES modules | Oxlint with warnings treated as failures and Prettier using `javascript/.prettierrc` | Node 26 and `npm install --prefix .spec/javascript --no-package-lock --ignore-scripts` |
+| `python` | `.py`, `.pyi` | Ruff lint and format checks, mypy | Python 3.15 virtual environment and `pip install -r .spec/python/requirements.txt` |
+| `ruby` | `.rb`, `.ru`, `.rake`, `.gemspec`, Gemfile and Rakefile | RuboCop using `.rubocop.yml` and the Rake and RSpec plugins | Ruby 4.0 and `bundle install` |
+| `rust` | `.rs` | rustfmt with edition 2024, skipping unchanged child modules | Rust 1.100 with the rustfmt component |
 
-CI checks each added, renamed, or modified `.py` and `.pyi` file in full.
-Use Bash 4.4 or newer and a Python 3.15 virtual environment. Run from the
-repository root. Stage new files first so Git includes them in the diff.
+List the matching jobs with `jq` installed, then run a job by name.
 
 ```bash
-pip install -r .spec/python/requirements.txt
-bash .spec/source_checks.sh origin/develop python
+bash .spec/source_checks.sh origin/develop
+bash .spec/source_checks.sh origin/develop ruby
 ```
+
+To add a language, list one Git path pattern per line in
+`.spec/<language>/paths` and add `.spec/<language>/check.sh`. The Bash script
+receives each matching file as a separate argument and must exit with a nonzero
+status on failure. Scope setup steps in the `source-checks` job to that language.
+
+### Python
 
 Ruff checks formatting, 79-column lines, imports, naming, docstrings,
 annotations and modern Python syntax. Use built-in generics, `X | Y` unions,
