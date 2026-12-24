@@ -6,20 +6,46 @@ namespace Application\Controller;
 
 use Laminas\Mvc\Controller\AbstractActionController;
 
+require_once dirname(__DIR__, 4) . '/Contract.php';
+
 class IndexController extends AbstractActionController
 {
-    public function indexAction()
+    private function respond(string $route, ?string $id = null)
     {
-        return $this->getResponse()->setContent('');
+        [$status, $headers, $body] = \Contract::globals($route, $id);
+        $response = $this->getResponse();
+        $response->setStatusCode($status);
+        foreach ($headers as $key => $value) $response->getHeaders()->addHeaderLine($key, $value);
+        return $response->setContent($body);
     }
 
-    public function userIdAction()
+    public function indexAction()
     {
-        return $this->getResponse()->setContent($this->params()->fromRoute('id'));
+        return $this->respond('empty');
     }
 
     public function userAction()
     {
-        return $this->getResponse()->setContent('');
+        return $this->respond('user', $this->params()->fromRoute('id'));
+    }
+
+    public function createAction()
+    {
+        return $this->respond('empty');
+    }
+
+    public function serializeAction()
+    {
+        return $this->respond('serialize');
+    }
+
+    public function deserializeAction()
+    {
+        return $this->respond('deserialize');
+    }
+
+    public function uploadAction()
+    {
+        return $this->respond('upload');
     }
 }
