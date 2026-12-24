@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:benchmark_v2/benchmark_v2.dart' as benchmark;
 import 'package:jet_server/jet_server.dart' show findHeadersEnd;
 
+final _fold = RegExp(r'\r\n(?=[ \t])');
 final _disposition = RegExp(
   r'(?:^|\r\n)content-disposition:[ \t]*([^\r\n]+)',
   caseSensitive: false,
@@ -16,7 +17,11 @@ Uint8List? uploadedFile(Uint8List body, String boundary, String field) {
     final start = findHeadersEnd(body, part.start, part.end);
     if (start == -1) return null;
 
-    final headers = String.fromCharCodes(body, part.start, start);
+    final headers = String.fromCharCodes(
+      body,
+      part.start,
+      start,
+    ).replaceAll(_fold, '');
     final value = _disposition.allMatches(headers).singleOrNull?[1];
     final parameters = benchmark.formParameters(value);
     if (parameters == null) return null;

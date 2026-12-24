@@ -8,4 +8,4 @@ environment:
 dependencies:
   benchmark_v2:
     path: ../benchmark
-  spry: ^8.6.0
+  spry: ^8.7.0
