@@ -2,32 +2,41 @@
 
 namespace App\Controller;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
+
+require_once dirname(__DIR__, 2) . '/Contract.php';
 
 class ApplicationController
 {
-    /**
-     * @Route("/", methods={"GET"})
-     */
-    public function ping()
+    public function index(Request $request): Response
     {
-        return new Response('');
+        return \Contract::foundation($request, 'empty');
     }
 
-    /**
-     * @Route("/user/{id}", methods={"GET"})
-     */
-    public function user($id)
+    public function user(Request $request, string $id): Response
     {
-        return new Response($id);
+        return \Contract::foundation($request, 'user', $id);
     }
 
-    /**
-     * @Route("/user", methods={"POST"})
-     */
-    public function create()
+    public function create(Request $request): Response
     {
-        return new Response('');
+        return \Contract::foundation($request, 'empty');
     }
+
+    public function serialize(Request $request): Response
+    {
+        return \Contract::foundation($request, 'serialize');
+    }
+
+    public function deserialize(Request $request): Response
+    {
+        return \Contract::foundation($request, 'deserialize');
+    }
+
+    public function upload(Request $request): Response
+    {
+        return \Contract::foundation($request, 'upload');
+    }
+
 }
