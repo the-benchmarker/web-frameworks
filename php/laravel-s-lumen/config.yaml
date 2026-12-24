@@ -1,4 +1,3 @@
-specs: v1
 
 language:
   # Swoole does not support PHP 8.6 yet.
