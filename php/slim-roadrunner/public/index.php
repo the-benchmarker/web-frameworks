@@ -10,8 +10,6 @@ use Slim\Psr7\Factory\UploadedFileFactory;
 use Spiral\RoadRunner\Http\PSR7Worker;
 use Spiral\RoadRunner\Worker;
 
-ini_set('display_errors', 'stderr');
-
 require __DIR__ . '/../vendor/autoload.php';
 
 $app = AppFactory::create();

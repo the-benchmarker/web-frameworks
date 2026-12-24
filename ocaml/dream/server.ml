@@ -1,8 +1,7 @@
-let index _request = Dream.html ""
-let user_info request = Dream.param request "id" |> Dream.html
-let user _request = Dream.html ""
-
 let () =
+  Dream.initialize_log ~enable:false ();
   let open Dream in
-  run ~interface:"0.0.0.0" ~port:3000
-  @@ router [ get "/" index; get "/user/:id" user_info; post "/user" user ]
+  run ~interface:"0.0.0.0" ~port:3000 ~greeting:false
+  @@ router [ get "/" (fun _ -> empty `OK); get "/user/:id" User.user_info;
+              post "/user" (fun _ -> empty `OK); get "/serialization" Serialization.serialization;
+              post "/deserialization" Deserialization.deserialization; post "/upload" Upload.upload_file ]

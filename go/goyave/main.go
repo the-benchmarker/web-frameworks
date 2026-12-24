@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"goyave.dev/goyave/v5"
+	"goyave.dev/goyave/v5/slog"
 	"goyave.dev/goyave/v5/util/errors"
 )
 
@@ -22,7 +23,7 @@ func registerRoutes(_ *goyave.Server, router *goyave.Router) {
 }
 
 func main() {
-	server, err := goyave.New(goyave.Options{})
+	server, err := goyave.New(goyave.Options{Logger: slog.DiscardLogger()})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err.(*errors.Error).String())
 		os.Exit(1)
@@ -33,7 +34,6 @@ func main() {
 	server.RegisterRoutes(registerRoutes)
 
 	if err := server.Start(); err != nil {
-		server.Logger.Error(err)
 		os.Exit(2)
 	}
 }

@@ -9,14 +9,17 @@ WORKDIR /usr/src/app
     rm -rf /var/lib/apt/lists/*
 {{/build_deps.length}}
 
+{{#bootstrap}}
+  RUN {{{.}}}
+{{/bootstrap}}
+
 {{#files}}
   COPY '{{source}}' '{{target}}'
 {{/files}}
 
-RUN cargo build --release  \
-  --config  'profile.release.lto=true' \
-  --config  'profile.release.panic="abort"' \
-  --config  'profile.release.codegen-units=1'
+# The shared release profile is supplied by build_flags in rust/config.yaml.
+RUN cargo build --release {{#build_flags}} \
+  {{{.}}}{{/build_flags}}
 
 
 

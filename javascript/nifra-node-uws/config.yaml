@@ -1,6 +1,6 @@
 framework:
   website: nifra.dev
-  version: 5.17
+  version: '5.20'
 
   engines:
     - uwebsockets

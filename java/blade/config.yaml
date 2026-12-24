@@ -1,6 +1,7 @@
 specs: v1
 
 language:
+  # Blade 2.1 fails to resolve route parameters on Java 27 and returns HTTP 500.
   version: "11"
 
 framework:
@@ -16,6 +17,5 @@ framework:
 
   command: /usr/bin/java -jar /opt/web/target/benchmark-1.0.0-jar-with-dependencies.jar
 
-  # Blade requires Java 11.
   engines:
     - default

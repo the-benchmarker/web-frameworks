@@ -7,13 +7,14 @@ let package = Package(
     name: "server",
     platforms: [.macOS(.v15)],
     dependencies: [
-        .package(url: "https://github.com/grepjava/garuda.git", from: "2.1.1"),
+        .package(url: "https://github.com/grepjava/garuda.git", from: "2.2.1"),
     ],
     targets: [
         .executableTarget(
             name: "server",
             dependencies: [
                 .product(name: "Garuda", package: "garuda"),
+                .product(name: "GarudaUploads", package: "garuda"),
             ]
         ),
     ]

@@ -1,5 +1,3 @@
-specs: v1
-
 language:
   engines:
     default:
@@ -7,7 +5,7 @@ language:
 
 framework:
   github: c4punks/CWIST
-  version: 4.4
+  version: 4.7
 
   build_deps:
     - git
@@ -20,25 +18,11 @@ framework:
     - libnghttp2-dev
 
   download:
-    - git clone --depth 1 --branch v4.4.3 --recurse-submodules --shallow-submodules https://github.com/c4punks/CWIST.git cwist
+    - git clone --depth 1 --branch v4.7.1 --recurse-submodules --shallow-submodules https://github.com/c4punks/CWIST.git cwist
 
   build:
-    - cd cwist && make
-    - gcc -O2 -Icwist/include -Icwist/lib -Icwist/lib/libttak/include -Icwist/lib/cjson
-      -Icwist/lib/sqlite3 -Icwist/lib/uriparser/include -Icwist/lib/cnats/src
-      -Icwist/lib/boringssl/include -Icwist/lib/lsquic/include -Icwist/lib/multipart-parser-c
-      -o cwist_bench main.c
-      -Lcwist
-      -Lcwist/lib/boringssl/build
-      -Lcwist/lib/lsquic/build/src/liblsquic
-      -Lcwist/lib/libttak/lib
-      -Lcwist/lib/cnats/build/lib
-      -Lcwist/lib/cjson
-      -Lcwist/lib/uriparser/build
-      -lcwist -lnats_static -lttak -lcjson -luriparser -llsquic
-      -lssl -lcrypto
-      $(pkg-config --libs libcurl libnghttp2 libbrotlienc libbrotlicommon libbrotlidec libzstd)
-      -lz -ldl -lpthread -lm -lstdc++
+    - cd cwist && make -j"$(nproc)" && make install PREFIX=/usr/local
+    - gcc -O2 -I/usr/local/include/cwist/vendor/cjson -o cwist_bench main.c $(pkg-config --cflags --libs cwist)
 
   binaries:
     - cwist_bench

@@ -33,6 +33,42 @@ def cpuset_size(spec)
   end
 end
 
+# What the server container reads as /sys/devices/system/cpu/online when
+# SERVER_CPUS is set. `rake config` writes it at the repository root.
+SERVER_CPUS_ONLINE = '.server-cpus-online'
+
+# docker run options that give the server container its CPUs. Empty string
+# when SERVER_CPUS is unset, which leaves the command byte-identical to the
+# unpinned form.
+#
+# --cpuset-cpus limits where the container runs, but the container still
+# reports every CPU of the host as online. A server that sizes itself from the
+# affinity mask (nproc, Go, Rust, the JVM, .NET, Node's availableParallelism)
+# then starts one worker per allotted CPU, while one that asks for the online
+# count (sysconf(_SC_NPROCESSORS_ONLN): get_nprocs, std::thread::
+# hardware_concurrency, Nim, Dart, Python's os.cpu_count) starts one per host
+# CPU. Mounting the allotted set over the online list makes both answers the
+# same, so every server is measured with the CPU count it was given.
+def server_cpu_options(server_cpus)
+  return '' unless server_cpus
+
+  options = "--cpuset-cpus=#{server_cpus.gsub(/\s+/, '')} "
+  return options unless cpuset_size(server_cpus)
+
+  "#{options}--mount type=bind,source=\"$$(pwd)/#{SERVER_CPUS_ONLINE}\"," \
+    'target=/sys/devices/system/cpu/online,readonly '
+end
+
+# Writes the file server_cpu_options mounts, in the kernel's own format (a CPU
+# list and a newline). Returns its path, nil when there is nothing to write.
+def write_server_cpus_online(server_cpus, directory = Dir.pwd)
+  return nil unless cpuset_size(server_cpus)
+
+  path = File.join(directory, SERVER_CPUS_ONLINE)
+  File.write(path, "#{server_cpus.gsub(/\s+/, '')}\n")
+  path
+end
+
 # The -R of the fixed-rate latency pass (LATENCY_RATE). "N%" is N percent of
 # the closed-loop achieved_rate handed in, nil when that run left no result
 # (the caller decides what to do); a plain integer is an absolute rate, the
@@ -112,7 +148,9 @@ end
 #   and specs should need the same server CPU per request as before, so when
 #   the median over all of them moves, the host changed. A dearer host is
 #   always reported; a cheaper one only when some frameworks kept their
-#   previous results, because the board would then mix the two hosts.
+#   previous results, because the board would then mix the two hosts. A
+#   framework with no measurements in either export (its server never
+#   answered) has no results to keep, so it does not count.
 def results_problems(previous, current)
   before = results_by_framework(previous)
   after = results_by_framework(current)
@@ -144,12 +182,17 @@ def results_problems(previous, current)
 
   sorted = ratios.sort
   drift = ((sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2) - 1
-  carried = after.count { |key, f| before[key] && before[key][:levels] == f[:levels] }
-  if drift > RESULTS_DRIFT_LIMIT || (drift < -RESULTS_DRIFT_LIMIT && carried.positive?)
+  carried = after.select { |key, f| f[:levels].any? && before[key] && before[key][:levels] == f[:levels] }.keys
+  if drift > RESULTS_DRIFT_LIMIT || (drift < -RESULTS_DRIFT_LIMIT && carried.any?)
     problems << format('Frameworks re-measured with unchanged code need %<pct>+.0f%% server CPU per request ' \
                        '(median of %<n>d measurements)%<mix>s.',
                        pct: drift * 100, n: ratios.size,
-                       mix: carried.positive? ? ", while #{carried} others keep their previous results" : '')
+                       mix: if carried.any?
+                              ", while #{carried.size} others keep their previous results " \
+                                "(#{carried.first(3).join(', ')}#{', ...' if carried.size > 3})"
+                            else
+                              ''
+                            end)
   end
   problems
 end

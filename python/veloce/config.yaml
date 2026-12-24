@@ -2,9 +2,15 @@ specs: v1
 
 framework:
   website: veloceframework.com
-  version: "0.23"
+  version: "0.24"
   engines:
     - uvicorn
     - hypercorn
     - daphne
     - granian
+
+language:
+  engines:
+    granian:
+      environment:
+        INTERFACE: asgi

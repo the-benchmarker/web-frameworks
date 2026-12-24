@@ -8,6 +8,4 @@ framework:
 language:
   engines:
     bun:
-      bootstrap:
-        - bun install pm2
-      command: bun run pm2
+      command: bun run cluster.ts ./src/main.ts

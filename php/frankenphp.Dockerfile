@@ -23,6 +23,12 @@ COPY '{{source}}' '{{target}}'
 RUN {{{.}}}
 {{/bootstrap}}
 
+COPY <<'EOT' /usr/local/etc/php/conf.d/zz-benchmark.ini
+display_errors=Off
+log_errors=Off
+error_log=/dev/null
+EOT
+
 HEALTHCHECK CMD curl --fail http://0.0.0.0:3000 || exit 1
 
 {{#command}}

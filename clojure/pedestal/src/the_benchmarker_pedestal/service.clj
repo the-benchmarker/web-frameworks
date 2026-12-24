@@ -35,6 +35,7 @@
               ["/user/:id" :get (conj common-interceptors `get-user)]})
 
 (def service {:env :prod
+              ::http/request-logger nil
               ::http/routes routes
               ::http/resource-path "/public"
               ::http/type :jetty

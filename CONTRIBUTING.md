@@ -7,16 +7,15 @@ methodology, and documentation are welcome.
 
 Every implementation listens on port `3000`. The v1 contract checks
 `GET /`, `GET /user/0`, and `POST /user`. The six-route stateless v2 workload
-and exact responses are defined in [SCENARIO.md](SCENARIO.md). Set a top-level
-`specs: v2` in the framework's `config.yaml` to enable v2; omission or
-`specs: v1` selects v1.
-Rails selects v2 workloads and is checked against both contract suites. Every
-other framework explicitly selects v1 and runs only the v1 suite.
+and exact responses are defined in [SCENARIO.md](SCENARIO.md). The default is
+v2; set a top-level `specs: v1` in the framework's `config.yaml` to select the
+legacy contract. Each framework runs the selected contract suite.
 Run `bundle exec rake config` to generate commands.
 The generated test target runs `bundle exec ruby .spec/run.rb`; it reads the
 framework config and runs the selected Gherkin features with Cucumber.
-Repository unit tests live in `.spec/` and run with `bundle exec rspec .spec`. v2-only tests,
-workloads, and fixture mounts are skipped unless `specs: v2` is present.
+Repository unit tests live in `.spec/` and run with `bundle exec rspec .spec`.
+V2 fixture mounts are included when the selected contract is v2. Both versions
+currently use the same measured workloads.
 Route definitions live in [`.tasks/workloads.rb`](.tasks/workloads.rb), and
 request fixtures live at the repository root.
 Warmup and collection run every selected route separately. Compare frameworks
@@ -32,7 +31,7 @@ Rails application does not configure a 64 KiB request-body limit. See
 
 ### Spring deployment
 
-The Spring implementation uses Spring Boot 4.1.1 on Java 25 LTS and validates
+The Spring implementation uses Spring Boot 4.2 on Java 27 by default and validates
 numeric user IDs, compute inputs, and upload filenames. JSON bodies for
 `/deserialization` and `/compute` are limited to 64 KiB, including requests
 sent with chunked transfer encoding;
@@ -93,9 +92,46 @@ Dockerfiles, before framework files. `bundle exec rake config` copies the
 fixture into each Docker build context.
 
 Add a target for the implementation in `Makefile` and `neph.yaml`, and its
-repository metadata in `benchmarker.cr`. New implementations default to v1. When
-migrating to v2, set `specs: v2`, and verify every route
-over HTTP against the framework's Docker container.
+repository metadata in `benchmarker.cr`. New implementations must implement the
+default v2 contract. Verify every route over HTTP against the framework's Docker
+container.
+
+## Source checks
+
+CI checks each added, renamed or modified source file in full. Deleted and
+untouched files are skipped. A mixed PR runs one job per affected language.
+Use Bash 4.4 or newer from the repository root and stage new files first.
+
+| Job | Files | Checks | Local setup |
+| --- | --- | --- | --- |
+| `go` | `.go` | Formatting and simplifications with `gofmt -s` | Go 1.27 |
+| `javascript` | JavaScript and TypeScript, including JSX, TSX, CommonJS and ES modules | Oxlint with warnings treated as failures and Prettier using `javascript/.prettierrc` | Node 26 and `npm install --prefix .spec/javascript --no-package-lock --ignore-scripts` |
+| `python` | `.py`, `.pyi` | Ruff lint and format checks, mypy | Python 3.15 virtual environment and `pip install -r .spec/python/requirements.txt` |
+| `ruby` | `.rb`, `.ru`, `.rake`, `.gemspec`, Gemfile and Rakefile | RuboCop using `.rubocop.yml` and the Rake and RSpec plugins | Ruby 4.0 and `bundle install` |
+| `rust` | `.rs` | rustfmt with edition 2024, skipping unchanged child modules | Rust 1.100 with the rustfmt component |
+
+List the matching jobs with `jq` installed, then run a job by name.
+
+```bash
+bash .spec/source_checks.sh origin/develop
+bash .spec/source_checks.sh origin/develop ruby
+```
+
+To add a language, list one Git path pattern per line in
+`.spec/<language>/paths` and add `.spec/<language>/check.sh`. The Bash script
+receives each matching file as a separate argument and must exit with a nonzero
+status on failure. Scope setup steps in the `source-checks` job to that language.
+
+### Python
+
+Ruff checks formatting, 79-column lines, imports, naming, docstrings,
+annotations and modern Python syntax. Use built-in generics, `X | Y` unions,
+`type` aliases and native deferred annotations. The formatter omits parentheses
+around multiple exceptions when there is no `as` clause.
+
+Mypy checks each file separately because frameworks share module names.
+It checks local types without installing framework dependencies. Run the
+framework tests as well to verify routing and responses.
 
 ## Running in Docker
 

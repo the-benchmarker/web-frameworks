@@ -15,7 +15,5 @@ app.post('/user', function (_req, res) {
   res.end('');
 })
 
-app.listen(PORT, () => {
-  console.log(`> started @${PORT}`);
-});
+app.listen(PORT, () => {});
 

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { server, staticResponse } from '@nifrajs/core/server';
 
 const ID = /^[0-9]{8}$/;
@@ -115,7 +114,7 @@ const app = server()
     const file = uploadedFile(Buffer.from(await req.arrayBuffer()), boundary);
     if (file === null) return fail(c, 400);
     const last = file.length - 1;
-    const checksum = createHash('sha256').update(file).digest('hex');
+    const checksum = new Bun.CryptoHasher('sha256').update(file).digest('hex');
     return json(
       c,
       `{"first_byte":${file.length ? file[0] : 'null'},"last_byte":${file.length ? file[last] : 'null'},"checksum":"${checksum}"}`,

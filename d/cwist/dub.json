@@ -1,0 +1,8 @@
+{
+  "name": "server",
+  "targetType": "executable",
+  "dependencies": {
+    "cwist": { "path": "/opt/cwist/bindings/d" }
+  },
+  "license": "MIT"
+}

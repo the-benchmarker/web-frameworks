@@ -8,5 +8,4 @@ http:
 server:
   command: "php app rr:work"
 logs:
-  mode: production
-  level: error
+  mode: none

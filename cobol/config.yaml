@@ -1,0 +1,17 @@
+reviewers:
+  - MDA2AV
+
+language:
+  version: '3.2'
+  website: gnucobol.sourceforge.io
+
+  files:
+    - "**/*.cob"
+
+  engines:
+    default:
+      command: /opt/web/server
+
+framework:
+  engines:
+    - default

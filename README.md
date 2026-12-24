@@ -30,7 +30,7 @@ Every implementation listens on port `3000`. Existing v1 implementations use the
 | `GET` | `/user/:id` | `2xx` | The `id` path parameter |
 | `POST` | `/user` | `2xx` | Empty |
 
-Before a v1 implementation is benchmarked, the shared [Gherkin contract](.spec/v1/routing.feature) verifies these routes. The default v1 benchmark runs all three routes for 15 seconds each using `zrk --closed` and keep-alive, and records JSON reports. Concurrency and routes are configurable.
+Before a v1 implementation is benchmarked, the shared [Gherkin contract](.spec/v1/routing.feature) verifies these routes. The benchmark runs each [measured route](#measured-routes) for 15 seconds using `zrk --closed` and keep-alive, and records JSON reports. Concurrency and routes are configurable.
 
 ### Migrating an implementation to v2
 
@@ -50,15 +50,12 @@ implementations use v2** and **426 still select v1** in their framework
    make -f <language>/<framework>/.Makefile test
    ```
 
-The test target checks the selected v2 contract before benchmarking. The
-generated default workloads then measure dynamic routing, JSON
-serialization/deserialization, and multipart upload.
+The test target checks the selected v2 contract before benchmarking.
 
 Each framework's `config.yaml` selects its contract with a top-level `specs: v1`
-or `specs: v2`. Only the selected contract's tests and workloads run; omitting
-`specs` defaults to v2. Rails selects the four-workload
-[v2 scenario](SCENARIO.md): routing, JSON serialization/deserialization, and
-multipart uploads. Generate the commands before building the implementation:
+or `specs: v2`. Only the selected contract's tests run; omitting `specs`
+defaults to v2. Rails selects the [v2 scenario](SCENARIO.md). Generate the
+commands before building the implementation:
 
 ```bash
 bundle exec rake config
@@ -66,9 +63,10 @@ make -f ruby/rails/.Makefile build
 make -f ruby/rails/.Makefile test
 ```
 
-The generated commands use the workloads selected by the config. The contract
-runner reads the framework config and executes the matching Gherkin features
-with Cucumber. Repository unit tests run separately with `bundle exec rspec .spec`. v2 fixture mounts are included only for `specs: v2`.
+The contract runner reads the framework config and executes the matching
+Gherkin features with Cucumber. Repository unit tests run separately with
+`bundle exec rspec .spec`. V2 fixture mounts are included when the selected
+contract is v2, including when `specs` is omitted.
 Request bodies and varying inputs are controlled by Lua scripts in
 [`.load_scripts/`](.load_scripts/), shared by warmup and both measurement
 passes. Deserialization has no query parameters or seed: its JSON body contains
@@ -85,9 +83,16 @@ verify that responses stay uncompressed.
 | `deserialization.lua` | `POST /deserialization` |
 | `upload.lua` | `POST /upload` |
 
-The v1 default measures its three routes. V2 measures dynamic routing, JSON
-serialization, JSON deserialization, and multipart uploads. `GET /` and
-`POST /user` are still required and checked by the v2 correctness suite.
+#### Measured routes
+
+Until every implementation uses v2, the results rank v1 and v2
+implementations together, so every implementation is measured on the same two
+routes: `GET /` and `POST /user`, which require the same response under both
+contracts. `GET /user/:id` is checked by both correctness suites but not
+measured: v1 returns the ID as plain text, while v2 validates it and returns
+JSON, so ranking v1 and v2 implementations on it would compare different work.
+The v2 workloads (dynamic routing, JSON serialization, JSON deserialization,
+and multipart uploads) are measured once every implementation uses v2.
 The exact mapping used by command generation is in
 [`.tasks/workloads.rb`](.tasks/workloads.rb).
 
@@ -189,10 +194,32 @@ bundle exec rake config
 
 Then run the same `collect` target. Route entries use the `METHOD:/path` form.
 
+Docker is the default container provider. To generate Makefiles that invoke
+[Kiri](https://runkiri.com) instead, install and start Kiri, then generate them
+with:
+
+```bash
+PROVIDER=kiri bundle exec rake config
+```
+
+The generated build, run, clean, teardown, and CPU-sampling commands use
+Kiri's CLI. Kiri does not support `--cpuset-cpus`, so its generated commands
+omit `SERVER_CPUS` pinning. Run `bundle exec rake config` again to regenerate
+the default Docker commands.
+
+On Linux, Kiri builds use a dedicated `web-frameworks-kiri` Buildx builder
+with host networking for both the builder and build steps. This avoids DNS
+timeouts when the host restricts forwarding from Kiri's bridge. The builder
+is created automatically and reused without changing your selected builder.
+Build results are explicitly loaded into Kiri so the subsequent run can find
+the image.
+Linux runs also omit port publishing with host networking to avoid binding
+the server's port twice.
+
 The load generator runs closed-loop over keep-alive connections: every connection sends its next request as soon as the previous response arrives, so the reported rate is the framework's sustained throughput for the whole run. Three more variables control where that work runs:
 
 - `THREADS` sets how many load threads zrk uses. It defaults to the cores in `LOAD_CPUS`, or every host core when unset. zrk's own default of 2 threads is far too few to saturate a fast server.
-- `SERVER_CPUS` and `LOAD_CPUS` take cpuset specs such as `0-3` and `4-15`. They pin the framework container (`--cpuset-cpus`) and the load generator (`taskset`) to disjoint cores so neither can steal cycles from the other.
+- `SERVER_CPUS` and `LOAD_CPUS` take cpuset specs such as `0-3` and `4-15`. They pin the framework container (`--cpuset-cpus`) and the load generator (`taskset`) to disjoint cores so neither can steal cycles from the other. The framework container also sees `SERVER_CPUS` as its list of online CPUs (`/sys/devices/system/cpu/online`). `--cpuset-cpus` alone leaves the whole host listed there, so a server that starts one worker per online CPU would start one per host CPU inside the smaller set, while a server that counts the CPUs it may run on starts one per allotted CPU. With the list replaced, both start the same number.
 - `LATENCY_RATE` adds a second pass per route at a fixed request rate. The closed-loop run reports throughput and latency at saturation; this pass reports latency at a defined load, with coordinated-omission correction. `LATENCY_RATE=50%` uses half of each framework's own closed-loop rate, so every framework is measured inside what it can sustain; `LATENCY_RATE=20000` uses the same absolute rate for all. The results land in `<route>_latency.json` and are imported as `latency_at_rate_*` metrics, separate from the headline rate. It doubles the collect time and is off by default.
 
 Every `collect` run also writes `.results/<concurrency>/saturation.json`: the share of its allotted CPU the server actually used, and the number of cores it kept busy. Once results are exported to `data.json`, `bundle exec rake db:check_saturation` lists the runs where the server stayed below 50%, which for a multi-core server means something else, usually the load generator, was the bottleneck and the number does not describe the framework. Read the share together with the cores: a single-threaded server pegging one core of sixteen shows a 6% share while being bound on that core.

@@ -10,7 +10,7 @@ defmodule Server.MixProject do
       releases: [server: [include_executables_for: [:unix]]],
       deps: [
         {:plug, "~> 1.20.3"},
-        {:bandit, "~> 1.13.1"}
+        {:bandit, "~> 1.16.0"}
       ]
     ]
   end

@@ -3,4 +3,4 @@ author        = "Olli"
 description   = "Modular multithreading Linux HTTP + WebSocket server"
 license       = "MIT"
 
-requires "guildenstern >= 9.0 & < 9.1"
+requires "guildenstern >= 10.0 & < 10.1"

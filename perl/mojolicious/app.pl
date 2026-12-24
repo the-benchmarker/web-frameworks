@@ -1,6 +1,8 @@
 use v5.45;
 use Mojolicious::Lite -signatures;
 
+app->log->unsubscribe('message');
+
 get '/' => sub ($c) {
     $c->render(text => '');
 };

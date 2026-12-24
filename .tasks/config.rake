@@ -84,27 +84,30 @@ def commands_for(language, framework, variant, provider = 'docker')
   language_config = YAML.safe_load_file(File.join(directory, language, 'config.yaml'))
   framework_config = YAML.safe_load_file(File.join(directory, language, framework, 'config.yaml'))
   app_config = main_config.recursive_merge(language_config).recursive_merge(framework_config)
-  # The framework's specs value selects the three v1 routes or the four v2
-  # workloads. ROUTES may narrow or replace either default list.
+  # The framework's specs value selects its correctness suite; every
+  # implementation is measured on the same routes (see workloads.rb), which
+  # ROUTES may replace.
   specs = framework_config.fetch('specs', 'v2')
   routes = BenchmarkWorkloads.routes(specs: specs)
 
   # Pin the server and load generator independently when CPU sets are supplied.
   server_cpus = ENV.fetch('SERVER_CPUS', nil)
   load_cpus = ENV.fetch('LOAD_CPUS', nil)
-  cpuset = server_cpus ? "--cpuset-cpus=#{server_cpus} " : ''
+  cpuset = server_cpu_options(server_cpus)
   docker_run_options = app_config.dig('language', 'docker_run_options').to_s
   taskset = load_generator_prefix(load_cpus)
 
   options = { language: language, framework: framework, variant: variant, cpuset: cpuset,
+              kiri_port_mapping: RUBY_PLATFORM.include?('linux') ? '' : '-p 127.0.0.1:3000:3000 ',
               docker_run_options: docker_run_options, v2: specs == 'v2', manifest: "#{MANIFESTS[:container]}.#{variant}" }
   commands = { build: [], collect: [], clean: [], warmup: [], unbuild: [], test: [], 'memory-idle': [] }
   prerequisites = Hash.new { |h, k| h[k] = [] }
 
-  # Compile first, only for non containers
-  if app_config.key?('binaries') && !provider.start_with?('docker', 'podman')
+  # Compile first, only for non-container providers. Kiri implements Docker's
+  # Engine API, so it builds and runs the image itself just like Docker does.
+  if app_config.key?('binaries') && !provider.start_with?('docker', 'podman', 'kiri')
     commands << "docker build -f #{MANIFESTS[:container]}.#{variant} -t #{language}.#{framework} ."
-    commands << "docker run -td #{language}.#{framework} > cid.txt"
+    commands << "docker run -td --log-driver=none #{language}.#{framework} > cid.txt"
     app_config['binaries'].each do |out|
       if out.count(File::Separator).positive?
         FileUtils.mkdir_p(File.join(directory, File.dirname(out)))
@@ -153,6 +156,7 @@ def commands_for(language, framework, variant, provider = 'docker')
 
   hostname = File.join(directory, language, framework, "ip-#{variant}.txt")
   cid_file = File.join(directory, language, framework, "cid-#{variant}.txt")
+  container_cli = provider == 'kiri' ? 'kiri' : 'docker'
   saturation_probe = File.join(File.dirname(__FILE__), 'saturation.rb')
   latency_probe = File.join(File.dirname(__FILE__), 'latency_rate.rb')
   zrk = "#{taskset}zrk --plain --closed -t #{threads}"
@@ -190,11 +194,11 @@ def commands_for(language, framework, variant, provider = 'docker')
     end
 
     # Sample CPU usage before and after collection.
-    commands[target] << "ruby #{saturation_probe} --cid #{cid_file} --start --state #{saturation_state}"
+    commands[target] << "ruby #{saturation_probe} --container-cli #{container_cli} --cid #{cid_file} --start --state #{saturation_state}"
 
     commands[target] << zrk_cmds.join(' && ')
 
-    commands[target] << "ruby #{saturation_probe} --cid #{cid_file} --stop --state #{saturation_state} --out #{saturation_out}"
+    commands[target] << "ruby #{saturation_probe} --container-cli #{container_cli} --cid #{cid_file} --stop --state #{saturation_state} --out #{saturation_out}"
   end
 
   concurrencies.split(',').each do |c|
@@ -373,13 +377,13 @@ def bootstrap_commands(configs, engine)
   end
 end
 
-def create_makefile(language, framework, engines)
+def create_makefile(language, framework, engines, provider = 'docker')
   path = File.join(language, framework, MANIFESTS[:build])
 
   File.open(path, 'w') do |makefile|
     names = engines.flat_map(&:keys)
     names.each_with_index do |engine, index|
-      result = commands_for(language, framework, engine)
+      result = commands_for(language, framework, engine, provider)
       result[:commands].each do |target, cmds|
         # Preserve the first engine as the default for existing callers.
         makefile.puts "#{target}: #{target}.#{engine}" if index.zero?
@@ -398,6 +402,15 @@ end
 
 desc 'Create Dockerfiles and Makefiles'
 task :config do
+  provider = ENV.fetch('PROVIDER', 'docker')
+  providers = YAML.safe_load_file('config.yaml').fetch('providers')
+  unless providers.key?(provider)
+    abort "Unknown PROVIDER=#{provider.inspect}. Available providers: #{providers.keys.join(', ')}"
+  end
+
+  # The server containers mount this as their list of online CPUs.
+  write_server_cpus_online(ENV.fetch('SERVER_CPUS', nil))
+
   Dir.glob('*/*/config.yaml').each do |path|
     dir = File.dirname(path)
 
@@ -407,7 +420,7 @@ task :config do
     generate_dockerfiles(dir, engines, config)
 
     language, framework = dir.split(File::SEPARATOR)
-    create_makefile(language, framework, engines)
+    create_makefile(language, framework, engines, provider)
   end
 end
 

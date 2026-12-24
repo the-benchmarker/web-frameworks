@@ -1,0 +1,14 @@
+name: Set up Kiri
+description: Start the Kiri engine on an Ubuntu x86-64 runner
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      working-directory: ${{ runner.temp }}
+      run: |
+        package=kiri-lite_0.2.2_amd64.deb
+        curl --fail --silent --show-error --location --retry 3 -O "https://download.runkiri.com/$package"
+        echo "24798125ee50bb24db86594a9ee1469b1032d9b2ffd7da616b06e40763c723b9  $package" | sha256sum --check
+        sudo apt-get install -y "./$package"
+        sudo kiri host-access "$(id -un)"
+        kiri version
