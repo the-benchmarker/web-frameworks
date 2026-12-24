@@ -22,35 +22,35 @@ import {
 const bodyFactory = createStreamFactory();
 const responseFactory = createResponseFactory(bodyFactory);
 
+import * as contract from './contract';
+import { Readable } from 'node:stream';
+
+function asRequest(request: ServerRequest): Request {
+  const headers = new Headers();
+  for (const [key, values] of Object.entries(request.headers)) for (const value of values) headers.append(key, value);
+  const init: RequestInit & { duplex?: 'half' } = { method: request.method, headers };
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    init.body = Readable.toWeb(Readable.from(request.body)) as ReadableStream<Uint8Array>;
+    init.duplex = 'half';
+  }
+  return new Request('http://localhost' + request.uri.path + (request.uri.query ? '?' + request.uri.query : ''), init);
+}
+async function respond(request: ServerRequest, action: 'home' | 'user' | 'createUser' | 'serialize' | 'deserialize' | 'upload'): Promise<Response> {
+  const result = action === 'user' ? contract.user(request.attributes.id) : await contract[action](asRequest(request));
+  const headers: Record<string, string[]> = {};
+  for (const [key, value] of result.headers) headers[key] = [value];
+  return { ...responseFactory(result.status), headers, body: bodyFactory(await result.text()) };
+}
 const app = createApplication([
   createErrorMiddleware(responseFactory, bodyFactory, true),
-  createRouteMatcherMiddleware(
-    createPathToRegexpMatch(
-      createRoutesByName([
-        createGetRoute({
-          path: '/',
-          name: 'index',
-          handler: async (): Promise<Response> => {
-            return responseFactory(200);
-          },
-        }),
-        createGetRoute({
-          path: '/user/:id',
-          name: 'user_view',
-          handler: async (request: ServerRequest): Promise<Response> => {
-            return { ...responseFactory(200), body: bodyFactory(request.attributes.id as string) };
-          },
-        }),
-        createPostRoute({
-          path: '/user',
-          name: 'user_create',
-          handler: async (): Promise<Response> => {
-            return responseFactory(200);
-          },
-        }),
-      ]),
-    ),
-  ),
+  createRouteMatcherMiddleware(createPathToRegexpMatch(createRoutesByName([
+    createGetRoute({ path: '/', name: 'home', handler: (request: ServerRequest) => respond(request, 'home') }),
+    createGetRoute({ path: '/user/:id', name: 'user', handler: (request: ServerRequest) => respond(request, 'user') }),
+    createPostRoute({ path: '/user', name: 'createUser', handler: (request: ServerRequest) => respond(request, 'createUser') }),
+    createGetRoute({ path: '/serialization', name: 'serialize', handler: (request: ServerRequest) => respond(request, 'serialize') }),
+    createPostRoute({ path: '/deserialization', name: 'deserialize', handler: (request: ServerRequest) => respond(request, 'deserialize') }),
+    createPostRoute({ path: '/upload', name: 'upload', handler: (request: ServerRequest) => respond(request, 'upload') }),
+  ]))),
 ]);
 
 const uWebSocketsRequestToServerRequestFactory = createUWebSocketsRequestToServerRequestFactory(
