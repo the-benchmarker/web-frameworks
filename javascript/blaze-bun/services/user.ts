@@ -1,29 +1,25 @@
-import { BlazeCreator } from "@busy-hour/blaze";
+import { BlazeCreator } from '@busy-hour/blaze';
+import { currentRequest } from '../request-context.ts';
+import * as contract from '../contract.ts';
 
 const find = BlazeCreator.action({
-  rest: "GET /:id",
+  rest: 'GET /:id',
   async handler(ctx) {
-    ctx.response = "text";
-
-    return ctx.request.params?.id;
+    const response = await contract.user(ctx.request.params?.id);
+    ctx.response = 'body'; ctx.status = response.status;
+    for (const [key, value] of response.headers) ctx.headers.set(key, value);
+    return await response.text();
   },
 });
 
 const create = BlazeCreator.action({
-  rest: "POST /",
+  rest: 'POST /',
   async handler(ctx) {
-    ctx.response = "text";
-
-    return "";
+    const response = await contract.createUser();
+    ctx.response = 'body'; ctx.status = response.status;
+    for (const [key, value] of response.headers) ctx.headers.set(key, value);
+    return await response.text();
   },
 });
 
-const service = BlazeCreator.service({
-  name: "user",
-  actions: {
-    find,
-    create,
-  },
-});
-
-export default service;
+export default BlazeCreator.service({ name: 'user', actions: { find, create } });
