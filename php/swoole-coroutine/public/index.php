@@ -1,5 +1,7 @@
 <?php
 
+require_once __DIR__ . '/../Contract.php';
+
 use Swoole\Process\Pool;
 use Swoole\Coroutine\Http\Server;
 
@@ -20,12 +22,7 @@ $pool->set([
 ]);
 $pool->on('workerStart', function ($pool, $id) {
     $server = new Server('0.0.0.0', 3000, false, true);
-    $server->handle('/', function ($request, $response) {
-        $response->end('');
-    });
-    $server->handle('/user', function ($request, $response) {
-        $response->end(substr($request->server['request_uri'], 6));
-    });
+    $server->handle('/', static fn ($request, $response) => Contract::swoole($request, $response));
     $server->start();
 });
 $pool->start();
