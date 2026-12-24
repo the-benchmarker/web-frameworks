@@ -3,7 +3,9 @@
 namespace App;
 
 use Cubex\Controller\Controller;
-use Packaged\Http\Response;
+use Symfony\Component\HttpFoundation\Response;
+
+require_once dirname(__DIR__) . '/Contract.php';
 
 class Application extends Controller
 {
@@ -11,21 +13,45 @@ class Application extends Controller
     {
         yield self::_route('/user/{id}', 'user');
         yield self::_route('/user', 'user');
-        return 'home';
+        yield self::_route('/serialization', 'serialization');
+        yield self::_route('/deserialization', 'deserialization');
+        yield self::_route('/upload', 'upload');
+        yield self::_route('/', 'home');
     }
 
-    public function postUser()
+    private function respond(string $route, ?string $id = null): Response
     {
-        return "";
+        $request = $this->request();
+        return \Contract::foundation($request, $route, $id);
     }
 
-    public function getUser()
+    public function getHome(): Response
     {
-        return Response::create($this->routeData()->getInt('id'));
+        return $this->respond('empty');
     }
 
-    public function getHome()
+    public function postUser(): Response
     {
-        return "";
+        return $this->respond('empty');
+    }
+
+    public function getUser(): Response
+    {
+        return $this->respond('user', $this->routeData()->get('id'));
+    }
+
+    public function getSerialization(): Response
+    {
+        return $this->respond('serialize');
+    }
+
+    public function postDeserialization(): Response
+    {
+        return $this->respond('deserialize');
+    }
+
+    public function postUpload(): Response
+    {
+        return $this->respond('upload');
     }
 }
