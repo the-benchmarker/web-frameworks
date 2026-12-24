@@ -5,3 +5,4 @@ environment:
 
 dependencies:
   stream: ^5.1.0
+  crypto: ^3.0.6
