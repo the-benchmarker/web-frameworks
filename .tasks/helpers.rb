@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require 'etc'
 
 # Prefix that pins the load generator to a CPU set so it cannot contend with the
@@ -35,7 +33,7 @@ end
 
 # What the server container reads as /sys/devices/system/cpu/online when
 # SERVER_CPUS is set. `rake config` writes it at the repository root.
-SERVER_CPUS_ONLINE = '.server-cpus-online'
+SERVER_CPUS_ONLINE = '.server-cpus-online'.freeze
 
 # docker run options that give the server container its CPUs. Empty string
 # when SERVER_CPUS is unset, which leaves the command byte-identical to the
@@ -199,8 +197,8 @@ end
 
 def normalize_shell(shell)
   shell
-    .gsub(/\\\s*\n/, " ") # escape newlines
-    .gsub(/\s+/, " ") # collapse spaces
+    .gsub(/\\\s*\n/, ' ') # escape newlines
+    .gsub(/\s+/, ' ') # collapse spaces
     .strip
 end
 
