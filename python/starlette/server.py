@@ -72,7 +72,7 @@ async def deserialization(request: Request) -> Response:
             parse_float=Decimal,
             parse_constant=reject_constant,
         )
-    except ValueError, RecursionError, InvalidOperation:
+    except (ValueError, RecursionError, InvalidOperation) as _error:
         return Response(status_code=400)
 
     items = body.get("items") if isinstance(body, dict) else None
@@ -82,9 +82,9 @@ async def deserialization(request: Request) -> Response:
     checksum = 0
     for item in items:
         value = item.get("id") if isinstance(item, dict) else None
-        if type(value) not in (int, Decimal) or not 0 <= value <= 1_000_000:
+        if isinstance(value, bool) or not isinstance(value, (int, Decimal)):
             return Response(status_code=400)
-        if value != int(value):
+        if not 0 <= value <= 1_000_000 or value != int(value):
             return Response(status_code=400)
         checksum += int(value)
     return JSONResponse({"count": len(items), "checksum": checksum})
@@ -103,9 +103,7 @@ class UploadParser(MultiPartParser):
         """Record the closing multipart boundary."""
         self.complete = True
 
-    async def checked_stream(
-        self, request: Request
-    ) -> AsyncGenerator[bytes, None]:
+    async def checked_stream(self, request: Request) -> AsyncGenerator[bytes]:
         """Stream the body and reject incomplete multipart data."""
         async for chunk in request.stream():
             yield chunk
