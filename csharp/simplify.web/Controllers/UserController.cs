@@ -1,11 +1,10 @@
-﻿using Simplify.Web;
+using Simplify.Web;
 using Simplify.Web.Attributes;
 
-namespace web.Controllers
+namespace web.Controllers;
+
+[Post("/user")]
+public class UserController : Controller2
 {
-	[Post("/user")]
-	public class UserController : Controller2
-	{
-		public ControllerResponse Invoke() => StatusCode(200);
-	}
+    public ControllerResponse Invoke() => new ContractResult(Contract.Empty);
 }
