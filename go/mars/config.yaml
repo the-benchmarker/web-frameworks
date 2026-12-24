@@ -1,4 +1,3 @@
-specs: v1
 
 reviewers:
   - roblillack
@@ -14,6 +13,8 @@ framework:
   files:
     - go.mod
     - main.go
+    - contract.go
+    - adapter.go
     - routes.conf
 
   static_files:
