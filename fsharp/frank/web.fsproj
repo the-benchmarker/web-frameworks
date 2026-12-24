@@ -3,6 +3,7 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Contract.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
   <ItemGroup>
