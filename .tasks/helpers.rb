@@ -16,7 +16,7 @@ def load_generator_prefix(load_cpus)
     return ''
   end
 
-  "taskset -c #{load_cpus} "
+  "taskset -c #{load_cpus.gsub(/\s+/, '')} "
 end
 
 # Number of CPUs named by a cpuset spec such as "0-3,8" (the syntax of both
@@ -52,7 +52,7 @@ SERVER_CPUS_ONLINE = '.server-cpus-online'
 def server_cpu_options(server_cpus)
   return '' unless server_cpus
 
-  options = "--cpuset-cpus=#{server_cpus} "
+  options = "--cpuset-cpus=#{server_cpus.gsub(/\s+/, '')} "
   return options unless cpuset_size(server_cpus)
 
   "#{options}--mount type=bind,source=\"$$(pwd)/#{SERVER_CPUS_ONLINE}\"," \
