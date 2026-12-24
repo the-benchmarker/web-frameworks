@@ -1,3 +1,2 @@
-export function POST() {
-  return new Response(null);
-}
+import { createUser } from '../../contract.mjs';
+export const POST = () => createUser();

@@ -1,5 +1,3 @@
+import { home } from '../contract.mjs';
 export const dynamic = 'force-dynamic';
-
-export function GET() {
-  return new Response(null);
-}
+export const GET = () => home();
