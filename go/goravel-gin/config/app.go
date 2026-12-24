@@ -1,6 +1,8 @@
 package config
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"github.com/goravel/framework/cache"
 	"github.com/goravel/framework/console"
 	"github.com/goravel/framework/contracts/foundation"
@@ -18,12 +20,14 @@ import (
 func Boot() {}
 
 func init() {
+	var key [16]byte
+	if _, err := rand.Read(key[:]); err != nil { panic(err) }
 	config := facades.Config()
 	config.Add("app", map[string]any{
 		"name":  config.Env("APP_NAME", "Goravel"),
 		"env":   config.Env("APP_ENV", "production"),
 		"debug": config.Env("APP_DEBUG", false),
-		"key":   config.Env("APP_KEY", ""),
+		"key":   config.Env("APP_KEY", hex.EncodeToString(key[:])),
 		"providers": []foundation.ServiceProvider{
 			&log.ServiceProvider{},
 			&console.ServiceProvider{},

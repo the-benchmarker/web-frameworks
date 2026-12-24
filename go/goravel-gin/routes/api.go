@@ -1,14 +1,16 @@
 package routes
 
 import (
-	"github.com/goravel/framework/facades"
-
-	"goravel/app/http/controllers"
+    "github.com/goravel/framework/facades"
+    "goravel/app/http/controllers"
 )
 
 func Api() {
-	apiController := controllers.NewApiController()
-	facades.Route().Get("/", apiController.Index)
-	facades.Route().Get("/user/{id}", apiController.ShowUser)
-	facades.Route().Post("/user", apiController.CreateUser)
+    c := controllers.NewApiController()
+    facades.Route().Get("/", c.Handle)
+    facades.Route().Get("/user/{id}", c.Handle)
+    facades.Route().Post("/user", c.Handle)
+    facades.Route().Get("/serialization", c.Handle)
+    facades.Route().Post("/deserialization", c.Handle)
+    facades.Route().Post("/upload", c.Handle)
 }

@@ -17,7 +17,7 @@ func init() {
 		"drivers": map[string]any{
 			"gin": map[string]any{
 				// Optional, default is 4096 KB
-				"body_limit":   4096,
+				"body_limit":   20971520,
 				"header_limit": 4096,
 				"route": func() (route.Route, error) {
 					return ginfacades.Route("gin"), nil
