@@ -6,4 +6,6 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
-  jet_server: ^0.5.0
+  benchmark_v2:
+    path: ../benchmark
+  jet_server: ^0.5.2

@@ -79,10 +79,15 @@ Future<Map<String, Object?>> upload(Stream<List<int>> file) async {
     return chunk;
   });
   final checksum = await sha256.bind(bytes).single;
-
-  return {
-    'first_byte': firstByte,
-    'last_byte': lastByte,
-    'checksum': checksum.toString(),
-  };
+  return _uploadResult(firstByte, lastByte, checksum);
 }
+
+/// For synchronous handlers that already have the complete file in memory.
+Map<String, Object?> uploadBytes(List<int> file) =>
+    _uploadResult(file.firstOrNull, file.lastOrNull, sha256.convert(file));
+
+Map<String, Object?> _uploadResult(int? first, int? last, Digest checksum) => {
+  'first_byte': first,
+  'last_byte': last,
+  'checksum': checksum.toString(),
+};

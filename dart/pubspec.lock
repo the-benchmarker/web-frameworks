@@ -341,10 +341,10 @@ packages:
     dependency: transitive
     description:
       name: jet_server
-      sha256: be319d4e24146a529a36ccc9f1d3effde54ca582a1ebdc30257d1904510822dc
+      sha256: "08b290284728e559498100a91dd094f483f6c35bf0cbb63b076d179aa329e7e3"
       url: "https://pub.dev"
     source: hosted
-    version: "0.5.0"
+    version: "0.5.2"
   logging:
     dependency: transitive
     description:
