@@ -2,6 +2,7 @@ require 'digest'
 require 'json'
 require 'net/http'
 require 'stringio'
+require 'time'
 require 'uri'
 
 module HttpHelpers
@@ -52,6 +53,26 @@ module HttpHelpers
   def expect_status(response, status)
     detail = response.body.to_s.byteslice(0, 500)
     expect(response.code.to_i).to eq(status), "expected HTTP #{status}, got #{response.code}: #{detail}"
+  end
+
+  # The one date format a sender may generate (RFC 9110 section 5.6.7).
+  IMF_FIXDATE = /\A(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun),\ \d{2}
+                 \ (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)
+                 \ \d{4}\ \d{2}:\d{2}:\d{2}\ GMT\z/x
+
+  # How far the Date header may be from this machine's clock, in seconds. It
+  # allows for a server that refreshes the value once a second and for the
+  # clock of a container VM, not for a value fixed when the server started.
+  DATE_TOLERANCE = 60
+
+  # RFC 9110 section 6.6.1: an origin server with a clock sends Date. A server
+  # that leaves it out answers with fewer bytes and less work than the others.
+  def expect_date_header(response, now: Time.now)
+    values = response.get_fields('Date') || []
+    expect(values.size).to eq(1), "expected one Date header, got #{values.size}"
+    expect(values.first).to match(IMF_FIXDATE), "Date is not an IMF-fixdate: #{values.first.inspect}"
+    drift = (Time.httpdate(values.first) - now).abs
+    expect(drift).to be <= DATE_TOLERANCE, "Date is #{drift.round} seconds from the current time: #{values.first}"
   end
 
   def expect_empty_response(response)

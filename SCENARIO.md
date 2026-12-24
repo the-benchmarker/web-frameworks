@@ -40,6 +40,10 @@ Every implementation must satisfy these requirements during measurement:
 - Disable application and HTTP server logging, including access and error logs.
 - Serve plain HTTP on port `3000`. Disable TLS and redirects to HTTPS.
 - Disable response compression. Do not send a `Content-Encoding` header
+- Send one `Date` header with the current time on every successful response,
+  as HTTP requires of a server with a clock ([RFC 9110, section 6.6.1](https://www.rfc-editor.org/rfc/rfc9110#section-6.6.1)).
+  Removing it makes the response smaller and cheaper than the ones it is
+  compared with.
 - Compute data-dependent responses from each request.
 
 ## Response and request conventions
