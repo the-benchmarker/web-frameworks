@@ -39,6 +39,7 @@ micronaut {
     processing {
         incremental.set(true)
         annotations.add("com.example.*")
+        annotations.add("server.controller.*")
     }
     aot {
         optimizeServiceLoading = false
