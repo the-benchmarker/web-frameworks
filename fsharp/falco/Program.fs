@@ -1,22 +1,22 @@
-module Program
+open Microsoft.AspNetCore.Builder
+open Microsoft.AspNetCore.Hosting
+open Microsoft.Extensions.Logging
+open Microsoft.AspNetCore.Http
+open System.Threading.Tasks
+
+let builder = WebApplication.CreateBuilder(System.Environment.GetCommandLineArgs())
+builder.WebHost.ConfigureKestrel(fun c -> c.AddServerHeader <- false) |> ignore
+builder.Logging.ClearProviders() |> ignore
 
 open Falco
 open Falco.Routing
-open Microsoft.AspNetCore.Builder
-open Microsoft.Extensions.Logging
-
-[<EntryPoint>]
-let main args =
-    let bldr = WebApplication.CreateBuilder(args)
-    bldr.Logging.ClearProviders() |> ignore
-
-    let wapp = bldr.Build()
-
-    wapp.UseRouting()
-        .UseFalco([
-            mapGet  "/user/{id}" (fun r -> r.GetString "id") Response.ofPlainText
-            post "/user" Response.ofEmpty
-            get  "/" Response.ofEmpty
-        ])
-        .Run()
-    0
+let app = builder.Build()
+app.UseRouting().UseFalco([
+    get "/" Contract.empty
+    get "/user/{id}" Contract.user
+    post "/user" Contract.empty
+    get "/serialization" Contract.serialize
+    post "/deserialization" Contract.deserialize
+    post "/upload" Contract.upload
+]) |> ignore
+app.Run()
