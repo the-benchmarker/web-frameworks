@@ -16,6 +16,7 @@ return [
         // not require arguments to the constructor. Map a service name to the
         // class name.
         'invokables' => [
+            \App\Handler\ContractHandler::class => \App\Handler\ContractHandler::class,
             // Fully\Qualified\InterfaceName::class => Fully\Qualified\ClassName::class,
             \App\Handler\Home::class => \App\Handler\Home::class,
             \App\Handler\User::class => \App\Handler\User::class,
