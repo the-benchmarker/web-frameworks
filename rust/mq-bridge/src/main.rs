@@ -1,18 +1,35 @@
 //! the-benchmarker/web-frameworks server for mq-bridge (Rust).
 //!
-//! Implements the v2 scenario (SCENARIO.md). mq-bridge's HTTP path filter is an
-//! exact match, so it can't express `/user/{id}`. A single catch-all route passes
-//! every request to `handle`, which dispatches on the method and path.
+//! Implements the v2 scenario (SCENARIO.md) on `0.0.0.0:3000`:
+//!
+//! | Method | Path                   | Response                                    |
+//! |--------|------------------------|---------------------------------------------|
+//! | GET    | `/`                    | 200, empty body                             |
+//! | GET    | `/user/:id`            | `{"id":"00000042"}`                         |
+//! | POST   | `/user`                | 200, empty body                             |
+//! | GET    | `/serialization?seed=` | array of 100 `{"seed":"abcdefgh"}`          |
+//! | POST   | `/deserialization`     | `{"count":100,"checksum":4950}`             |
+//! | POST   | `/upload`              | first byte, last byte and SHA-256 of a file |
+//!
+//! mq-bridge's HTTP path filter is an exact match, so it can't express `/user/:id`.
+//! A single catch-all `http -> response` route passes every request to `handle`,
+//! which dispatches on the method and path. The route runs on the inline-response
+//! fast path: one task per connection, without the route worker pipeline.
 
 use std::fmt;
 use std::marker::PhantomData;
 
 use mq_bridge::endpoints::http::{HTTP_STATUS_CODE, HttpRequestExt};
-use mq_bridge::models::{Endpoint, EndpointType, HttpConfig, HttpServerProtocol};
+use mq_bridge::models::{
+    Endpoint, EndpointType, HttpConfig, HttpServerProtocol, MetadataMiddleware, Middleware,
+};
 use mq_bridge::{CanonicalMessage, Handled, HandlerError, Route};
 use serde::de::{Deserializer, MapAccess, Visitor, value::MapAccessDeserializer};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 const USER_PREFIX: &str = "/user/";
 const ITEM_COUNT: usize = 100;
@@ -142,13 +159,19 @@ fn deserialization(msg: &CanonicalMessage) -> Reply {
     })
 }
 
+/// Whether `boundary` follows RFC 2046: up to 70 of these characters, the last not a space.
+fn is_boundary(boundary: &str) -> bool {
+    let allowed = |b: u8| b.is_ascii_alphanumeric() || b"'()+_,-./:=? ".contains(&b);
+    (1..=70).contains(&boundary.len()) && boundary.bytes().all(allowed) && !boundary.ends_with(' ')
+}
+
 async fn upload(msg: &CanonicalMessage) -> Reply {
     if media_type(msg) != "multipart/form-data" {
         return Err(UNSUPPORTED_MEDIA_TYPE);
     }
     let content_type = msg.get_metadata("content-type").unwrap_or("");
     let boundary = multer::parse_boundary(content_type).map_err(|_| BAD_REQUEST)?;
-    if boundary.is_empty() {
+    if !is_boundary(&boundary) {
         return Err(BAD_REQUEST);
     }
     let body = Ok::<_, std::convert::Infallible>(msg.payload.clone());
@@ -200,16 +223,22 @@ async fn main() -> mq_bridge::anyhow::Result<()> {
     let listen = std::env::var("MQB_LISTEN").unwrap_or_else(|_| "0.0.0.0:3000".to_string());
 
     // No method/path filter: every request reaches the handler, which routes it.
-    let mut http = HttpConfig::new(listen);
+    let mut http = HttpConfig::new(listen).with_inline_response_fast_path(true);
+    // The only request header the handler reads; no other becomes metadata.
     http.forward_headers = Some(vec!["content-type".to_string()]);
     http.server_protocol = HttpServerProtocol::Http1Only;
     http.concurrency_limit = Some(65_536);
 
     let input = Endpoint::new(EndpointType::Http(http));
-    let output = Endpoint::new_response();
+    // Otherwise every reply carries a generated `correlation_id` header.
+    let drop_correlation_id = MetadataMiddleware {
+        remove: vec!["correlation_id".to_string()],
+        ..Default::default()
+    };
+    let output = Endpoint::new_response().add_middleware(Middleware::Metadata(drop_correlation_id));
 
     let route = Route::new(input, output).with_handler(handle);
-    let handle = route.run("the-benchmarker").await?;
-    handle.join().await?;
+    let running = route.run("the-benchmarker").await?;
+    running.join().await?;
     Ok(())
 }

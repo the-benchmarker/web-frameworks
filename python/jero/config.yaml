@@ -6,3 +6,9 @@ framework:
   version: "0.4"
   engines:
     - granian
+
+language:
+  engines:
+    granian:
+      environment:
+        INTERFACE: asgi

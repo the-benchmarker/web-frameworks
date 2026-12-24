@@ -6,6 +6,7 @@ from urllib.parse import unquote_plus
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from starlette.datastructures import UploadFile
+from weft.contrib.fastapi import accelerate
 
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 
@@ -178,3 +179,6 @@ async def upload(request: Request):
     return JSONResponse(
         {"first_byte": first_byte, "last_byte": last_byte, "checksum": checksum}
     )
+
+
+accelerate(app)

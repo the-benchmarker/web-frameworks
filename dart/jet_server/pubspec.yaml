@@ -4,4 +4,4 @@ environment:
   sdk: "^3.14.0"
 
 dependencies:
-  jet_server: ^0.3.0
+  jet_server: ^0.5.0

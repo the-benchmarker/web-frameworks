@@ -1,0 +1,8 @@
+*.rb
+*.ru
+*.rake
+*.gemspec
+Gemfile
+*/Gemfile
+Rakefile
+*/Rakefile

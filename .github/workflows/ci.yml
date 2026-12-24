@@ -29,6 +29,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       files: ${{ steps.file_changes.outputs.files }}
+      source_checks: ${{ steps.file_changes.outputs.source_checks }}
       languages: ${{ steps.set-languages.outputs.languages }}
     steps:
       - name: Checkout
@@ -37,13 +38,13 @@ jobs:
           fetch-depth: 0
       - name: File changes
         id: file_changes
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          files=$(git diff --name-only -z "$BASE_SHA" "$HEAD_SHA" | jq -Rsc 'split("\u0000") | map(select(length > 0))')
+          base_sha=$(git rev-parse HEAD^1)
+          files=$(git diff --name-only -z "$base_sha" HEAD | jq -Rsc 'split("\u0000") | map(select(length > 0))')
           echo "files=$files" >> "$GITHUB_OUTPUT"
+          checks=$(bash .spec/source_checks.sh "$base_sha")
+          echo "source_checks=$checks" >> "$GITHUB_OUTPUT"
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
@@ -56,6 +57,61 @@ jobs:
         run: echo "languages=$(bundle exec rake ci:languages)" >> "$GITHUB_OUTPUT"
         env:
           FILES: ${{ steps.file_changes.outputs.files }}
+
+  source-checks:
+    name: Source checks (${{ matrix.language }})
+    needs: changes
+    if: ${{ fromJson(needs.changes.outputs.source_checks)[0] != null }}
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJson(needs.changes.outputs.source_checks) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Check the PR merge commit against its base parent.
+          fetch-depth: 2
+      - uses: actions/setup-go@v6
+        if: matrix.language == 'go'
+        with:
+          go-version: "1.27.x"
+          cache: false
+      - uses: actions/setup-node@v6
+        if: matrix.language == 'javascript'
+        with:
+          node-version: "26"
+          package-manager-cache: false
+      - name: Install JavaScript source check tools
+        if: matrix.language == 'javascript'
+        run: npm install --prefix .spec/javascript --no-package-lock --ignore-scripts
+      - uses: actions/setup-python@v6
+        if: matrix.language == 'python'
+        with:
+          python-version: "3.15"
+      - name: Install Python source check tools
+        if: matrix.language == 'python'
+        run: pip install -r .spec/python/requirements.txt
+      - uses: ruby/setup-ruby@v1
+        if: matrix.language == 'ruby'
+        with:
+          ruby-version: "4.0.10"
+          bundler-cache: true
+      - name: Install rustfmt
+        if: matrix.language == 'rust'
+        env:
+          RUST_TOOLCHAIN: "1.100.0"
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt
+          echo "RUSTUP_TOOLCHAIN=$RUST_TOOLCHAIN" >> "$GITHUB_ENV"
+      - name: Check changed source files
+        env:
+          LANGUAGE: ${{ matrix.language }}
+        run: |
+          set -euo pipefail
+          base_sha=$(git rev-parse HEAD^1)
+          bash .spec/source_checks.sh "$base_sha" "$LANGUAGE"
 
   frameworks:
     needs: changes

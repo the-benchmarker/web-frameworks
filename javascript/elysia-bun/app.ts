@@ -80,6 +80,14 @@ const app = new Elysia()
     '/upload',
     async ({ request, status }) => {
       if (mediaType(request) !== 'multipart/form-data') return status(415, '');
+      const contentType = request.headers.get('content-type') ?? '';
+      const boundary = /;\s*boundary\s*=\s*(?:"([^"]*)"|([^\s;]*))(?=\s*(?:;|$))/i.exec(contentType);
+      const value = boundary?.[1] ?? boundary?.[2] ?? '';
+      if (
+        !/^[0-9A-Za-z'()+_,.\/:=? -]{0,69}[0-9A-Za-z'()+_,.\/:=?-]$/.test(value) ||
+        (boundary?.[1] === undefined && !/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(value))
+      )
+        return status(400, '');
 
       try {
         const result = await summarizeUpload(request);

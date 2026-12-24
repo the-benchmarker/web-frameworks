@@ -1,0 +1,16 @@
+.{
+    .name = .cwist_bench,
+    .fingerprint = 0x213e249a280129b8,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        // The CWIST v4.7.1 checkout made by the bootstrap commands in
+        // config.yaml; the binding links the installed libcwist.
+        .cwist = .{ .path = "../../../opt/cwist/bindings/zig" },
+    },
+    .paths = .{
+        "src/",
+        "build.zig",
+        "build.zig.zon",
+    },
+}

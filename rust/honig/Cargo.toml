@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-honig = { version = "0.0.6", features = ["server", "simd", "pattern", "base64"] }
+honig = { version = "0.0.8", features = ["server", "simd", "pattern", "base64"] }
 hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio", "service"] }
 serde = { version = "1", features = ["derive", "rc"] }
