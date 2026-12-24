@@ -41,9 +41,16 @@ func jsonMediaType(contentType string) bool {
 }
 func main() {
 	mux := gorouter.New()
-	mux.GET("/", func(w http.ResponseWriter, r *http.Request) {})
-	mux.POST("/user", func(w http.ResponseWriter, r *http.Request) {})
-	mux.GET("/user/{id}", func(w http.ResponseWriter, r *http.Request) {
+	register := func(method, path string, handler http.HandlerFunc) {
+		if method == http.MethodGet {
+			mux.GET(path, handler)
+		} else {
+			mux.POST(path, handler)
+		}
+	}
+	register("GET", "/", func(w http.ResponseWriter, r *http.Request) {})
+	register("POST", "/user", func(w http.ResponseWriter, r *http.Request) {})
+	register("GET", "/user/{id}", func(w http.ResponseWriter, r *http.Request) {
 		params, _ := routecontext.Parameters(r.Context())
 		id := params.Value("id")
 		if len(id) != 8 {
@@ -58,7 +65,7 @@ func main() {
 		}
 		respond(w, map[string]string{"id": id})
 	})
-	mux.GET("/serialization", func(w http.ResponseWriter, r *http.Request) {
+	register("GET", "/serialization", func(w http.ResponseWriter, r *http.Request) {
 		q, err := url.ParseQuery(r.URL.RawQuery)
 		if err != nil || len(q) != 1 || len(q["seed"]) != 1 {
 			bad(w)
@@ -81,7 +88,7 @@ func main() {
 		}
 		respond(w, result)
 	})
-	mux.POST("/deserialization", func(w http.ResponseWriter, r *http.Request) {
+	register("POST", "/deserialization", func(w http.ResponseWriter, r *http.Request) {
 		if !jsonMediaType(r.Header.Get("Content-Type")) {
 			w.WriteHeader(http.StatusUnsupportedMediaType)
 			return
@@ -126,7 +133,7 @@ func main() {
 		}
 		respond(w, map[string]int64{"count": 100, "checksum": sum})
 	})
-	mux.POST("/upload", func(w http.ResponseWriter, r *http.Request) {
+	register("POST", "/upload", func(w http.ResponseWriter, r *http.Request) {
 		if media(r) != "multipart/form-data" {
 			w.WriteHeader(http.StatusUnsupportedMediaType)
 			return
