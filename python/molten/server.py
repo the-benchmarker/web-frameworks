@@ -1,22 +1,32 @@
-from molten import App, Route, HTTP_200, Response
+from contextvars import ContextVar
+from io import BytesIO
+from molten import App, Route, Response
+from contract import from_environ_upload, HTTPStatus
 
+environment = ContextVar('environment')
 
-def index() -> str:
-    return Response(HTTP_200, content="")
+def capture(app):
+    def wrapped(env, start_response):
+        token = environment.set(env)
+        try:
+            yield from app(env, start_response)
+        finally:
+            environment.reset(token)
+    return wrapped
 
+def reply(route, id=None):
+    status, headers, body = from_environ_upload(route, id, environment.get())
+    return Response(f'{status} {HTTPStatus(status).phrase}', headers=headers, stream=BytesIO(body))
 
-def get_user(id: int) -> str:
-    return Response(HTTP_200, content=f"{id}")
+def index(): return reply('empty')
+def user(id: str): return reply('user', id)
+def create(): return reply('empty')
+def serialize(): return reply('serialize')
+def deserialize(): return reply('deserialize')
+def upload(): return reply('upload')
 
-
-def create_user() -> str:
-    return Response(HTTP_200, content="")
-
-
-app = App(
-    routes=[
-        Route("/", index),
-        Route("/user/{id}", get_user),
-        Route("/user", create_user, method="POST"),
-    ]
-)
+app = capture(App(routes=[
+    Route('/', index), Route('/user/{id}', user), Route('/user', create, method='POST'),
+    Route('/serialization', serialize), Route('/deserialization', deserialize, method='POST'),
+    Route('/upload', upload, method='POST'),
+]))

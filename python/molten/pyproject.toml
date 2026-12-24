@@ -7,4 +7,4 @@ requires = ["flit_core"]
 name='server'
 version = '1.0.0'
 description = "Simple benchmark implementation"
-dependencies = ["molten>=1.0,<1.1"]
+dependencies = ["molten>=1.0,<1.1", "werkzeug>=3,<4"]
