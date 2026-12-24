@@ -1,24 +1,17 @@
 package main
 
 import (
-	"fmt"
-	"log"
-
-	"github.com/fasthttp/router"
-	"github.com/valyala/fasthttp"
+    "log"
+    "net/http"
+    "github.com/fasthttp/router"
+    "github.com/valyala/fasthttp"
 )
 
-func showEmpty(ctx *fasthttp.RequestCtx) {}
-
-func showID(ctx *fasthttp.RequestCtx) {
-	fmt.Fprintf(ctx, "%s", ctx.UserValue("id"))
-}
-
 func main() {
-	r := router.New()
-	r.GET("/", showEmpty)
-	r.GET("/user/{id}", showID)
-	r.POST("/user", showEmpty)
-
-	log.Fatal(fasthttp.ListenAndServe(":3000", r.Handler))
+    app := router.New()
+    registerRoutes(func(method, path string, handler http.HandlerFunc) {
+        h := fastBridge(handler, path == "/user/{id}")
+        if method == "GET" { app.GET(path, h) } else { app.POST(path, h) }
+    })
+    log.Fatal(fasthttp.ListenAndServe(":3000", app.Handler))
 }
