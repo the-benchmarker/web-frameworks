@@ -1,32 +1,31 @@
 package the.benchmarker;
 
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.PathParam;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.*;
+import jakarta.ws.rs.core.*;
+import java.io.InputStream;
+import java.util.List;
 
 @Path("/")
 public class MyResource {
-
-    @GET
-    @Produces(MediaType.TEXT_PLAIN)
-    public String getIt() {
-        return "";
+    private Response reply(Contract.Reply r) {
+        var builder = Response.status(r.status());
+        if (r.contentType() != null) builder.type(r.contentType());
+        if (r.body().length != 0) builder.entity(r.body());
+        return builder.build();
     }
-
-    @GET
-    @Path("/user/{name}")
-    @Produces(MediaType.TEXT_PLAIN)
-    public String getUser(@PathParam("name") String name) {
-        return name;
+    @GET public Response root() { return reply(Contract.empty(200)); }
+    @GET @Path("/user/{id}") public Response user(@PathParam("id") String id) { return reply(Contract.user(id)); }
+    @POST @Path("/user") public Response create() { return reply(Contract.empty(200)); }
+    @GET @Path("/serialization") public Response serialize(@Context UriInfo uri) {
+        return reply(Contract.serialize(uri.getRequestUri().getRawQuery()));
     }
-
-    @POST
-    @Path("/user")
-    @Produces(MediaType.TEXT_PLAIN)
-    public String postUser(@PathParam("name") String name) {
-        return "";
+    @POST @Path("/deserialization") public Response deserialize(@HeaderParam("Content-Type") String type,
+            @Context UriInfo uri, InputStream body) {
+        return reply(Contract.deserialize(type, uri.getRequestUri().getRawQuery(), body));
+    }
+    @POST @Path("/upload") @Consumes(MediaType.MULTIPART_FORM_DATA)
+    public Response upload(@HeaderParam("Content-Type") String type, List<EntityPart> parts) {
+        return reply(Contract.upload(type, () -> parts.stream().map(part ->
+            new Contract.Upload(part.getName(), part.getFileName().orElse(null), part::getContent)).toList()));
     }
 }
