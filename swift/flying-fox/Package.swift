@@ -9,6 +9,7 @@ let package = Package(
         .macOS("10.15")
     ],
     dependencies: [
+        .package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0"),
         // Dependencies declare other packages that this package depends on.
         .package(url: "https://github.com/swhitty/FlyingFox.git", .upToNextMinor(from: "0.28.0"))
     ],
@@ -18,6 +19,7 @@ let package = Package(
         .executableTarget(
             name: "server",
             dependencies: [
+                .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "FlyingFox", package: "FlyingFox")
             ],
             swiftSettings: [
