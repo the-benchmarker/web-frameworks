@@ -1,24 +1,17 @@
 package main
 
 import (
-	"io"
-
-	"clevergo.tech/clevergo"
+ "net/http"
+ "strings"
+clevergo "clevergo.tech/clevergo"
 )
 
-func dummy(*clevergo.Context) error {
-	return nil
-}
-
-func user(c *clevergo.Context) error {
-	io.WriteString(c.Response, c.Params.String("name"))
-	return nil
-}
-
 func main() {
-	app := clevergo.Pure()
-	app.Get("/", dummy)
-	app.Get("/user/:name", user)
-	app.Post("/user", dummy)
-	app.Run(":3000")
+ app := clevergo.Pure()
+ registerRoutes(func(method, path string, handler http.HandlerFunc) {
+  path = strings.ReplaceAll(path, "{id}", ":id")
+  h := func(c *clevergo.Context) error { c.Request.SetPathValue("id", c.Params.String("id")); handler(c.Response, c.Request); return nil }
+  if method == "GET" { app.Get(path,h) } else { app.Post(path,h) }
+ })
+ app.Run(":3000")
 }
