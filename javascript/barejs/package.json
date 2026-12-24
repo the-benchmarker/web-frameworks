@@ -1,5 +1,5 @@
 {
   "dependencies": {
-    "barejs": "~0.3.0"
+    "barejs": "~0.3.11"
   }
 }
