@@ -1,7 +1,10 @@
 import rayo from 'rayo';
-
-rayo({ port: 3000 })
-  .get('/', (req, res) => res.end(''))
-  .get('/user/:id', (req, res) => res.end(req.params.id))
-  .post('/user', (req, res) => res.end(''))
-  .start();
+const app = rayo({ port: 3000 });
+import { home, createUser, user, serialize, deserialize, upload, nodeHandler } from './contract.mjs';
+app.get('/', nodeHandler(() => home()));
+app.post('/user', nodeHandler(() => createUser()));
+app.get('/user/:id', nodeHandler((_req, id) => user(id)));
+app.get('/serialization', nodeHandler(serialize));
+app.post('/deserialization', nodeHandler(deserialize));
+app.post('/upload', nodeHandler(upload));
+app.start();
