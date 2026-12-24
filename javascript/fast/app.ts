@@ -1,15 +1,10 @@
 import fast from 'https://deno.land/x/fast@6.0.0-alpha.1/mod.ts';
-
-// Create the Fast app
+import * as contract from './contract.ts';
 const app = fast();
-
-// Define routes
-app.get('/', () => new Response(''));
-
-app.post('/user', () => new Response(''));
-
-app.get('/user/:id', (req) => {
-  return new Response(req.params.id);
-});
-
+app.get('/', () => contract.home());
+app.get('/user/:id', (req) => contract.user(req.params.id));
+app.post('/user', () => contract.createUser());
+app.get('/serialization', (req) => contract.serialize(req));
+app.post('/deserialization', (req) => contract.deserialize(req));
+app.post('/upload', (req) => contract.upload(req));
 export default { fetch: app.handle };
