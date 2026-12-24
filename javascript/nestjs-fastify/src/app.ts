@@ -1,22 +1,15 @@
-import { NestFactory } from "@nestjs/core";
-import {
-  FastifyAdapter,
-  NestFastifyApplication,
-} from "@nestjs/platform-fastify";
-import { AppModule } from "./app.module";
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify';
+import { AppModule } from './app.module';
 
 async function bootstrap() {
+  const adapter = new FastifyAdapter();
+  const server = adapter.getInstance();
+  server.removeAllContentTypeParsers();
+  server.addContentTypeParser('*', (_request, payload, done) => done(null, payload));
   const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule,
-    new FastifyAdapter(),
-    { logger: false },
+    AppModule, adapter, { logger: false, bodyParser: false },
   );
-  await app.listen(3000, "0.0.0.0", (err) => {
-    if (err) {
-      console.error(err);
-      process.exit(1);
-    }
-  });
+  await app.listen(3000, '0.0.0.0');
 }
-
 bootstrap();
