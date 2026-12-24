@@ -1,13 +1,16 @@
 package main
 
 import (
-	"github.com/flamego/flamego"
+ "net/http"
+"github.com/flamego/flamego"
+ "io"
 )
 
 func main() {
-	f := flamego.New()
-	f.Get("/", func() string { return "" })
-	f.Get("/user/{id}", func(c flamego.Context) string { return c.Param("id") })
-	f.Post("/user", func() string { return "" })
-	f.Run(3000)
+ app := flamego.NewWithLogger(io.Discard)
+ registerRoutes(func(method, path string, handler http.HandlerFunc) {
+  h := func(c flamego.Context) { r:=c.Request().Request; r.SetPathValue("id",c.Param("id")); handler(c.ResponseWriter(),r) }
+  if method == "GET" { app.Get(path,h) } else { app.Post(path,h) }
+ })
+ app.Run(3000)
 }
