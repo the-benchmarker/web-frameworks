@@ -1,20 +1,12 @@
+import * as contract from './contract.mjs';
 import feathers from '@feathersjs/feathers';
 import express from '@feathersjs/express';
-
 const app = express(feathers());
-
 app.set('etag', false);
-
-app.get('/', function (req, res) {
-  res.send('');
-});
-
-app.get('/user/:id', function (req, res) {
-  res.send(req.params.id);
-});
-
-app.post('/user', function (req, res) {
-  res.send('');
-});
-
-app.listen(3000, function () {});
+app.get('/', contract.nodeHandler(contract.home));
+app.get('/user/:id', contract.nodeHandler(contract.user));
+app.post('/user', contract.nodeHandler(contract.createUser));
+app.get('/serialization', contract.nodeHandler(contract.serialize));
+app.post('/deserialization', contract.nodeHandler(contract.deserialize));
+app.post('/upload', contract.nodeHandler(contract.upload));
+app.listen(3000);
