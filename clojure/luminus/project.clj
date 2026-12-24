@@ -25,7 +25,8 @@
                  [ring-webjars "0.3.1"]
                  [ring/ring-core "1.15.6"]
                  [ring/ring-defaults "0.7.1"]
-                 [com.fasterxml.jackson.core/jackson-core "2.23.1"]]
+                 [com.fasterxml.jackson.core/jackson-core "2.23.1"]
+                 [com.fasterxml.jackson.core/jackson-databind "2.23.1"]]
 
   :min-lein-version "2.0.0"
   
