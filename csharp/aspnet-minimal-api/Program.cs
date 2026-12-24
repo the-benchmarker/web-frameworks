@@ -1,13 +1,11 @@
-﻿var builder = WebApplication.CreateBuilder();
+var builder = WebApplication.CreateBuilder();
 builder.WebHost.ConfigureKestrel(o => o.AddServerHeader = false);
 builder.Logging.ClearProviders();
-
 var app = builder.Build();
-
-app.MapGet("/", () => { });
-
-app.MapGet("user/{id}", (string id) => id);
-
-app.MapPost("user", () => { });
-
+app.MapGet("/", Contract.Empty);
+app.MapGet("/user/{id}", Contract.User);
+app.MapPost("/user", Contract.Empty);
+app.MapGet("/serialization", Contract.Serialize);
+app.MapPost("/deserialization", Contract.Deserialize);
+app.MapPost("/upload", Contract.Upload);
 app.Run();
