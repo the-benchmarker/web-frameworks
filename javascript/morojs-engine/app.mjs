@@ -108,10 +108,12 @@ const CRLF = Buffer.from('\r\n');
 const HEADER_END = Buffer.from('\r\n\r\n');
 
 function boundaryOf(contentType) {
-  const m = /;\s*boundary\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(contentType);
+  const m = /;\s*boundary\s*=\s*(?:"([^"]*)"|([^\s;]*))(?=\s*(?:;|$))/i.exec(contentType);
   if (!m) return null;
-  const b = (m[1] ?? m[2] ?? '').trim();
-  return b || null;
+  const b = m[1] ?? m[2];
+  const validBoundary = /^[0-9A-Za-z'()+_,.\/:=? -]{0,69}[0-9A-Za-z'()+_,.\/:=?-]$/;
+  const token = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+  return validBoundary.test(b) && (m[1] !== undefined || token.test(b)) ? b : null;
 }
 
 function dispositionParams(headers) {

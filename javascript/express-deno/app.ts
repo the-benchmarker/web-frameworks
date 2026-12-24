@@ -1,5 +1,5 @@
 import express from 'express';
-import { toFetchResponse, toReqRes } from 'fetch-to-node';
+import { FetchIncomingMessage, FetchServerResponse, toFetchResponse, toReqRes } from 'fetch-to-node';
 import { summarizeUpload } from './upload.mjs';
 
 const jsonMediaType = /^(?:application\/(?:json|jsonrequest)|text\/x-json|[^/\s]+\/[^/\s]+\+json)$/i;
@@ -21,6 +21,25 @@ function summarize(body) {
 }
 
 const app = express();
+
+// Express replaces the request and response prototypes during dispatch. Keep
+// its methods on top of the Fetch adapter's prototypes so both remain usable.
+Object.setPrototypeOf(
+  app.request,
+  Object.create(FetchIncomingMessage.prototype, Object.getOwnPropertyDescriptors(express.request)),
+);
+Object.setPrototypeOf(
+  app.response,
+  Object.create(FetchServerResponse.prototype, Object.getOwnPropertyDescriptors(express.response)),
+);
+
+// The Fetch adapter has no socket. Expose the readable request stream so
+// Express middleware can detect when the request body has finished.
+Object.defineProperty(app.request, 'socket', {
+  get() {
+    return this;
+  },
+});
 
 app.disable('etag');
 app.disable('x-powered-by');
@@ -75,6 +94,7 @@ app.use((error, _req, res, _next) => {
   res.status(error.status ?? 500).end();
 });
 
+// Deno serves this TypeScript source directly through its Fetch entry point.
 export default {
   fetch(request: Request) {
     const { req, res } = toReqRes(request);

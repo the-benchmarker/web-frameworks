@@ -1,7 +1,7 @@
 (defproject luminus "0.1.0-SNAPSHOT"
 
   :dependencies [[luminus/lein-template "4.52"]
-                 [ch.qos.logback/logback-classic "1.6.8"]
+                 [ch.qos.logback/logback-classic "1.6.10"]
                  [cheshire "6.2.1"]
                  [clojure.java-time "1.4.3"]
                  [cprop "0.1.21"]
@@ -10,7 +10,7 @@
                  [luminus-jetty "0.2.3"]
                  [luminus-transit "0.1.6"]
                  [luminus/ring-ttl-session "0.3.3"]
-                 [markdown-clj "1.12.16"]
+                 [markdown-clj "1.12.17"]
                  [metosin/muuntaja "0.6.12"]
                  [metosin/reitit "0.10.1"]
                  [metosin/ring-http-response "0.9.5"]

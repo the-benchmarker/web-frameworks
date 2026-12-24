@@ -5,7 +5,7 @@ reviewers:
 
 framework:
   website: jooby.io
-  version: 4.5
+  version: 4.7
 
   build:
     - mvn clean package

@@ -1,0 +1,5 @@
+framework:
+  github: emmett-framework/granian
+  version: "2.8"
+  engines:
+    - granian

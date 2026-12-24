@@ -12,9 +12,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.main.class>com.networknt.server.Server</project.main.class>
         <version.light-4j>[2.5,2.6)</version.light-4j>
-	<version.jackson>2.21.3</version.jackson>
         <version.undertow>2.4.4.Final</version.undertow>
-	<version.jackson-annotations>2.21</version.jackson-annotations>
 	<version.jackson-annotations>2.23</version.jackson-annotations>
 	<version.jackson>2.23.1</version.jackson>
         <version.json-schema-validator>[1.0,)</version.json-schema-validator>
