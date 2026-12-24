@@ -1,7 +1,8 @@
 {
   "dependencies": {
     "koa": "~3.3.0",
-    "@koa/router": "^16.0.0"
+    "@koa/router": "^16.0.0",
+    "@koa/multer": "^4.0.0"
   },
   "type": "module"
 }
