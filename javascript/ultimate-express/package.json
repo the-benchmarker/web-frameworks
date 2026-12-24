@@ -1,5 +1,6 @@
 {
   "dependencies": {
-    "ultimate-express": "~2.2.0"
+    "ultimate-express": "~2.2.0",
+    "multer": "^2.0.2"
   }
 }
