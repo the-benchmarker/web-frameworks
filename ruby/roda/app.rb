@@ -11,7 +11,7 @@ class App < Roda
   end
 
   def self.json_type?(type)
-    type && (JSON_TYPES.include?(type) || type.match?(%r{\Aapplication/[^/;\s]+\+json\z}))
+    type && (JSON_TYPES.include?(type) || type.match?(%r{\A[^/;\s]+/[^/;\s]+\+json\z}))
   end
 
   def self.valid_id?(id)
@@ -54,7 +54,7 @@ class App < Roda
       bad_request.call(415) unless App.json_type?(App.media_type(r))
       bad_request.call unless r.query_string.to_s.empty?
       data = begin
-        JSON.parse(r.body.read)
+        JSON.parse(r.body&.read.to_s)
       rescue JSON::ParserError
         bad_request.call
       end
