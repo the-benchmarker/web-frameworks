@@ -1,5 +1,3 @@
-specs: v1
-
 framework:
   github: soveran/toro
   version: 0.5
