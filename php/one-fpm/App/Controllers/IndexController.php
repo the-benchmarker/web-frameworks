@@ -4,20 +4,33 @@ namespace App\Controllers;
 
 use One\Http\Controller;
 
+require_once dirname(__DIR__, 2) . '/Contract.php';
+
 class IndexController extends Controller
 {
-    public function index()
+    public function empty()
     {
-        return '';
+        \Contract::emit('empty');
     }
 
-    public function get($id = '')
+    public function user($id)
     {
-        return $id;
+        \Contract::emit('user', rawurldecode((string) $id));
     }
 
-    public function create()
+    public function serialize()
     {
-        return '';
+        \Contract::emit('serialize');
     }
+
+    public function deserialize()
+    {
+        \Contract::emit('deserialize');
+    }
+
+    public function upload()
+    {
+        \Contract::emit('upload');
+    }
+
 }
