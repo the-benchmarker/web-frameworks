@@ -8,6 +8,7 @@ import (
 	"log"
 	"math/big"
 	"mime"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"strings"
@@ -107,18 +108,17 @@ func upload(w http.ResponseWriter, r *http.Request) {
 		badRequest(w)
 		return
 	}
-	reader, err := r.MultipartReader()
-	if err != nil {
-		badRequest(w)
-		return
-	}
+	// An EOF while parsing part headers is otherwise indistinguishable from a
+	// completed multipart body. Preserve EOF only for a final boundary line.
+	body := &multipartBody{source: r.Body, finalBoundary: "--" + params["boundary"] + "--", matches: true}
+	reader := multipart.NewReader(body, params["boundary"])
 
 	var first, last *byte
 	var digest string
 	fileFields := 0
 	validFile := false
 	for {
-		part, err := reader.NextPart()
+		part, err := reader.NextRawPart()
 		if err == io.EOF {
 			break
 		}
@@ -203,6 +203,37 @@ func validBoundary(boundary string) bool {
 		}
 	}
 	return true
+}
+
+type multipartBody struct {
+	source        io.Reader
+	finalBoundary string
+	position      int
+	matches       bool
+}
+
+func (body *multipartBody) Read(buffer []byte) (int, error) {
+	n, err := body.source.Read(buffer)
+	for _, char := range buffer[:n] {
+		switch {
+		case char == '\n':
+			body.position = 0
+			body.matches = true
+		case !body.matches:
+		case body.position < len(body.finalBoundary):
+			if char == body.finalBoundary[body.position] {
+				body.position++
+			} else {
+				body.matches = false
+			}
+		case char != ' ' && char != '\t' && char != '\r':
+			body.matches = false
+		}
+	}
+	if err == io.EOF && (!body.matches || body.position != len(body.finalBoundary)) {
+		err = io.ErrUnexpectedEOF
+	}
+	return n, err
 }
 
 func writeJSON(w http.ResponseWriter, value any) {
