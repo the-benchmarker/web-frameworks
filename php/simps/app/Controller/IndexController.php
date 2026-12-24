@@ -1,32 +1,46 @@
 <?php
 
 declare(strict_types=1);
-/**
- * This file is part of Simps.
- *
- * @link     https://simps.io
- * @document https://doc.simps.io
- * @license  https://github.com/simple-swoole/simps/blob/master/LICENSE
- */
 
 namespace App\Controller;
 
-use Simps\Server\Protocol\HTTP\SimpleResponse;
+require_once dirname(__DIR__, 2) . '/Contract.php';
 
 class IndexController
 {
-    public function index($server, $fd)
+    private function respond($request, $response, string $route, ?string $id = null): void
     {
-        $server->send($fd, SimpleResponse::build(''));
+        [$status, $headers, $body] = \Contract::handle(
+            $route, $id, $request->server['query_string'] ?? '', $request->header['content-type'] ?? '',
+            fn () => $request->rawContent(), fn () => \Contract::uploaded($request->files['file'] ?? null)
+        );
+        $response->status($status);
+        foreach ($headers as $key => $value) $response->header($key, $value);
+        $response->end($body);
     }
 
-    public function get($server, $fd, $data)
+    public function empty($request, $response, $vars = []): void
     {
-        $server->send($fd, SimpleResponse::build((string)$data['id'] ?? ''));
+        $this->respond($request, $response, 'empty');
     }
 
-    public function create($server, $fd)
+    public function user($request, $response, $vars = []): void
     {
-        $server->send($fd, SimpleResponse::build(''));
+        $this->respond($request, $response, 'user', $vars['id']);
+    }
+
+    public function serialize($request, $response, $vars = []): void
+    {
+        $this->respond($request, $response, 'serialize');
+    }
+
+    public function deserialize($request, $response, $vars = []): void
+    {
+        $this->respond($request, $response, 'deserialize');
+    }
+
+    public function upload($request, $response, $vars = []): void
+    {
+        $this->respond($request, $response, 'upload');
     }
 }
