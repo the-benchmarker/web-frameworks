@@ -1,18 +1,10 @@
 import restana from 'restana';
-const service = restana({
-  disableResponseEvent: true,
-});
-
-service.get('/', function (req, res) {
-  res.send(200);
-});
-
-service.get('/user/:id', function (req, res) {
-  res.send(req.params.id);
-});
-
-service.post('/user', function (req, res) {
-  res.send(200);
-});
-
-service.start(3000);
+const app = restana({ disableResponseEvent: true });
+import { home, createUser, user, serialize, deserialize, upload, nodeHandler } from './contract.mjs';
+app.get('/', nodeHandler(() => home()));
+app.post('/user', nodeHandler(() => createUser()));
+app.get('/user/:id', nodeHandler((_req, id) => user(id)));
+app.get('/serialization', nodeHandler(serialize));
+app.post('/deserialization', nodeHandler(deserialize));
+app.post('/upload', nodeHandler(upload));
+app.start(3000);
