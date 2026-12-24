@@ -20,9 +20,12 @@ $config = [
             'enableStrictParsing' => true,
             'showScriptName' => false,
             'rules' => [
-                '' => 'site/index',
-                'user' => 'user/index',
-                'user/<id:.+>' => 'user/search',
+                'GET ' => 'site/index',
+                'GET user/<id>' => 'site/user',
+                'POST user' => 'site/create',
+                'GET serialization' => 'site/serialize',
+                'POST deserialization' => 'site/deserialize',
+                'POST upload' => 'site/upload',
             ],
         ]
     ],
