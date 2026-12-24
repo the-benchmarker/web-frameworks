@@ -18,7 +18,7 @@ func init() {
 		"drivers": map[string]any{
 			"fiber": map[string]any{
 				"prefork":      false,
-				"body_limit":   4096,
+				"body_limit":   20971520,
 				"header_limit": 4096,
 				"route": func() (route.Route, error) {
 					return fiberfacades.Route("gin"), nil

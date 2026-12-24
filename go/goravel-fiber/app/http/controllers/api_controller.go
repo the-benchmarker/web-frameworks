@@ -1,27 +1,17 @@
 package controllers
 
 import (
-	"github.com/goravel/framework/contracts/http"
+    "github.com/goravel/framework/contracts/http" 
 )
 
-type ApiController struct {
-	// Dependent services
-}
-
-func NewApiController() *ApiController {
-	return &ApiController{
-		// Inject services
-	}
-}
-
-func (r *ApiController) Index(ctx http.Context) http.Response {
-	return ctx.Response().Success().String("")
-}
-
-func (r *ApiController) ShowUser(ctx http.Context) http.Response {
-	return ctx.Response().Success().String(ctx.Request().Input("id"))
-}
-
-func (r *ApiController) CreateUser(ctx http.Context) http.Response {
-	return ctx.Response().Success().String("")
+type ApiController struct{}
+func NewApiController() *ApiController { return &ApiController{} }
+func (*ApiController) Handle(ctx http.Context) http.Response {
+    req := ctx.Request().Origin()
+    out := &writer{headers: make(stdhttp.Header)}
+    dispatch(out, req, ctx.Request().Route("id"))
+    contentType := out.headers.Get("Content-Type")
+    if contentType == "" { contentType = "text/plain" }
+    if out.status == 0 { out.status = 200 }
+    return ctx.Response().Data(out.status, contentType, out.body.Bytes())
 }
