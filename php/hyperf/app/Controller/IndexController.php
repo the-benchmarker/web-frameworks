@@ -1,31 +1,54 @@
 <?php
 
 declare(strict_types=1);
-/**
- * This file is part of Hyperf.
- *
- * @link     https://www.hyperf.io
- * @document https://doc.hyperf.io
- * @contact  group@hyperf.io
- * @license  https://github.com/hyperf/hyperf/blob/master/LICENSE
- */
 
 namespace App\Controller;
 
+use Hyperf\Context\Context;
+use Hyperf\HttpServer\Contract\ResponseInterface as ResponseFactory;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+
+require_once dirname(__DIR__, 2) . '/Contract.php';
+
 class IndexController
 {
-    public function index()
+    private function respond(ResponseFactory $factory, string $route, ?string $id = null): ResponseInterface
     {
-        return '';
+        $request = Context::get(ServerRequestInterface::class);
+        [$status, $headers, $body] = \Contract::psrResult($request, $route, $id);
+        $response = $factory->raw($body)->withStatus($status);
+        foreach ($headers as $key => $value) $response = $response->withHeader($key, $value);
+        return $response;
     }
 
-    public function get(int $id)
+    public function index(ResponseFactory $factory): ResponseInterface
     {
-        return (string) $id;
+        return $this->respond($factory, 'empty');
     }
 
-    public function create()
+    public function user(ResponseFactory $factory, string $id): ResponseInterface
     {
-        return '';
+        return $this->respond($factory, 'user', $id);
+    }
+
+    public function create(ResponseFactory $factory): ResponseInterface
+    {
+        return $this->respond($factory, 'empty');
+    }
+
+    public function serialize(ResponseFactory $factory): ResponseInterface
+    {
+        return $this->respond($factory, 'serialize');
+    }
+
+    public function deserialize(ResponseFactory $factory): ResponseInterface
+    {
+        return $this->respond($factory, 'deserialize');
+    }
+
+    public function upload(ResponseFactory $factory): ResponseInterface
+    {
+        return $this->respond($factory, 'upload');
     }
 }
