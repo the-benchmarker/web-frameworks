@@ -21,7 +21,12 @@
             <artifactId>logback-classic</artifactId>
             <version>1.6.10</version>
         </dependency>
-    </dependencies>
+        <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <version>2.20.1</version>
+    </dependency>
+</dependencies>
 
     <properties>
         <maven.compiler.release>27</maven.compiler.release>
