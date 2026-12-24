@@ -1,23 +1,29 @@
 from lihil import Lihil, Route
 from lihil.vendors import Response
+from contract import CaptureBody, from_scope
 
 root = Route()
-user_route = root / "user"
+user_route = root / 'user'
 
+def reply(route, id=None):
+    status, headers, body = from_scope(route, id)
+    return Response(content=body, status_code=status, headers=headers)
 
 @root.get
-async def homepage():
-    return Response(media_type="text/plain")
-
-
+async def index(): return reply('empty')
 @user_route.post
-async def userinfo():
-    return Response(media_type="text/plain")
+async def create(): return reply('empty')
+@user_route.sub('/{id}').get
+async def user(id: str): return reply('user', id)
 
+serialize_route = root / 'serialization'
+deserialize_route = root / 'deserialization'
+upload_route = root / 'upload'
+@serialize_route.get
+async def serialize(): return reply('serialize')
+@deserialize_route.post
+async def deserialize(): return reply('deserialize')
+@upload_route.post
+async def upload(): return reply('upload')
 
-@user_route.sub("/{user_id}").get
-async def get_user(user_id: str):
-    return Response(content=user_id.encode(), media_type="text/plain")
-
-
-app = Lihil(root, user_route)
+app = CaptureBody(Lihil(root, user_route, serialize_route, deserialize_route, upload_route))
