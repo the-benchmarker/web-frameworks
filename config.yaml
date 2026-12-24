@@ -34,7 +34,7 @@ service: |
 providers:
   docker:
     build:
-      - cd {{{language}}}/{{{framework}}} && docker build -f {{{manifest}}} -t {{{language}}}.{{{framework}}}.{{{variant}}} . && cd -
+      - cd {{{language}}}/{{{framework}}} && docker build -f {{{manifest}}} -t {{{language}}}.{{{framework}}}.{{{variant}}} {{{build_context}}} && cd -
 
     metadata:
       # CI enables capture only while checking for unexpected request logs.
@@ -55,7 +55,7 @@ providers:
 
   kiri:
     build:
-      - cd {{{language}}}/{{{framework}}} && bash ../../.tasks/kiri-build.sh -f {{{manifest}}} -t {{{language}}}.{{{framework}}}.{{{variant}}} . && cd -
+      - cd {{{language}}}/{{{framework}}} && bash ../../.tasks/kiri-build.sh -f {{{manifest}}} -t {{{language}}}.{{{framework}}}.{{{variant}}} {{{build_context}}} && cd -
 
     metadata:
       # On macOS Kiri's host network belongs to its VM, so publish the benchmark
