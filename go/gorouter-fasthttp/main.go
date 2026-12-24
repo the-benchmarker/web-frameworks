@@ -1,26 +1,17 @@
 package main
 
 import (
-	"log"
-
-	"github.com/valyala/fasthttp"
-	"github.com/vardius/gorouter/v4"
-	"github.com/vardius/gorouter/v4/context"
+    "log"
+    "net/http"
+    "github.com/valyala/fasthttp"
+    "github.com/vardius/gorouter/v5"
 )
 
-func showEmpty(ctx *fasthttp.RequestCtx) {}
-
-func showID(ctx *fasthttp.RequestCtx) {
-	params := ctx.UserValue("params").(context.Params)
-	ctx.SetBodyString(params.Value("id"))
-}
-
 func main() {
-	router := gorouter.NewFastHTTPRouter()
-
-	router.GET("/", showEmpty)
-	router.GET("/user/{id}", showID)
-	router.POST("/user", showEmpty)
-
-	log.Fatal(fasthttp.ListenAndServe(":3000", router.HandleFastHTTP))
+    app := gorouter.NewFastHTTPRouter()
+    registerRoutes(func(method, path string, handler http.HandlerFunc) {
+        h := fastBridge(handler, path == "/user/{id}")
+        if method == "GET" { app.GET(path, h) } else { app.POST(path, h) }
+    })
+    log.Fatal(fasthttp.ListenAndServe(":3000", app.HandleFastHTTP))
 }
