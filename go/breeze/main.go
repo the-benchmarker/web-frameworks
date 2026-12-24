@@ -1,36 +1,33 @@
 package main
 
 import (
-	"runtime"
-	"github.com/nelthaarion/breeze/v2/gnetcfg"	
-	"github.com/nelthaarion/breeze/v2"
-	"runtime/debug"
+    "net/http"
+    "runtime"
+    "github.com/nelthaarion/breeze/v2"
+    "github.com/nelthaarion/breeze/v2/gnetcfg"
 )
 
 func main() {
-	router := breeze.NewRouter()
-	debug.SetGCPercent(800)
-	router.Handle(breeze.GET, "/", func(ctx *breeze.Context) error {
-		return ctx.WriteString("")
-	})
-	router.Handle(breeze.GET, "/user/", func(ctx *breeze.Context) error {
-		return ctx.WriteString("")
-	})
-	router.Handle(breeze.GET, "/user/:id", func(ctx *breeze.Context) error {
-		return ctx.WriteString(ctx.GetParam("id"))
-	})
-	router.Handle(breeze.POST, "/user/", func(ctx *breeze.Context) error {
-		return ctx.WriteString("")
-	})
-	router.Handle(breeze.POST, "/user/:id", func(ctx *breeze.Context) error {
-		return ctx.WriteString(ctx.GetParam("id"))
-	})
-
-	app := breeze.New(router, breeze.NewEventLoopWorkerPool(runtime.NumCPU()))
-	app.SetPollYield(breeze.PollYieldNever)
-	app.SetZeroCopyHeaders(true)
-	app.SetEngineConfig(gnetcfg.Config{ReusePort: true})
-
-	app.Run(3000, true)
-
+    router := breeze.NewRouter()
+    registerRoutes(func(method, path string, handler http.HandlerFunc) {
+        h := func(ctx *breeze.Context) error {
+            uri := ctx.Req.Path
+            if len(ctx.Req.Query) > 0 { uri += "?" + ctx.Req.Query.Encode() }
+            headers := make(http.Header)
+            for k, v := range ctx.Req.Header { headers.Add(k, v) }
+            id := ""
+            if path == "/user/{id}" { id = ctx.GetParam("id") }
+            out := collect(handler, method, uri, id, headers, ctx.Req.Body)
+            ctx.Status(out.status)
+            ctx.Res.Body = out.body.Bytes()
+            for k, values := range out.headers { for _, v := range values { ctx.SetHeader(k, v) } }
+            return nil
+        }
+        if method == "GET" { router.Handle(breeze.GET, routePath(path), h) } else { router.Handle(breeze.POST, routePath(path), h) }
+    })
+    app := breeze.New(router, breeze.NewEventLoopWorkerPool(runtime.NumCPU()))
+    app.SetPollYield(breeze.PollYieldNever)
+    app.SetZeroCopyHeaders(true)
+    app.SetEngineConfig(gnetcfg.Config{ReusePort: true})
+    app.Run(3000, true)
 }
