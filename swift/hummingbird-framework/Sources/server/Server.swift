@@ -1,32 +1,37 @@
+import Foundation
 import Hummingbird
+import HTTPTypes
+import NIOCore
 import Logging
 
+func response(_ reply: Reply) -> Response {
+    var headers = HTTPFields()
+    if reply.json { headers[.contentType] = "application/json" }
+    return Response(status: .init(code: reply.status), headers: headers,
+                    body: .init(byteBuffer: ByteBuffer(bytes: reply.body)))
+}
 @main
 struct Server {
     static func main() async throws {
         LoggingSystem.bootstrap { _ in SwiftLogNoOpLogHandler() }
-        let env = Environment()
-        let serverHostName = env.get("SERVER_HOSTNAME") ?? "127.0.0.1"
-        let serverPort = env.get("SERVER_PORT", as: Int.self) ?? 8080
-
         let router = Router()
-        router.get("/") { _, _ in
-            HTTPResponse.Status.ok
+        router.get("/") { _, _ in response(.empty) }
+        router.get("/user/:id") { _, context in
+            response(Contract.run("user", id: context.parameters.get("id") ?? ""))
         }
-
-        router.get("user/:id") { _, ctx -> String in
-            ctx.parameters.get("id") ?? ""
+        router.post("/user") { _, _ in response(.empty) }
+        router.get("/serialization") { request, _ in
+            response(Contract.run("serialization", target: request.uri.string))
         }
-
-        router.post("user") { _, _ in
-            HTTPResponse.Status.ok
+        for route in ["deserialization", "upload"] {
+            router.post("/\(route)") { request, _ in
+                var body = Data()
+                for try await chunk in request.body { body.append(contentsOf: chunk.readableBytesView) }
+                return response(Contract.run(route, target: request.uri.string,
+                    contentType: request.headers[.contentType], body: body))
+            }
         }
-
-        let app = Application(
-            router: router,
-            configuration: .init(address: .hostname(serverHostName, port: serverPort))
-        )
-
+        let app = Application(router: router, configuration: .init(address: .hostname("0.0.0.0", port: 3000)))
         try await app.run()
     }
 }
