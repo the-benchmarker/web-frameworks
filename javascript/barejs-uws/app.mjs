@@ -79,7 +79,7 @@ app.get('/user/:id', (ctx) => {
     return ctx.status(400).text('');
   }
   return ID.test(id)
-    ? ctx.setHeader('content-type', 'application/json').text(`{"id":"${id}"}`)
+    ? json(`{"id":"${id}"}`)
     : ctx.status(400).text('');
 });
 
@@ -96,9 +96,7 @@ app.get('/serialization', (ctx) => {
   ) {
     return ctx.status(400).text('');
   }
-  return ctx
-    .setHeader('content-type', 'application/json')
-    .text(`[${new Array(100).fill(`{"seed":"${seed}"}`).join(',')}]`);
+  return json(`[${new Array(100).fill(`{"seed":"${seed}"}`).join(',')}]`);
 });
 
 app.post('/deserialization', async (ctx) => {
