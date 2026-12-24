@@ -7,6 +7,6 @@ name = "server"
 version = "1.0.0"
 description = "the-benchmarker entry for mq-bridge"
 dependencies = [
-  'mq-bridge>=2.1.0,<2.2.0',
+  'mq-bridge>=2.2.0,<2.3.0',
   'python-multipart>=0.0.34,<0.1',
 ]
