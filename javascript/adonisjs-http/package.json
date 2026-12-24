@@ -5,6 +5,7 @@
     "@adonisjs/encryption": "^6.0.1",
     "@adonisjs/events": "^10.0.0",
     "@adonisjs/http-server": "^9.0.0",
-    "@adonisjs/logger": "^7.0.0"
+    "@adonisjs/logger": "^7.0.0",
+    "@adonisjs/bodyparser": "^10.0.2"
   }
 }
