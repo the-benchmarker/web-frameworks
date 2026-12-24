@@ -5,3 +5,4 @@ environment:
 
 dependencies:
   dox_core: ^3.2.0
+  crypto: ^3.0.6
