@@ -1,51 +1,28 @@
 require 'agoo'
+require 'etc'
+require_relative 'contract'
 
-Agoo::Log.configure(dir: '',
-                    console: false,
-                    states: {
-                      FATAL: false,
-                      ERROR: false,
-                      WARN: false,
-                      INFO: false,
-                      DEBUG: false,
-                      connect: false,
-                      request: false,
-                      response: false,
-                      eval: false,
-                      push: false
-                    })
+Agoo::Log.configure(dir: '', console: false, states: {
+  FATAL: false, ERROR: false, WARN: false, INFO: false, DEBUG: false,
+  connect: false, request: false, response: false, eval: false, push: false
+})
+Agoo::Server.init(3000, '.', thread_count: 0, worker_count: [Etc.nprocessors, 1].max, poll_timeout: 0.1)
 
-worker_count = `nproc`.to_i
-worker_count = 1 if worker_count < 1
-Agoo::Server.init(3000, '.', thread_count: 0, worker_count:, poll_timeout: 0.1)
-
-# Empty response.
-class Empty
-  def self.call(_req)
-    [200, {}, []]
+class Endpoint
+  def initialize(route)
+    @route = route
   end
 
-  def static?
-    true
+  def call(env)
+    id = Rack::Utils.unescape_path(env['PATH_INFO'].to_s.delete_prefix('/user/')) if @route == :user
+    Contract.call(env, @route, id)
   end
 end
 
-# Reflects the id as the returned value.
-class Reflect
-  def self.call(req)
-    [200, {}, [req['PATH_INFO'][6..]]]
-  end
-end
-
-# post response.
-class Post
-  def self.call(_req)
-    [200, {}, []]
-  end
-end
-
-Agoo::Server.handle(:GET, '/', Empty)
-Agoo::Server.handle(:GET, '/user/*', Reflect)
-Agoo::Server.handle(:POST, '/user', Post)
-
+Agoo::Server.handle(:GET, '/', Endpoint.new(:empty))
+Agoo::Server.handle(:GET, '/user/*', Endpoint.new(:user))
+Agoo::Server.handle(:POST, '/user', Endpoint.new(:empty))
+Agoo::Server.handle(:GET, '/serialization', Endpoint.new(:serialize))
+Agoo::Server.handle(:POST, '/deserialization', Endpoint.new(:deserialize))
+Agoo::Server.handle(:POST, '/upload', Endpoint.new(:upload))
 Agoo::Server.start
