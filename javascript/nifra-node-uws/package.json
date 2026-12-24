@@ -2,7 +2,7 @@
   "dependencies": {
     "@nifrajs/core": "~5.20.0",
     "@nifrajs/node": "~5.20.0",
-    "@nifrajs/node-uws": "~5.20.0",
+    "@nifrajs/node-uws": "~5.21.0",
     "uWebSockets.js": "github:uNetworking/uWebSockets.js#v20.72.0"
   }
 }
