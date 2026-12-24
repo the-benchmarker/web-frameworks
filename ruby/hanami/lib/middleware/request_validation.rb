@@ -1,5 +1,5 @@
-require "rack/media_type"
-require "rack/multipart"
+require 'rack/media_type'
+require 'rack/multipart'
 
 class RequestValidation
   # RFC 2046 section 5.1.1 limits even quoted boundaries to 1–70 bchars, with no trailing space.
@@ -11,18 +11,19 @@ class RequestValidation
 
   def call(env)
     # Check media types before Hanami parses form or JSON parameters.
-    case env["PATH_INFO"]
-    when "/serialization"
+    case env['PATH_INFO']
+    when '/serialization'
       # Reject extra pairs before the router merges duplicate keys or parses conflicting types.
-      return [400, {}, []] if env["QUERY_STRING"].to_s.include?("&")
-    when "/deserialization"
-      return [415, {}, []] unless json_media_type?(Rack::MediaType.type(env["CONTENT_TYPE"]))
-      return [400, {}, []] unless env["QUERY_STRING"].to_s.empty?
+      return [400, {}, []] if env['QUERY_STRING'].to_s.include?('&')
+    when '/deserialization'
+      return [415, {}, []] unless json_media_type?(Rack::MediaType.type(env['CONTENT_TYPE']))
+      return [400, {}, []] unless env['QUERY_STRING'].to_s.empty?
 
-      env["CONTENT_TYPE"] = "application/json"
-    when "/upload"
-      return [415, {}, []] unless Rack::MediaType.type(env["CONTENT_TYPE"]) == "multipart/form-data"
-      return [400, {}, []] unless BOUNDARY.match?(Rack::Multipart::Parser.parse_boundary(env["CONTENT_TYPE"]))
+      env['CONTENT_TYPE'] = 'application/json'
+    when '/upload'
+      return [415, {}, []] unless Rack::MediaType.type(env['CONTENT_TYPE']) == 'multipart/form-data'
+      return [400, {}, []] unless BOUNDARY.match?(Rack::Multipart::Parser.parse_boundary(env['CONTENT_TYPE']))
+
       return with_upload_cleanup(env)
     end
 
@@ -41,8 +42,8 @@ class RequestValidation
   def with_upload_cleanup(env)
     # Rack only publishes rack.tempfiles after a successful parse. Track partial uploads too.
     files = []
-    factory = env["rack.multipart.tempfile_factory"] || Rack::Multipart::Parser::TEMPFILE_FACTORY
-    env["rack.multipart.tempfile_factory"] = lambda do |filename, type|
+    factory = env['rack.multipart.tempfile_factory'] || Rack::Multipart::Parser::TEMPFILE_FACTORY
+    env['rack.multipart.tempfile_factory'] = lambda do |filename, type|
       factory.call(filename, type).tap { |file| files << file }
     end
 

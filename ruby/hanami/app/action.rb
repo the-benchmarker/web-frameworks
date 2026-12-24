@@ -1,5 +1,5 @@
-require "hanami/action"
-require "json"
+require 'hanami/action'
+require 'json'
 
 module Benchmark
   class Action < Hanami::Action
