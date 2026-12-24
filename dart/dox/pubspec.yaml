@@ -6,6 +6,4 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
-  benchmark_v2:
-    path: ../benchmark
   dox_core: ^3.2.20

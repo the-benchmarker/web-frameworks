@@ -1,3 +1,4 @@
+# The native Linux reader in 0.5.0 needs Content-Length. V2 also requires chunked bodies.
 specs: v1
 
 framework:
