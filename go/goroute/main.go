@@ -1,26 +1,19 @@
 package main
 
 import (
-	"log"
-	"net/http"
-
-	"github.com/goroute/route"
+ "net/http"
+ "strings"
+"github.com/goroute/route"
+ "log"
+ "io"
 )
 
 func main() {
-	mux := route.NewServeMux()
-
-	mux.GET("/", func(c route.Context) error {
-		return c.String(http.StatusOK, "")
-	})
-
-	mux.GET("/user/:id", func(c route.Context) error {
-		return c.String(http.StatusOK, c.Param("id"))
-	})
-
-	mux.POST("/user", func(c route.Context) error {
-		return c.String(http.StatusOK, "")
-	})
-
-	log.Fatal(http.ListenAndServe(":3000", mux))
+ app := route.NewServeMux()
+ registerRoutes(func(method, path string, handler http.HandlerFunc) {
+  path = strings.ReplaceAll(path, "{id}", ":id")
+  h := func(c route.Context) error { r:=c.Request(); r.SetPathValue("id",c.Param("id")); handler(c.Response(),r); return nil }
+  if method == "GET" { app.GET(path,h) } else { app.POST(path,h) }
+ })
+ _ = (&http.Server{Addr:":3000",Handler:app,ErrorLog:log.New(io.Discard,"",0)}).ListenAndServe()
 }
