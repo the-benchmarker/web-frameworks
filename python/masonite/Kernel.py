@@ -21,7 +21,7 @@ class Kernel:
     http_middleware = [MaintenanceModeMiddleware, EncryptCookies]
 
     route_middleware = {
-        "web": [SessionMiddleware, LoadUserMiddleware, VerifyCsrfToken],
+        "web": [],
     }
 
     def __init__(self, app):
