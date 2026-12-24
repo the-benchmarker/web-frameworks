@@ -1,16 +1,9 @@
-/*
-|--------------------------------------------------------------------------
-| Routes file
-|--------------------------------------------------------------------------
-|
-| The routes file is used for defining the HTTP routes.
-|
-*/
+import router from '@adonisjs/core/services/router';
+import { home, user, serialize, deserialize, upload } from '../app/contract.js';
 
-import router from "@adonisjs/core/services/router";
-
-router.get("/", (ctx) => ctx.response.noContent());
-
-router.get("/user/:id", (ctx) => ctx.response.ok(ctx.params.id));
-
-router.post("/user", (ctx) => ctx.response.noContent());
+router.get('/', home);
+router.get('/user/:id', user);
+router.post('/user', home);
+router.get('/serialization', serialize);
+router.post('/deserialization', deserialize);
+router.post('/upload', upload);
