@@ -25,42 +25,30 @@ use Workerman\Worker;
 
 $loader = require __DIR__ . '/../vendor/autoload.php';
 
+require_once __DIR__ . '/../Contract.php';
+
+final class Endpoint implements RequestHandlerInterface
+{
+    public function __construct(private ResponseFactoryInterface $factory, private string $route) {}
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        $id = $this->route === 'user' ? $request->getAttribute('id') : null;
+        return \Contract::psr($request, $this->factory->createResponse(), $this->route, $id);
+    }
+}
+
 $responseFactory = new ResponseFactory();
-
 $app = new Application([
-    new ExceptionMiddleware($responseFactory, true),
+    new ExceptionMiddleware($responseFactory, false),
     new RouteMatcherMiddleware(new RouteMatcher(new RoutesByName([
-        Route::get('/', 'home', new class ($responseFactory) implements RequestHandlerInterface {
-            public function __construct(private ResponseFactoryInterface $responseFactory)
-            {
-            }
-            public function handle(ServerRequestInterface $request): ResponseInterface
-            {
-                return $this->responseFactory->createResponse();
-            }
-        }),
-        Route::get('/user/{id}', 'user_view', new class ($responseFactory) implements RequestHandlerInterface {
-            public function __construct(private ResponseFactoryInterface $responseFactory)
-            {
-            }
-            public function handle(ServerRequestInterface $request): ResponseInterface
-            {
-                $response = $this->responseFactory->createResponse();
-                $response->getBody()->write($request->getAttribute('id'));
-
-                return $response;
-            }
-        }),
-        Route::post('/user', 'user_list', new class ($responseFactory) implements RequestHandlerInterface {
-            public function __construct(private ResponseFactoryInterface $responseFactory)
-            {
-            }
-            public function handle(ServerRequestInterface $request): ResponseInterface
-            {
-                return $this->responseFactory->createResponse();
-            }
-        }),
-    ]), sys_get_temp_dir() . '/chubbyphp-workerman.php')),
+        Route::get('/', 'route_0', new Endpoint($responseFactory, 'empty')),
+        Route::get('/user/{id}', 'route_1', new Endpoint($responseFactory, 'user')),
+        Route::post('/user', 'route_2', new Endpoint($responseFactory, 'empty')),
+        Route::get('/serialization', 'route_3', new Endpoint($responseFactory, 'serialize')),
+        Route::post('/deserialization', 'route_4', new Endpoint($responseFactory, 'deserialize')),
+        Route::post('/upload', 'route_5', new Endpoint($responseFactory, 'upload')),
+    ]), sys_get_temp_dir() . '/chubbyphp-v2.php')),
 ]);
 
 $server = new Worker('http://0.0.0.0:3000');
