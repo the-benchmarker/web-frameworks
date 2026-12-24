@@ -1,23 +1,25 @@
 package main
 
 import (
-	"log"
-
-	"github.com/gogearbox/gearbox"
+    "net/http"
+    "log"
+    "github.com/gogearbox/gearbox"
 )
 
-var empty = func(c gearbox.Context) {}
-var sendID = func(c gearbox.Context) {
-	c.SendString(c.Param("id"))
-}
-
 func main() {
-	app := gearbox.New(&gearbox.Settings{
-		Prefork:               false,
-		DisableStartupMessage: true,
-	})
-	app.Get("/", empty)
-	app.Get("/user/:id", sendID)
-	app.Post("/user", empty)
-	log.Fatal(app.Start(":3000"))
+    app := gearbox.New(&gearbox.Settings{Prefork: false, DisableStartupMessage: true})
+    registerRoutes(func(method, path string, handler http.HandlerFunc) {
+        h := func(ctx gearbox.Context) {
+            native := ctx.Context()
+            id := ""
+            if path == "/user/{id}" { id = ctx.Param("id") }
+            headers := copyHeaders(native.Request.Header.VisitAll)
+            out := collect(handler, method, string(native.Request.URI().RequestURI()), id, headers, native.Request.Body())
+            native.Response.SetStatusCode(out.status)
+            for k, values := range out.headers { for _, v := range values { native.Response.Header.Set(k, v) } }
+            native.Response.SetBody(out.body.Bytes())
+        }
+        if method == "GET" { app.Get(routePath(path), h) } else { app.Post(routePath(path), h) }
+    })
+    log.Fatal(app.Start(":3000"))
 }
