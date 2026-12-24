@@ -35,8 +35,7 @@ module BenchmarkV2
     type = media_type(context)
     unless {"application/json", "application/jsonrequest", "text/x-json"}.includes?(type) ||
            (type.includes?('/') && type.ends_with?("+json"))
-      context.response.status_code = 415
-      return ""
+      return error_response(context, 415)
     end
     return bad_request(context) unless context.request.query.to_s.empty?
 
@@ -63,8 +62,7 @@ module BenchmarkV2
 
   def self.upload(context : HTTP::Server::Context) : String
     if media_type(context) != "multipart/form-data"
-      context.response.status_code = 415
-      return ""
+      return error_response(context, 415)
     end
 
     type = context.request.headers["Content-Type"]? || ""
@@ -109,7 +107,15 @@ module BenchmarkV2
   end
 
   private def self.bad_request(context : HTTP::Server::Context) : String
-    context.response.status_code = 400
+    error_response(context, 400)
+  end
+
+  private def self.error_response(context : HTTP::Server::Context, status : Int32) : String
+    context.request.body.try &.skip_to_end
+    context.response.status_code = status
+    ""
+  rescue IO::Error
+    context.response.status_code = status
     ""
   end
 end
