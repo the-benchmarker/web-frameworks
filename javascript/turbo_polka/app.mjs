@@ -1,0 +1,11 @@
+import * as contract from './contract.mjs';
+import polka from 'polka';
+import turbo from 'turbo-http';
+const app = polka({ server: turbo.createServer() });
+app.get('/', contract.nodeHandler(contract.home));
+app.get('/user/:id', contract.nodeHandler(contract.user));
+app.post('/user', contract.nodeHandler(contract.createUser));
+app.get('/serialization', contract.nodeHandler(contract.serialize));
+app.post('/deserialization', contract.nodeHandler(contract.deserialize));
+app.post('/upload', contract.nodeHandler(contract.upload));
+app.listen(3000);
