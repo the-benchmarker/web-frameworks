@@ -38,14 +38,12 @@ jobs:
           fetch-depth: 0
       - name: File changes
         id: file_changes
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          files=$(git diff --name-only -z "$BASE_SHA" "$HEAD_SHA" | jq -Rsc 'split("\u0000") | map(select(length > 0))')
+          base_sha=$(git rev-parse HEAD^1)
+          files=$(git diff --name-only -z "$base_sha" HEAD | jq -Rsc 'split("\u0000") | map(select(length > 0))')
           echo "files=$files" >> "$GITHUB_OUTPUT"
-          checks=$(bash .spec/source_checks.sh "$BASE_SHA")
+          checks=$(bash .spec/source_checks.sh "$base_sha")
           echo "source_checks=$checks" >> "$GITHUB_OUTPUT"
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
@@ -109,9 +107,11 @@ jobs:
           echo "RUSTUP_TOOLCHAIN=$RUST_TOOLCHAIN" >> "$GITHUB_ENV"
       - name: Check changed source files
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           LANGUAGE: ${{ matrix.language }}
-        run: bash .spec/source_checks.sh "$BASE_SHA" "$LANGUAGE"
+        run: |
+          set -euo pipefail
+          base_sha=$(git rev-parse HEAD^1)
+          bash .spec/source_checks.sh "$base_sha" "$LANGUAGE"
 
   frameworks:
     needs: changes
