@@ -18,7 +18,7 @@ class Users::Show < Lucky::Action
   accepted_formats [:plain_text, :json], default: :plain_text
 
   get "/user/:id" do
-    body = BenchmarkV2.user(context, id)
+    body = BenchmarkV2.user(context, route_params["id"])
     raw_json body, status: response.status_code
   end
 end
