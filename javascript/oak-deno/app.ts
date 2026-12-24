@@ -1,21 +1,27 @@
 import { Application, Router } from '@oak/oak';
+import * as contract from './contract.mjs';
 
 const app = new Application();
+const router = new Router();
 
-const route = new Router();
-
-route.get('/', (ctx) => {
-  ctx.response.body = '';
-});
-
-route.get('/user/:id', (ctx) => {
-  ctx.response.body = ctx.params.id;
-});
-
-route.post('/user', (ctx) => {
-  ctx.response.body = '';
-});
-
-app.use(route.routes());
+async function respond(ctx, action) {
+  const request = {
+    url: ctx.request.url.href,
+    headers: ctx.request.headers,
+    json: async () => JSON.parse(await ctx.request.body.text()),
+    formData: () => ctx.request.body.formData(),
+  };
+  const response = await action(request, ctx.params.id);
+  ctx.response.status = response.status;
+  for (const [key, value] of response.headers) ctx.response.headers.set(key, value);
+  ctx.response.body = new Uint8Array(await response.arrayBuffer());
+}
+router.get('/', (ctx) => respond(ctx, () => contract.home()));
+router.post('/user', (ctx) => respond(ctx, () => contract.createUser()));
+router.get('/user/:id', (ctx) => respond(ctx, (_req, id) => contract.user(id)));
+router.get('/serialization', (ctx) => respond(ctx, contract.serialize));
+router.post('/deserialization', (ctx) => respond(ctx, contract.deserialize));
+router.post('/upload', (ctx) => respond(ctx, contract.upload));
+app.use(router.routes());
 
 export default app;
