@@ -6,3 +6,4 @@ environment:
 dependencies:
   angel3_framework: ^10.0.1
   logging: any
+  crypto: ^3.0.6
