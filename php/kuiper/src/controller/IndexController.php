@@ -16,9 +16,9 @@ class IndexController extends AbstractController
     }
 
     #[GetMapping("/user/{id:\d+}")]
-    public function userGet(int $id): void
+    public function userGet(string $id): void
     {
-        $this->getResponse()->getBody()->write((string) $id);
+        $this->getResponse()->getBody()->write($id);
     }
 
     #[PostMapping("/user")]
