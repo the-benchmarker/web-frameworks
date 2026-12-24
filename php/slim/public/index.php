@@ -8,19 +8,30 @@ require __DIR__ . '/../vendor/autoload.php';
 
 $app = AppFactory::create();
 
-$app->get('/', function (Request $request, Response $response): Response {
-    $response->getBody()->write("");
-    return $response;
+require_once __DIR__ . '/../Contract.php';
+
+$app->get('/', function (Request $request, Response $response, array $args = []): Response {
+    return Contract::psr($request, $response, 'empty');
 });
 
-$app->get('/user/{id}', function (Request $request, Response $response, array $args): Response {
-    $response->getBody()->write($args["id"]);
-    return $response;
+$app->get('/user/{id}', function (Request $request, Response $response, array $args = []): Response {
+    return Contract::psr($request, $response, 'user', $args['id']);
 });
 
-$app->post('/user', function (Request $request, Response $response): Response {
-    $response->getBody()->write("");
-    return $response;
+$app->post('/user', function (Request $request, Response $response, array $args = []): Response {
+    return Contract::psr($request, $response, 'empty');
+});
+
+$app->get('/serialization', function (Request $request, Response $response, array $args = []): Response {
+    return Contract::psr($request, $response, 'serialize');
+});
+
+$app->post('/deserialization', function (Request $request, Response $response, array $args = []): Response {
+    return Contract::psr($request, $response, 'deserialize');
+});
+
+$app->post('/upload', function (Request $request, Response $response, array $args = []): Response {
+    return Contract::psr($request, $response, 'upload');
 });
 
 $app->run();
