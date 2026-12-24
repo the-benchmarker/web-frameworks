@@ -16,6 +16,7 @@ $cpuCounter = new CpuCoreCounter([
 
 return [
     'services' => [
+        \App\Handler\ContractHandler::class => \App\Handler\ContractHandler::class,
         Home::class => Home::class,
         User::class => User::class,
         UserId::class => UserId::class,
