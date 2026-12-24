@@ -50,8 +50,7 @@ func readUpload(body []byte, boundary string) (*uploadResult, bool) {
 		part, err := reader.NextRawPart()
 		if err == io.EOF {
 			// Truncated headers on a trailing part can also produce io.EOF.
-			closing := []byte("--" + boundary + "--")
-			return result, result != nil && bytes.HasSuffix(bytes.TrimRight(body, " \t\r\n"), closing)
+			return result, result != nil && hasClosingBoundary(body, boundary)
 		}
 		if err != nil {
 			return nil, false
@@ -75,6 +74,25 @@ func readUpload(body []byte, boundary string) (*uploadResult, bool) {
 			return nil, false
 		}
 	}
+}
+
+// hasClosingBoundary accepts an optional MIME epilogue after the closing line.
+func hasClosingBoundary(body []byte, boundary string) bool {
+	closing := []byte("--" + boundary + "--")
+	for start := 0; start < len(body); {
+		offset := bytes.Index(body[start:], closing)
+		if offset < 0 {
+			return false
+		}
+		offset += start
+		rest := bytes.TrimLeft(body[offset+len(closing):], " \t")
+		if (offset == 0 || body[offset-1] == '\n') &&
+			(len(rest) == 0 || rest[0] == '\n' || bytes.HasPrefix(rest, []byte("\r\n"))) {
+			return true
+		}
+		start = offset + len(closing)
+	}
+	return false
 }
 
 func hashUpload(file io.Reader) (*uploadResult, error) {
