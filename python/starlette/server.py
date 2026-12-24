@@ -14,6 +14,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import Route
 
 JSON_TYPES = {"application/json", "text/x-json", "application/jsonrequest"}
+JSON_SUFFIX = re.compile(r"[!#$%&'*+.^_`|~0-9a-z-]+/[!#$%&'*+.^_`|~0-9a-z-]+\+json")
 BOUNDARY = re.compile(rb"[0-9A-Za-z'()+_,./:=? -]{1,70}")
 
 
@@ -42,7 +43,7 @@ def reject_constant(value):
 
 async def deserialization(request):
     media = request.headers.get("content-type", "").partition(";")[0].strip().lower()
-    if media not in JSON_TYPES and not re.fullmatch(r"[^/\s]+/[^/\s]+\+json", media):
+    if media not in JSON_TYPES and not JSON_SUFFIX.fullmatch(media):
         return Response(status_code=415)
     if request.query_params:
         return Response(status_code=400)
