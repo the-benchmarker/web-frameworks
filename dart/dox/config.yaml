@@ -1,9 +1,9 @@
-specs: v1
-
 language:
   engines:
     dox:
       command: /app/bin/server
+      libgcc_s: true
+
 framework:
   github: dartondox/dox
   website: dartondox.dev

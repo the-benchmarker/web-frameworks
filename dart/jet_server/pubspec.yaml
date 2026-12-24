@@ -1,7 +1,9 @@
 name: jet_server_api
+publish_to: none
+resolution: workspace
 
 environment:
-  sdk: "^3.14.0"
+  sdk: ^3.14.0
 
 dependencies:
   jet_server: ^0.5.0

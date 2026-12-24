@@ -1,8 +1,0 @@
-name: relic_app
-
-environment:
-  sdk: "^3.13.0"
-
-dependencies:
-  relic: ^2.0.0
-  relic_native: ^2.0.0

@@ -21,6 +21,24 @@ request fixtures live at the repository root.
 Warmup and collection run every selected route separately. Compare frameworks
 on the same scenario version and keep their results separate.
 
+### Dart workspace
+
+Each framework has one package in the [Dart workspace](dart/pubspec.yaml).
+Its engines run the same `server.dart`. Keep routing, body parsing and responses
+in that file. The [shared package](dart/benchmark/lib/benchmark_v2.dart)
+validates inputs, builds the serialization payload and computes checksums.
+To run Shelf locally with the locked dependencies, use
+
+```sh
+cd dart
+dart pub get --enforce-lockfile
+dart run shelf/server.dart
+```
+
+When adding a framework, list its package in `dart/pubspec.yaml`, set
+`resolution: workspace` in its pubspec and update `dart/pubspec.lock` with
+`dart pub get`.
+
 ### Rails reference
 
 Rails implements v2 through API controllers, callbacks, and small response
@@ -56,6 +74,12 @@ The root, language, and framework configs are merged in that order. Define
 `bootstrap` as a YAML list of shell commands. Dockerfile generation applies
 root commands, language commands, selected engine commands, framework commands,
 then inline framework engine commands. Their order and repetitions are kept.
+
+For packages that share a workspace, set `language.build_context` to
+`language` in the language config to build from the parent directory.
+The default context is the framework directory. List language-relative
+globs in `language.shared_files` to run all frameworks in CI when a shared
+input changes. See [dart/config.yaml](dart/config.yaml).
 
 Renovate synchronizes language metadata after updating Dockerfiles and checks
 that build and runtime pins agree before running. In the Renovate container,

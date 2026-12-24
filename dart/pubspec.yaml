@@ -1,0 +1,15 @@
+name: _
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+workspace:
+  - benchmark
+  - angel3
+  - dox
+  - jet_server
+  - relic
+  - shelf
+  - spry
+  - stream

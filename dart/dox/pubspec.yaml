@@ -1,7 +1,11 @@
 name: dox_app
+publish_to: none
+resolution: workspace
 
 environment:
-  sdk: "^3.14.0"
+  sdk: ^3.14.0
 
 dependencies:
-  dox_core: ^3.2.0
+  benchmark_v2:
+    path: ../benchmark
+  dox_core: ^3.2.20

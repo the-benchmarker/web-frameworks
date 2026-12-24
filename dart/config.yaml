@@ -1,10 +1,17 @@
 language:
   version: 3.14
+  build_context: language
+  shared_files:
+    - .dockerignore
+    - pubspec.yaml
+    - pubspec.lock
+    - "*/pubspec.yaml"
+    - "benchmark/lib/**/*.dart"
   engines:
     aot:
       command: /app/bin/server
     vm:
-      command: dart run /app/server.dart
+      command: dart run server.dart
 
 framework:
   files:
