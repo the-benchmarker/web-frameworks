@@ -35,7 +35,7 @@ class RequestValidation
 
   def json_media_type?(media_type)
     %w[application/json text/x-json application/jsonrequest].include?(media_type) ||
-      media_type&.match?(%r{\A[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*\+json\z})
+      media_type&.match?(%r{\A[!$%&'*+.^_`|~0-9a-z#-]+/[!$%&'*+.^_`|~0-9a-z#-]+\+json\z})
   end
 
   def with_upload_cleanup(env)

@@ -9,10 +9,10 @@ module Benchmark
 
         def handle(request, response)
           files = request.form_pairs.select { |name, _| name == "file" }
-          halt 400 unless files.one?
+          halt :bad_request unless files.one?
 
           upload = files.first.last
-          halt 400 unless upload.is_a?(Hash) && upload[:tempfile]
+          halt :bad_request unless upload.is_a?(Hash) && upload[:tempfile]
 
           file = upload[:tempfile]
           first_byte = last_byte = nil

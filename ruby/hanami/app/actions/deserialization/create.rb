@@ -3,14 +3,13 @@ module Benchmark
     module Deserialization
       class Create < Benchmark::Action
         config.formats.accept :json
-        handle_exception Hanami::Action::BodyParsingError => 400
 
         def handle(request, response)
           items = request.params[:items]
-          halt 400 unless items.is_a?(Array) && items.length == 100
+          halt :bad_request unless items.is_a?(Array) && items.length == 100
 
           checksum = items.sum do |item|
-            halt 400 unless item.is_a?(Hash) && valid_id?(item[:id])
+            halt :bad_request unless item.is_a?(Hash) && valid_id?(item[:id])
 
             item[:id].to_i
           end
