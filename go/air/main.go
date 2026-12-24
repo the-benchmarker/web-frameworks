@@ -1,28 +1,28 @@
 package main
 
 import (
-	"io"
-	"log"
+    "io"
+    "log"
+    "net/http"
+    "strings"
 
-	"github.com/aofei/air"
+    "github.com/aofei/air"
 )
 
 func main() {
-	a := air.Default
-	a.ErrorLogger = log.New(io.Discard, "", 0)
-	a.Address = ":3000"
-
-	a.GET("/", func(req *air.Request, res *air.Response) error {
-		return res.WriteString("")
-	})
-
-	a.GET("/user/:id", func(req *air.Request, res *air.Response) error {
-		return res.WriteString(req.Param("id").Value().String())
-	})
-
-	a.POST("/user", func(req *air.Request, res *air.Response) error {
-		return res.WriteString("")
-	})
-
-	a.Serve()
+    app := air.Default
+    app.ErrorLogger = log.New(io.Discard, "", 0)
+    app.Address = ":3000"
+    registerRoutes(func(method, path string, handler http.HandlerFunc) {
+        dynamic := path == "/user/{id}"
+        path = strings.ReplaceAll(path, "{id}", ":id")
+        h := air.WrapHTTPHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+            if dynamic {
+                r.SetPathValue("id", strings.TrimPrefix(r.URL.Path, "/user/"))
+            }
+            handler(w, r)
+        }))
+        if method == "GET" { app.GET(path, h) } else { app.POST(path, h) }
+    })
+    _ = app.Serve()
 }
