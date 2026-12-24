@@ -1,4 +1,3 @@
-specs: v1
 
 language:
   # Blade 2.1 fails to resolve route parameters on Java 27 and returns HTTP 500.
