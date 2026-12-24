@@ -5,3 +5,4 @@ environment:
 
 dependencies:
   spry: ^8.1.0
+  crypto: ^3.0.6
