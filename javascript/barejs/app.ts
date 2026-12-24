@@ -1,7 +1,5 @@
 import { BareJS, type Context } from 'barejs';
 
-process.env.NODE_ENV = 'production';
-
 const ID = /^[0-9]{8}$/;
 const SEED = /^[a-z]{8}$/;
 const JSON_TYPE = /^(?:application\/(?:[^/;\s]+\+json|json|jsonrequest)|text\/x-json)$/i;
