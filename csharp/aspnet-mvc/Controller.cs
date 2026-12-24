@@ -1,25 +1,12 @@
 using Microsoft.AspNetCore.Mvc;
 
-namespace web;
-
 [ApiController]
 public class Controller : ControllerBase
 {
-    [HttpGet("/")]
-    public IActionResult GetHome()
-    {
-        return Ok("");
-    }
-
-    [HttpGet("/user/{id}")]
-    public IActionResult GetUserById(string id)
-    {
-        return Ok(id);
-    }
-
-    [HttpPost("/user")]
-    public IActionResult GetUser()
-    {
-        return Ok("");
-    }
+    [HttpGet("/")] public Task Index() => Contract.Empty(HttpContext);
+    [HttpGet("/user/{id}")] public Task User() => Contract.User(HttpContext);
+    [HttpPost("/user")] public Task Create() => Contract.Empty(HttpContext);
+    [HttpGet("/serialization")] public Task Serialize() => Contract.Serialize(HttpContext);
+    [HttpPost("/deserialization")] public Task Deserialize() => Contract.Deserialize(HttpContext);
+    [HttpPost("/upload")] public Task Upload() => Contract.Upload(HttpContext);
 }
