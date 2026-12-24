@@ -1,6 +1,6 @@
-import 'dart:io' show HeaderValue;
 import 'dart:typed_data';
 
+import 'package:benchmark_v2/benchmark_v2.dart' as benchmark;
 import 'package:jet_server/jet_server.dart' show findHeadersEnd;
 
 final _disposition = RegExp(
@@ -18,15 +18,11 @@ Uint8List? uploadedFile(Uint8List body, String boundary, String field) {
 
     final headers = String.fromCharCodes(body, part.start, start);
     final value = _disposition.allMatches(headers).singleOrNull?[1];
-    if (value == null) return null;
-    final disposition = HeaderValue.parse(value);
-    final name = disposition.parameters['name'];
-    if (disposition.value.toLowerCase() != 'form-data' || name == null) {
-      return null;
-    }
+    final parameters = benchmark.formParameters(value);
+    if (parameters == null) return null;
 
-    final filename = disposition.parameters['filename'];
-    if (name != field || filename == '') continue;
+    final filename = parameters['filename'];
+    if (parameters['name'] != field || filename == '') continue;
     if (filename == null || file != null) return null;
     file = Uint8List.sublistView(body, start, part.end);
   }

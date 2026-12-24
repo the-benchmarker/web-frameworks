@@ -1,7 +1,10 @@
 /// Work shared by the v2 routes. A null result means invalid input.
 library;
 
+import 'dart:io' show HeaderValue, HttpException;
+
 import 'package:crypto/crypto.dart';
+import 'package:mime/mime.dart' show MimeMultipart;
 
 const _itemCount = 100;
 final _userId = RegExp(r'^[0-9]{8}$');
@@ -48,22 +51,38 @@ final _boundary = RegExp(r"^[0-9A-Za-z'()+_,./:=? -]{1,70}$");
 bool validBoundary(String? boundary) =>
     boundary != null && _boundary.hasMatch(boundary) && !boundary.endsWith(' ');
 
-typedef FormPart = ({String? name, String? filename, Stream<List<int>> bytes});
+// RFC 7578 §4.2 requires a form-data disposition and a field name on every part.
+bool validDisposition(HeaderValue disposition) =>
+    disposition.value.toLowerCase() == 'form-data' &&
+    disposition.parameters['name'] != null;
+
+Map<String, String?>? formParameters(String? header) {
+  if (header == null) return null;
+  try {
+    final disposition = HeaderValue.parse(header);
+    return validDisposition(disposition) ? disposition.parameters : null;
+  } on HttpException {
+    return null;
+  }
+}
 
 /// Keep reading through the closing boundary, even for duplicate files.
 /// The multipart decoder reports truncated input on the outer stream.
-Future<Map<String, Object?>?> uploadForm(Stream<FormPart> parts) async {
+Future<Map<String, Object?>?> uploadForm(Stream<MimeMultipart> parts) async {
   Future<Map<String, Object?>>? result;
   var invalid = false;
   await for (final part in parts) {
-    if (part.name == 'file' && part.filename != '') {
-      if (part.filename != null && result == null) {
-        result = upload(part.bytes);
+    final field = formParameters(part.headers['content-disposition']);
+    if (field == null) {
+      invalid = true;
+    } else if (field['name'] == 'file' && field['filename'] != '') {
+      if (field['filename'] != null && result == null) {
+        result = upload(part);
         continue;
       }
       invalid = true;
     }
-    part.bytes.drain<void>().ignore();
+    part.drain<void>().ignore();
   }
   return invalid ? null : await result;
 }

@@ -7,3 +7,4 @@ environment:
 
 dependencies:
   crypto: ^3.0.6
+  mime: ^2.1.0

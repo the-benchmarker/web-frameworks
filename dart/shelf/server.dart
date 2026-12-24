@@ -56,11 +56,8 @@ Future<Response> upload(Request request) async {
       return Response.badRequest();
     }
 
-    final parts = form.formData.map(
-      (field) =>
-          (name: field.name, filename: field.filename, bytes: field.part),
-    );
-    return _json(await benchmark.uploadForm(parts));
+    // formData filters out invalid dispositions. Validate every part instead.
+    return _json(await benchmark.uploadForm(form.parts));
   } on MimeMultipartException {
     return Response.badRequest();
   } on FormatException {

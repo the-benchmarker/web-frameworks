@@ -79,24 +79,12 @@ Future<void> upload(HttpConnect connect) async {
     }
 
     final parts = MimeMultipartTransformer(boundary!).bind(request);
-    _json(response, await benchmark.uploadForm(parts.map(_formPart)));
+    _json(response, await benchmark.uploadForm(parts));
   } on MimeMultipartException {
     response.statusCode = HttpStatus.badRequest;
   } on HttpException {
     response.statusCode = HttpStatus.badRequest;
   }
-}
-
-benchmark.FormPart _formPart(MimeMultipart part) {
-  final header = part.headers['content-disposition'];
-  final parameters = header == null
-      ? null
-      : HeaderValue.parse(header).parameters;
-  return (
-    name: parameters?['name'],
-    filename: parameters?['filename'],
-    bytes: part,
-  );
 }
 
 void _json(HttpResponse response, Object? data) {

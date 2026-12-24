@@ -69,12 +69,16 @@ Future<void> upload(RequestContext req, ResponseContext res) async {
   }
 
   await req.parseBody();
-  final file = req.uploadedFiles!
+  final files = req.uploadedFiles!;
+  final file = files
       .where((part) => part.name == 'file' && part.filename != '')
       .singleOrNull;
   if (file == null ||
       file.filename == null ||
-      req.bodyFieldsAll.containsKey('file')) {
+      req.bodyFieldsAll.containsKey('file') ||
+      files.any(
+        (part) => !benchmark.validDisposition(part.formData.contentDisposition),
+      )) {
     res.statusCode = HttpStatus.badRequest;
     return;
   }
