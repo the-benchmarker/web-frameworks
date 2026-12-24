@@ -1,3 +1,5 @@
+"""Configure Daphne to pass multipart bodies to Starlette."""
+
 from functools import partial
 
 from daphne import http_protocol
