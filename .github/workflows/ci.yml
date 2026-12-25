@@ -7,15 +7,21 @@ jobs:
   contract:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Recording unattested: upstream cloud trust is unknown; see jwaldrip/stoop#426.
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.0.10"
           bundler-cache: true
+      - uses: jwaldrip/stoop@3ee92eb59799621effc4717461ef85944ed4af78 # v0.17.0
       - name: Test repository helpers and contract selection
+        shell: stoop sh {0}
         run: bundle exec rspec .spec
       - name: Validate both Gherkin suites
+        shell: stoop sh {0}
         run: bundle exec cucumber --publish-quiet --require .spec/support --require .spec/step_definitions .spec/v1 .spec/v2 --dry-run
 
   changes:
