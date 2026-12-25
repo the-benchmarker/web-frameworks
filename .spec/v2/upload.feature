@@ -93,6 +93,7 @@ Feature: Multipart upload
       | content-length | empty body |
       | content-length | incomplete delimiter |
       | content-length | mismatched boundary |
+      | content-length | invalid closing delimiter |
       | content-length | truncated headers |
       | content-length | incomplete trailing part |
       | content-length | missing boundary |
@@ -111,6 +112,7 @@ Feature: Multipart upload
       | chunked | empty body |
       | chunked | incomplete delimiter |
       | chunked | mismatched boundary |
+      | chunked | invalid closing delimiter |
       | chunked | truncated headers |
       | chunked | incomplete trailing part |
       | chunked | missing boundary |
