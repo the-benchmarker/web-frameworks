@@ -1,5 +1,5 @@
-source "https://rubygems.org"
+source 'https://rubygems.org'
 
-gem "hanami", "~> 3.0.0"
-gem "hanami-action", "~> 3.0.0"
-gem "hanami-router", "~> 3.0.0"
+gem 'hanami', '~> 3.1.0'
+gem 'hanami-action', '~> 3.1.0'
+gem 'hanami-router', '~> 3.1.0'
