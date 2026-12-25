@@ -12,11 +12,12 @@ defmodule Server.MixProject do
     ]
   end
 
-  def application, do: [mod: {Server.Application, []}]
+  def application, do: [mod: {Server.Application, []}, extra_applications: [:crypto]]
 
   defp deps do
     [
       {:plug, "~> 1.20.3"},
+      {:jason, "~> 1.4"},
       {:plug_cowboy, "~> 2.9.0"}
     ]
   end
