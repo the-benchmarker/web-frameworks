@@ -1,4 +1,7 @@
 require "grip"
+require "./benchmark_v2"
+
+Log.setup(:none)
 
 class IndexController
   include Grip::Controllers::HTTP
@@ -13,11 +16,39 @@ class UserController
 
   def get(context : Context) : Context
     id = context.fetch_path_params.["id"]
-    context.text(id).halt
+    context.response.print BenchmarkV2.user(context, id)
+    context.halt
   end
 
   def post(context : Context) : Context
     context.put_status(200).text("").halt
+  end
+end
+
+class SerializationController
+  include Grip::Controllers::HTTP
+
+  def get(context : Context) : Context
+    context.response.print BenchmarkV2.serialization(context)
+    context.halt
+  end
+end
+
+class DeserializationController
+  include Grip::Controllers::HTTP
+
+  def post(context : Context) : Context
+    context.response.print BenchmarkV2.deserialization(context)
+    context.halt
+  end
+end
+
+class UploadController
+  include Grip::Controllers::HTTP
+
+  def post(context : Context) : Context
+    context.response.print BenchmarkV2.upload(context)
+    context.halt
   end
 end
 
@@ -33,6 +64,9 @@ class Application
 
     get "/user/:id", UserController
     post "/user", UserController
+    get "/serialization", SerializationController
+    post "/deserialization", DeserializationController
+    post "/upload", UploadController
   end
 end
 
