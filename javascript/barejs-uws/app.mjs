@@ -7,17 +7,6 @@ const JSON_TYPE = /^(?:application\/(?:[^/;\s]+\+json|json|jsonrequest)|text\/x-
 const MULTIPART_TYPE = /^multipart\/form-data$/i;
 
 const mediaType = (header) => (header ?? '').split(';', 1)[0].trim();
-const JSON_INIT = { status: 200, headers: { 'content-type': 'application/json' } };
-const EMPTY_200 = { status: 200, headers: { 'content-type': 'text/plain' } };
-const fail = (code) => new Response('', { status: code });
-const json = (text) => new Response(text, JSON_INIT);
-
-function seedOf(url) {
-  const at = url.indexOf('?');
-  if (at < 0) return null;
-  const pairs = [...new URLSearchParams(url.slice(at + 1))];
-  return pairs.length === 1 && pairs[0][0] === 'seed' && SEED.test(pairs[0][1]) ? pairs[0][1] : null;
-}
 
 const BOUNDARY = /^[0-9A-Za-z'()+_,\-./:=?]{1,70}$/;
 const CRLF = Buffer.from('\r\n');
@@ -83,53 +72,59 @@ app.get('/user/:id', (ctx) => {
   try {
     id = rawId.includes('%') ? decodeURIComponent(rawId) : rawId;
   } catch {
-    return fail(400);
+    return ctx.text('', 400);
   }
-  return ID.test(id) ? json(`{"id":"${id}"}`) : fail(400);
+  return ID.test(id)
+    ? ctx.json({ id })
+    : ctx.text('', 400);
 });
 
-app.post('/user', () => new Response('', EMPTY_200));
+app.post('/user', () => '');
 
 app.get('/serialization', (ctx) => {
-  const seed = seedOf(ctx.req.url);
-  if (seed === null) return fail(400);
-  return json(`[${new Array(100).fill(`{"seed":"${seed}"}`).join(',')}]`);
+  const q = ctx.query;
+  const seed = q.seed;
+  if (
+    typeof seed !== 'string' ||
+    !SEED.test(seed) ||
+    Object.keys(q).length !== 1 ||
+    ctx.queryAll('seed').length !== 1
+  ) {
+    return ctx.text('', 400);
+  }
+  return ctx.json(new Array(100).fill({ seed }));
 });
 
 app.post('/deserialization', async (ctx) => {
-  const req = ctx.req;
-  if (!JSON_TYPE.test(mediaType(req.headers.get('content-type')))) return fail(415);
-  if (req.url.includes('?')) return fail(400);
+  if (!JSON_TYPE.test(mediaType(ctx.getHeader('content-type')))) return ctx.text('', 415);
+  if (Object.keys(ctx.query).length > 0) return ctx.text('', 400);
   let body;
   try {
-    body = JSON.parse(await req.text());
+    body = JSON.parse(await ctx.rawText());
   } catch {
-    return fail(400);
+    return ctx.text('', 400);
   }
   const items = body !== null && typeof body === 'object' ? body.items : undefined;
-  if (!Array.isArray(items) || items.length !== 100) return fail(400);
+  if (!Array.isArray(items) || items.length !== 100) return ctx.text('', 400);
   let checksum = 0;
   for (const item of items) {
     const id = item !== null && typeof item === 'object' ? item.id : undefined;
-    if (!Number.isInteger(id) || id < 0 || id > 1000000) return fail(400);
+    if (!Number.isInteger(id) || id < 0 || id > 1000000) return ctx.text('', 400);
     checksum += id;
   }
-  return json(`{"count":100,"checksum":${checksum}}`);
+  return ctx.json({ count: 100, checksum });
 });
 
 app.post('/upload', async (ctx) => {
-  const req = ctx.req;
-  const type = req.headers.get('content-type') ?? '';
-  if (!MULTIPART_TYPE.test(mediaType(type))) return fail(415);
+  const type = ctx.getHeader('content-type') ?? '';
+  if (!MULTIPART_TYPE.test(mediaType(type))) return ctx.text('', 415);
   const boundary = boundaryOf(type);
-  if (boundary === null) return fail(400);
-  const file = uploadedFile(Buffer.from(await req.arrayBuffer()), boundary);
-  if (file === null) return fail(400);
+  if (boundary === null) return ctx.text('', 400);
+  const file = uploadedFile(Buffer.from(await ctx.rawBytes()), boundary);
+  if (file === null) return ctx.text('', 400);
   const last = file.length - 1;
   const checksum = createHash('sha256').update(file).digest('hex');
-  return json(
-    `{"first_byte":${file.length ? file[0] : 'null'},"last_byte":${file.length ? file[last] : 'null'},"checksum":"${checksum}"}`,
-  );
+  return ctx.json({ first_byte: file[0] ?? null, last_byte: file[last] ?? null, checksum });
 });
 
 app.listen(3000, '0.0.0.0', true, { engine: 'uws' });

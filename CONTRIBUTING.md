@@ -96,6 +96,43 @@ repository metadata in `benchmarker.cr`. New implementations must implement the
 default v2 contract. Verify every route over HTTP against the framework's Docker
 container.
 
+## Source checks
+
+CI checks each added, renamed or modified source file in full. Deleted and
+untouched files are skipped. A mixed PR runs one job per affected language.
+Use Bash 4.4 or newer from the repository root and stage new files first.
+
+| Job | Files | Checks | Local setup |
+| --- | --- | --- | --- |
+| `go` | `.go` | Formatting and simplifications with `gofmt -s` | Go 1.27 |
+| `javascript` | JavaScript and TypeScript, including JSX, TSX, CommonJS and ES modules | Oxlint with warnings treated as failures and Prettier using `javascript/.prettierrc` | Node 26 and `npm install --prefix .spec/javascript --no-package-lock --ignore-scripts` |
+| `python` | `.py`, `.pyi` | Ruff lint and format checks, mypy | Python 3.15 virtual environment and `pip install -r .spec/python/requirements.txt` |
+| `ruby` | `.rb`, `.ru`, `.rake`, `.gemspec`, Gemfile and Rakefile | RuboCop using `.rubocop.yml` and the Rake and RSpec plugins | Ruby 4.0 and `bundle install` |
+| `rust` | `.rs` | rustfmt with edition 2024, skipping unchanged child modules | Rust 1.100 with the rustfmt component |
+
+List the matching jobs with `jq` installed, then run a job by name.
+
+```bash
+bash .spec/source_checks.sh origin/develop
+bash .spec/source_checks.sh origin/develop ruby
+```
+
+To add a language, list one Git path pattern per line in
+`.spec/<language>/paths` and add `.spec/<language>/check.sh`. The Bash script
+receives each matching file as a separate argument and must exit with a nonzero
+status on failure. Scope setup steps in the `source-checks` job to that language.
+
+### Python
+
+Ruff checks formatting, 79-column lines, imports, naming, docstrings,
+annotations and modern Python syntax. Use built-in generics, `X | Y` unions,
+`type` aliases and native deferred annotations. The formatter omits parentheses
+around multiple exceptions when there is no `as` clause.
+
+Mypy checks each file separately because frameworks share module names.
+It checks local types without installing framework dependencies. Run the
+framework tests as well to verify routing and responses.
+
 ## Running in Docker
 
 Install Docker, Ruby and Bundler, `jq`, and

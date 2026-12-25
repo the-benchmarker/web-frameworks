@@ -1,3 +1,5 @@
+require "./benchmark_v2"
+
 class User < Application
   base "/user"
 
@@ -6,7 +8,8 @@ class User < Application
   end
 
   get "/:id", :show do
-    render text: route_params["id"]
+    body = BenchmarkV2.user(context, route_params["id"])
+    render json: body, status: response.status_code
   end
 
   post "/", :create do

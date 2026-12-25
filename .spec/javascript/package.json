@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "devDependencies": {
+    "oxlint": "1.99.0",
+    "prettier": "3.10.3"
+  }
+}

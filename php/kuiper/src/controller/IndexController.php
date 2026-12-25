@@ -2,11 +2,10 @@
 
 namespace app\controller;
 
-use kuiper\di\attribute\Controller;
-use kuiper\web\AbstractController;
+use kuiper\web\attribute\Controller;
+use kuiper\web\controller\AbstractController;
 use kuiper\web\attribute\GetMapping;
 use kuiper\web\attribute\PostMapping;
-use Psr\Http\Message\ResponseInterface;
 
 #[Controller]
 class IndexController extends AbstractController
@@ -17,9 +16,9 @@ class IndexController extends AbstractController
     }
 
     #[GetMapping("/user/{id:\d+}")]
-    public function userGet(int $id): void
+    public function userGet(string $id): void
     {
-        $this->getResponse()->getBody()->write((string) $id);
+        $this->getResponse()->getBody()->write($id);
     }
 
     #[PostMapping("/user")]

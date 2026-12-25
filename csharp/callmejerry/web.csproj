@@ -10,4 +10,7 @@
     <ItemGroup>
         <PackageReference Include="CallMeJerry" Version="0.1.0" />
     </ItemGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
 </Project>
