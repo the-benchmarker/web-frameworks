@@ -6,4 +6,4 @@ requires = ["flit_core"]
 name='server'
 version = '1.0.0'
 description = "Simple benchmark implementation"
-dependencies = ["blacksheep>=2.6,<2.7"]
+dependencies = ["blacksheep>=2.7,<2.8"]
