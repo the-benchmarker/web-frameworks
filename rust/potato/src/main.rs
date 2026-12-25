@@ -16,8 +16,6 @@ fn json(mut r: HttpResponse) -> HttpResponse {
     r
 }
 
-/// 输出恒定的路由以 `const fn` 标识，宏登记快扫表后请求行精确命中即
-/// 旁路解析/分发全链直出预构建字节（const_empty 构造，无默认头家族）
 #[potato::http_get("/")]
 const fn index() -> HttpResponse {
     HttpResponse::const_empty()
