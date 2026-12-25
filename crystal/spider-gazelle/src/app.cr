@@ -34,7 +34,6 @@ OptionParser.parse(ARGV.dup) do |parser|
 end
 
 # Load the routes
-puts "Launching #{APP_NAME} v#{VERSION}"
 server = ActionController::Server.new(port, host)
 
 # number of threads to spawn
@@ -42,14 +41,8 @@ server.threads(thread_count)
 
 # Handle termination signal
 Process.on_terminate do
-  puts "\n > terminating gracefully"
   server.close
 end
 
 # Start the server
-server.run do
-  puts "Listening on #{server.print_addresses}"
-end
-
-# Shutdown message
-puts "#{APP_NAME} leaps through the veldt\n"
+server.run
