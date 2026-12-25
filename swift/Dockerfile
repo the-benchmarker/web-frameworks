@@ -43,10 +43,6 @@ RUN apt-get -qq update && \
 
 COPY --from=build /usr/src/app/.build/release/server /app/.build/release/server
 
-{{#runtime_user}}
-USER {{{.}}}
-{{/runtime_user}}
-
 HEALTHCHECK CMD curl --fail http://0.0.0.0:3000 || exit 1
 
 ENTRYPOINT {{{command}}}
