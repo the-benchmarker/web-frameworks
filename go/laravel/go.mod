@@ -1,3 +1,3 @@
 module app
 
-require go.laravel.com v0.4.0
+require go.laravel.com v0.5.0
