@@ -2,7 +2,11 @@ specs: v1
 
 framework:
   website: kuiper-framework.github.io
-  version: 0.8
+  version: 0.9
+
+  environment:
+    SERVER_MODE: swoole
+    SWOOLE_PORT: 3000
 
   engines:
     - swoole
@@ -13,4 +17,4 @@ language:
 
   engines:
     swoole:
-      command: php src/index.php start
+      command: php src/index.php

@@ -1,4 +1,3 @@
-specs: v1
 
 reviewers:
   - topframe
@@ -12,6 +11,8 @@ framework:
 
   files:
     - config/**/*
+    - src/**/*.java
+    - pom.xml
 
   static_files:
     - config/**/*

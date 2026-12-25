@@ -10,10 +10,11 @@ defmodule Server.MixProject do
       releases: [server: [include_executables_for: [:unix]]],
       deps: [
         {:plug, "~> 1.20.3"},
+        {:jason, "~> 1.4"},
         {:bandit, "~> 1.16.0"}
       ]
     ]
   end
 
-  def application, do: [mod: {Server.Application, []}]
+  def application, do: [mod: {Server.Application, []}, extra_applications: [:crypto]]
 end

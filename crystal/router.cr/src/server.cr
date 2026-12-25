@@ -3,6 +3,7 @@ require "log"
 Log.setup(:none)
 
 require "router"
+require "./benchmark_v2"
 
 struct Server
   def draw_routes
@@ -12,13 +13,27 @@ struct Server
     end
 
     get "/user/:id" do |context, params|
-      context.response.status_code = 200
-      context.response.print params["id"].to_s
+      context.response.print BenchmarkV2.user(context, URI.decode(params["id"]))
       context
     end
 
     post "/user" do |context, params|
       context.response.status_code = 200
+      context
+    end
+
+    get "/serialization" do |context, params|
+      context.response.print BenchmarkV2.serialization(context)
+      context
+    end
+
+    post "/deserialization" do |context, params|
+      context.response.print BenchmarkV2.deserialization(context)
+      context
+    end
+
+    post "/upload" do |context, params|
+      context.response.print BenchmarkV2.upload(context)
       context
     end
   end

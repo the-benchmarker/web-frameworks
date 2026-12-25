@@ -1,5 +1,5 @@
 {
   "dependencies": {
-    "@morojs/engine": "^1.2.3"
+    "@morojs/engine": "^1.4.1"
   }
 }

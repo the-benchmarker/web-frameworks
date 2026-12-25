@@ -1,4 +1,8 @@
 require "orion"
+require "log"
+require "./benchmark_v2"
+
+Log.setup(:none)
 
 router MyApplication do
   get "/", ->(context : Context) do
@@ -6,11 +10,23 @@ router MyApplication do
   end
 
   get "/user/:id", ->(context : Context) do
-    context.response.print context.request.path_params["id"]
+    context.response.print BenchmarkV2.user(context, URI.decode(context.request.path_params["id"]))
   end
 
   post "/user", ->(context : Context) do
     context.response.print ""
+  end
+
+  get "/serialization", ->(context : Context) do
+    context.response.print BenchmarkV2.serialization(context)
+  end
+
+  post "/deserialization", ->(context : Context) do
+    context.response.print BenchmarkV2.deserialization(context)
+  end
+
+  post "/upload", ->(context : Context) do
+    context.response.print BenchmarkV2.upload(context)
   end
 end
 
