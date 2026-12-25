@@ -14,6 +14,28 @@ import (
 	"strings"
 )
 
+func respond(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(v)
+}
+func bad(w http.ResponseWriter) { w.WriteHeader(http.StatusBadRequest) }
+func media(r *http.Request) string {
+	s, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";")
+	return strings.ToLower(strings.TrimSpace(s))
+}
+
+func jsonMediaType(contentType string) bool {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		return false
+	}
+	switch mediaType {
+	case "application/json", "text/x-json", "application/jsonrequest":
+		return true
+	}
+	_, subtype, ok := strings.Cut(mediaType, "/")
+	return ok && len(subtype) > len("+json") && strings.HasSuffix(subtype, "+json")
+}
 func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {})

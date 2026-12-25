@@ -17,13 +17,13 @@ fn json(mut r: HttpResponse) -> HttpResponse {
 }
 
 #[potato::http_get("/")]
-fn index() -> HttpResponse {
-    HttpResponse::empty()
+const fn index() -> HttpResponse {
+    HttpResponse::const_empty()
 }
 
 #[potato::http_post("/user")]
-fn create_user() -> HttpResponse {
-    HttpResponse::empty()
+const fn create_user() -> HttpResponse {
+    HttpResponse::const_empty()
 }
 
 #[potato::http_get("/user/{id}")]

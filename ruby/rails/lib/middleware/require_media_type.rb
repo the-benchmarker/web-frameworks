@@ -1,4 +1,7 @@
 class RequireMediaType
+  # RFC 2046 section 5.1.1 limits even quoted boundaries to 1–70 bchars, with no trailing space.
+  BOUNDARY = %r{\A[0-9A-Za-z'()+_,./:=? -]{1,70}(?<! )\z}
+
   def initialize(app, media_type)
     @app = app
     @media_type = media_type
@@ -17,8 +20,8 @@ class RequireMediaType
       # constructing an ActionDispatch request, which caches the content type.
       env['CONTENT_TYPE'] = 'application/json' if json_suffix?(media_type)
     else
-      request = ActionDispatch::Request.new(env)
-      return [415, {}, []] unless request.content_mime_type == Mime::Type.lookup(@media_type)
+      return [415, {}, []] unless Rack::MediaType.type(env['CONTENT_TYPE']) == @media_type
+      return [400, {}, []] unless valid_boundary?(env['CONTENT_TYPE'])
     end
 
     @app.call(env)
@@ -26,11 +29,17 @@ class RequireMediaType
 
   private
 
+  def valid_boundary?(content_type)
+    BOUNDARY.match?(Rack::Multipart::Parser.parse_boundary(content_type))
+  rescue Rack::BadRequest
+    false
+  end
+
   def json_media_type?(media_type)
     %w[application/json text/x-json application/jsonrequest].include?(media_type) || json_suffix?(media_type)
   end
 
   def json_suffix?(media_type)
-    media_type&.match?(%r{\Aapplication/[!#$&^_.+\-a-z0-9]+\+json\z}i)
+    media_type&.match?(%r{\A[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*\+json\z})
   end
 end
