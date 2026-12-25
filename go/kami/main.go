@@ -2,29 +2,26 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"io"
+	"log"
 	"net/http"
 
 	"github.com/guregu/kami"
 )
 
-func Index(ctx context.Context, w http.ResponseWriter, r *http.Request) {
-	fmt.Fprintf(w, "")
-}
-
-func GetUser(ctx context.Context, w http.ResponseWriter, r *http.Request) {
-	id := kami.Param(ctx, "id")
-	fmt.Fprintf(w, id)
-
-}
-
-func CreateUser(ctx context.Context, w http.ResponseWriter, r *http.Request) {
-	fmt.Fprintf(w, "")
-}
-
 func main() {
-	kami.Get("/", Index)
-	kami.Get("/user/:id", GetUser)
-	kami.Post("/user", CreateUser)
-	kami.Serve()
+	kami.Get("/", empty)
+	kami.Post("/user", empty)
+	kami.Get("/user/:id", user)
+	kami.Get("/serialization", serialization)
+	kami.Post("/deserialization", deserialization)
+	kami.Post("/upload", upload)
+	server := &http.Server{Addr: ":3000", Handler: kami.Handler(), ErrorLog: log.New(io.Discard, "", 0)}
+	_ = server.ListenAndServe()
+}
+
+func empty(context.Context, http.ResponseWriter, *http.Request) {}
+
+func user(ctx context.Context, w http.ResponseWriter, r *http.Request) {
+	serveUser(w, r, kami.Param(ctx, "id"))
 }
