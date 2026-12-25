@@ -1,0 +1,9 @@
+name: spry_vm_app
+
+environment:
+  sdk: ">=3.14.0 <4.0.0"
+
+dependencies:
+  mime: 2.1.0
+  crypto: 3.0.8
+  spry: 8.7.0

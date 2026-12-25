@@ -3,7 +3,11 @@ import Config
 config :server, Server.Endpoint,
   adapter: Bandit.PhoenixAdapter,
   url: [host: "localhost"],
-  http: [port: 3000],
+  http: [
+    port: 3000,
+    startup_log: false,
+    http_options: [compress: false, log_protocol_errors: false, log_exceptions_with_status_codes: []]
+  ],
   server: true
 
 config :logger,

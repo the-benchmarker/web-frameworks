@@ -1,14 +1,11 @@
 name: shelf_app
-publish_to: none
-resolution: workspace
 
 environment:
-  sdk: ^3.14.0
+  sdk: ">=3.14.0 <4.0.0"
 
 dependencies:
-  benchmark_v2:
-    path: ../benchmark
-  mime: ^2.1.0
-  shelf: ">=1.4.1 <1.5.0"
-  shelf_multipart: ^2.0.2
-  shelf_router: ^1.1.5
+  crypto: 3.0.8
+  mime: 2.1.0
+  shelf: 1.4.3
+  shelf_multipart: 2.0.2
+  shelf_router: 1.1.5

@@ -61,8 +61,6 @@ handlers:
   # - com.networknt.metrics.prometheus.PrometheusGetHandler@getprometheus
   # Business Handlers
   - benchmark.handler.GetHandler
-  - benchmark.handler.UserIdGetHandler
-  - benchmark.handler.UserPostHandler
 
 #chains:
 #  default:
@@ -81,13 +79,19 @@ handlers:
 paths:
   - path: "/"
     method: "GET"
-    exec:
-      - benchmark.handler.GetHandler
+    exec: [benchmark.handler.GetHandler]
   - path: "/user/{id}"
     method: "GET"
-    exec:
-      - benchmark.handler.UserIdGetHandler
+    exec: [benchmark.handler.GetHandler]
   - path: "/user"
     method: "POST"
-    exec:
-      - benchmark.handler.UserPostHandler
+    exec: [benchmark.handler.GetHandler]
+  - path: "/serialization"
+    method: "GET"
+    exec: [benchmark.handler.GetHandler]
+  - path: "/deserialization"
+    method: "POST"
+    exec: [benchmark.handler.GetHandler]
+  - path: "/upload"
+    method: "POST"
+    exec: [benchmark.handler.GetHandler]

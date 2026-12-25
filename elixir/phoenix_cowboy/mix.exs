@@ -12,7 +12,7 @@ defmodule Server.MixProject do
     ]
   end
 
-  def application, do: [mod: {Server.Application, []}]
+  def application, do: [mod: {Server.Application, []}, extra_applications: [:crypto]]
 
   defp deps do
     [

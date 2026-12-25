@@ -1,12 +1,10 @@
 name: angel3_app
-publish_to: none
-resolution: workspace
 
 environment:
-  sdk: ^3.14.0
+  sdk: ">=3.14.0 <4.0.0"
 
 dependencies:
-  angel3_framework: ^10.5.0
-  benchmark_v2:
-    path: ../benchmark
-  logging: ^1.3.0
+  mime: 2.1.0
+  crypto: 3.0.8
+  angel3_framework: 10.5.0
+  logging: 1.3.0

@@ -98,7 +98,6 @@ def commands_for(language, framework, variant, provider = 'docker')
   taskset = load_generator_prefix(load_cpus)
 
   options = { language: language, framework: framework, variant: variant, cpuset: cpuset,
-              build_context: app_config.dig('language', 'build_context') == 'language' ? '..' : '.',
               kiri_port_mapping: RUBY_PLATFORM.include?('linux') ? '' : '-p 127.0.0.1:3000:3000 ',
               docker_run_options: docker_run_options, v2: specs == 'v2', manifest: "#{MANIFESTS[:container]}.#{variant}" }
   commands = { build: [], collect: [], clean: [], warmup: [], unbuild: [], test: [], 'memory-idle': [] }
@@ -270,7 +269,6 @@ def create_dockerfile(directory, engine, config)
   config['options'] = shell_to_json_array(config['options']) if config['options']
 
   template = File.read(path)
-  config[:framework_name] = File.basename(directory)
   config.merge!(template_variables).merge!({ if: template_conditions }).merge!(files:, static_files:, environment: config['environment']&.map do |k, v|
     "#{k}=#{v}"
   end)

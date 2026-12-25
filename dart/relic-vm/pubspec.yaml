@@ -1,0 +1,9 @@
+name: relic_vm_app
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+
+dependencies:
+  relic: 2.1.1
+  relic_native: 2.1.1
+  crypto: 3.0.8

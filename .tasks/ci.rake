@@ -1,5 +1,4 @@
 require 'json'
-require 'yaml'
 
 def changed_files
   JSON.parse(ENV.fetch('FILES'))
@@ -13,12 +12,11 @@ def dockerfile?(path)
   File.basename(path).match?(/(?:^|\.)Dockerfile(?:\.|$)/i)
 end
 
-def language_shared_file?(path, language, patterns)
-  relative = path.delete_prefix("#{language}/")
-  return true if relative == 'config.yaml'
-  return true if !relative.include?(File::SEPARATOR) && dockerfile?(relative)
+def language_shared_file?(path, language)
+  parts = path.split(File::SEPARATOR)
+  return false unless parts.length == 2 && parts.first == language
 
-  patterns.any? { |pattern| File.fnmatch?(pattern, relative, File::FNM_PATHNAME) }
+  dockerfile?(path) || File.basename(path) == 'config.yaml'
 end
 
 def all_languages
@@ -50,10 +48,8 @@ def selected_frameworks(language)
 
   return all_frameworks(language) if files.intersect?(%w[data.json data.min.json])
 
-  config = File.join(language, 'config.yaml')
-  patterns = File.file?(config) ? Array(YAML.safe_load_file(config).dig('language', 'shared_files')) : []
   return all_frameworks(language) if language_files.any? do |path|
-    language_shared_file?(path, language, patterns)
+    language_shared_file?(path, language)
   end
 
   language_files.filter_map do |path|

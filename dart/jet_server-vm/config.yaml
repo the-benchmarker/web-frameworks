@@ -1,0 +1,5 @@
+framework:
+  engines:
+    - vm
+  github: Wdestroier/jet_server
+  version: 0.5

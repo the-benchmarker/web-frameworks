@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
-
 import 'package:angel3_framework/angel3_framework.dart';
 import 'package:angel3_framework/http.dart';
-import 'package:benchmark_v2/benchmark_v2.dart' as benchmark;
-import 'package:benchmark_v2/cluster.dart';
+import 'routing.dart' as benchmark;
+import 'cluster.dart';
 import 'package:logging/logging.dart';
+import 'contract.dart';
 
 Future<void> main() => runWorkers(startServer);
 

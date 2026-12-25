@@ -19,33 +19,33 @@ pub type SeedText = std::sync::Arc<str>;
 struct Benchmark;
 
 impl api::Api for Benchmark {
-    async fn root(&self, _: ops::root::HandlerRequest) -> Result<ops::root::Response, ApiError> {
+    async fn root(&self, _: ops::root::Request) -> Result<ops::root::Response, ApiError> {
         Ok(ops::root::Response::Ok)
     }
 
-    async fn user(&self, req: ops::user::HandlerRequest) -> Result<ops::user::Response, ApiError> {
+    async fn user(&self, req: ops::user::Request) -> Result<ops::user::Response, ApiError> {
         Ok(ops::user::Response::Ok(types::UserOk::new(req.params.id.into_inner())))
     }
 
-    async fn create_user(&self, _: ops::create_user::HandlerRequest) -> Result<ops::create_user::Response, ApiError> {
+    async fn create_user(&self, _: ops::create_user::Request) -> Result<ops::create_user::Response, ApiError> {
         Ok(ops::create_user::Response::Ok)
     }
 
-    async fn serialization(&self, req: ops::serialization::HandlerRequest) -> Result<ops::serialization::Response, ApiError> {
+    async fn serialization(&self, req: ops::serialization::Request) -> Result<ops::serialization::Response, ApiError> {
         let seed: SeedText = req.params.query.seed.into_inner().into();
         Ok(ops::serialization::Response::Ok(vec![types::Seed::new(seed); 100]))
     }
 
     async fn deserialization(
         &self,
-        req: ops::deserialization::HandlerRequest,
+        req: ops::deserialization::Request,
     ) -> Result<ops::deserialization::Response, ApiError> {
         let items = req.params.body.items.into_inner();
         let checksum = items.iter().map(|item| item.id.get()).sum();
         Ok(ops::deserialization::Response::Ok(types::DeserializationOk { count: items.len() as i64, checksum }))
     }
 
-    async fn upload(&self, req: ops::upload::HandlerRequest) -> Result<ops::upload::Response, ApiError> {
+    async fn upload(&self, req: ops::upload::Request) -> Result<ops::upload::Response, ApiError> {
         // A part with an empty filename is a file input left unselected; one without a filename is a text field.
         let mut files = req.params.body.file.into_iter().filter(|part| part.filename.as_deref() != Some(""));
         let (Some(file), None) = (files.next(), files.next()) else { return Ok(ops::upload::Response::BadRequest) };

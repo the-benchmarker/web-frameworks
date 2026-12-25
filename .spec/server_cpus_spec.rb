@@ -15,6 +15,17 @@ RSpec.describe 'server_cpu_options' do
   it 'only pins when the CPU set cannot be read' do
     expect(server_cpu_options('all')).to eq('--cpuset-cpus=all ')
   end
+
+  it 'keeps a CPU set written with spaces in one shell word' do
+    expect(server_cpu_options('0-3, 8')).to start_with('--cpuset-cpus=0-3,8 --mount ')
+  end
+end
+
+RSpec.describe 'load_generator_prefix' do
+  it 'keeps a CPU set written with spaces in one shell word' do
+    allow(self).to receive(:system).and_return(true)
+    expect(load_generator_prefix('4-7, 12')).to eq('taskset -c 4-7,12 ')
+  end
 end
 
 RSpec.describe 'write_server_cpus_online' do

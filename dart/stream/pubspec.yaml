@@ -1,12 +1,9 @@
 name: stream_app
-publish_to: none
-resolution: workspace
 
 environment:
-  sdk: ^3.14.0
+  sdk: ">=3.14.0 <4.0.0"
 
 dependencies:
-  benchmark_v2:
-    path: ../benchmark
-  mime: ^2.1.0
-  stream: ^5.2.2
+  crypto: 3.0.8
+  mime: 2.1.0
+  stream: 5.2.2

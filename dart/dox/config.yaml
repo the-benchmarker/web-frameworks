@@ -1,7 +1,3 @@
-# Dox 3.2.20 turns both an unselected file and an empty text field into ''.
-# V2 needs to distinguish them when another part has the same name.
-specs: v1
-
 language:
   engines:
     dox:

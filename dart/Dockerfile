@@ -3,13 +3,10 @@ FROM curlimages/curl:8.24.0 AS curl
 FROM dart:3.14 AS build
 
 WORKDIR /app
-COPY --parents pubspec.yaml pubspec.lock */pubspec.yaml ./
-RUN dart pub get --enforce-lockfile
-
-COPY benchmark/lib benchmark/lib
-WORKDIR /app/{{framework_name}}
+COPY pubspec.yaml pubspec.yaml
+RUN dart pub get
 {{#files}}
-COPY '{{framework_name}}/{{source}}' '{{target}}'
+COPY '{{source}}' '{{target}}'
 {{/files}}
 
 # Build the executable and the native libraries produced by package hooks.

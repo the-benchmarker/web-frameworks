@@ -1,0 +1,9 @@
+name: shelf_vm_app
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+
+dependencies:
+  shelf: 1.4.3
+  shelf_router: 1.1.5
+  crypto: 3.0.8

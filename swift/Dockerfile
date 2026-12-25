@@ -12,10 +12,9 @@ RUN apt-get -qq update && \
   rm -rf /var/lib/apt/lists/*
 
 COPY Package.swift ./
+COPY Sources/ ./Sources/
 
 RUN swift package resolve
-
-COPY Sources/ ./Sources/
 
 {{#build_environment}}
   ENV {{{.}}}

@@ -1,9 +1,7 @@
 name: dox_app
-publish_to: none
-resolution: workspace
 
 environment:
-  sdk: ^3.14.0
+  sdk: ">=3.14.0 <4.0.0"
 
 dependencies:
-  dox_core: ^3.2.20
+  dox_core: 3.2.20

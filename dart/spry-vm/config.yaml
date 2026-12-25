@@ -1,0 +1,6 @@
+framework:
+  engines:
+    - vm
+  github: medz/spry
+  website: spry.medz.dev
+  version: 8.7

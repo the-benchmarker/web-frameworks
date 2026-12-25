@@ -1,12 +1,10 @@
 name: relic_app
-publish_to: none
-resolution: workspace
 
 environment:
-  sdk: ^3.14.0
+  sdk: ">=3.14.0 <4.0.0"
 
 dependencies:
-  benchmark_v2:
-    path: ../benchmark
-  relic: ^2.1.1
-  relic_native: ^2.1.1
+  mime: 2.1.0
+  crypto: 3.0.8
+  relic: 2.1.1
+  relic_native: 2.1.1
