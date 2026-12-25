@@ -7,4 +7,4 @@ requires = ["flit_core"]
 name='server'
 version = '1.0.0'
 description = "Simple benchmark implementation"
-dependencies = ["starlette>=1.11,<1.12"]
+dependencies = ["starlette>=1.11,<1.12", "python-multipart>=0.0.37"]

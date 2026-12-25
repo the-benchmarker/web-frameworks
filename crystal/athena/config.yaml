@@ -1,5 +1,3 @@
-specs: v1
-
 framework:
   github: athena-framework/athena
   version: 0.21
