@@ -38,177 +38,231 @@ func jsonMediaType(contentType string) bool {
 }
 func main() {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {})
-	mux.HandleFunc("POST /user", func(w http.ResponseWriter, r *http.Request) {})
-	mux.HandleFunc("GET /user/{id}", func(w http.ResponseWriter, r *http.Request) {
-		id := r.PathValue("id")
-		if len(id) != 8 {
-			bad(w)
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {})
+	mux.HandleFunc("POST /user", func(w http.ResponseWriter, _ *http.Request) {})
+	mux.HandleFunc("GET /user/{id}", user)
+	mux.HandleFunc("GET /serialization", serialization)
+	mux.HandleFunc("POST /deserialization", deserialization)
+	mux.HandleFunc("POST /upload", upload)
+
+	server := &http.Server{
+		Addr:     ":3000",
+		Handler:  mux,
+		ErrorLog: log.New(io.Discard, "", 0),
+	}
+	_ = server.ListenAndServe()
+}
+
+func user(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if !asciiRange(id, '0', '9') {
+		badRequest(w)
+		return
+	}
+	writeJSON(w, map[string]string{"id": id})
+}
+
+func serialization(w http.ResponseWriter, r *http.Request) {
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil || len(query) != 1 || len(query["seed"]) != 1 || !asciiRange(query["seed"][0], 'a', 'z') {
+		badRequest(w)
+		return
+	}
+
+	items := make([]map[string]string, 100)
+	for i := range items {
+		items[i] = map[string]string{"seed": query["seed"][0]}
+	}
+	writeJSON(w, items)
+}
+
+func deserialization(w http.ResponseWriter, r *http.Request) {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || !isJSON(mediaType) {
+		w.WriteHeader(http.StatusUnsupportedMediaType)
+		return
+	}
+	if r.URL.RawQuery != "" {
+		badRequest(w)
+		return
+	}
+
+	decoder := json.NewDecoder(r.Body)
+	var body map[string]json.RawMessage
+	var trailing json.RawMessage
+	if decoder.Decode(&body) != nil || decoder.Decode(&trailing) != io.EOF {
+		badRequest(w)
+		return
+	}
+
+	var items []map[string]json.RawMessage
+	if json.Unmarshal(body["items"], &items) != nil || len(items) != 100 {
+		badRequest(w)
+		return
+	}
+
+	var checksum int64
+	for _, item := range items {
+		raw := item["id"]
+		if len(raw) == 0 || !((raw[0] >= '0' && raw[0] <= '9') || raw[0] == '-') {
+			badRequest(w)
 			return
 		}
-		for _, c := range id {
-			if c < '0' || c > '9' {
-				bad(w)
-				return
-			}
-		}
-		respond(w, map[string]string{"id": id})
-	})
-	mux.HandleFunc("GET /serialization", func(w http.ResponseWriter, r *http.Request) {
-		q, err := url.ParseQuery(r.URL.RawQuery)
-		if err != nil || len(q) != 1 || len(q["seed"]) != 1 {
-			bad(w)
+		id, ok := new(big.Rat).SetString(string(raw))
+		if !ok || !id.IsInt() || id.Sign() < 0 || !id.Num().IsInt64() || id.Num().Int64() > 1_000_000 {
+			badRequest(w)
 			return
 		}
-		seed := q.Get("seed")
-		if len(seed) != 8 {
-			bad(w)
+		checksum += id.Num().Int64()
+	}
+	writeJSON(w, map[string]int64{"count": 100, "checksum": checksum})
+}
+
+func upload(w http.ResponseWriter, r *http.Request) {
+	contentType := r.Header.Get("Content-Type")
+	mediaType := strings.TrimSpace(strings.SplitN(contentType, ";", 2)[0])
+	if !strings.EqualFold(mediaType, "multipart/form-data") {
+		w.WriteHeader(http.StatusUnsupportedMediaType)
+		return
+	}
+	_, params, err := mime.ParseMediaType(contentType)
+	if err != nil || !validBoundary(params["boundary"]) {
+		badRequest(w)
+		return
+	}
+	// An EOF while parsing part headers is otherwise indistinguishable from a
+	// completed multipart body. Preserve EOF only for a final boundary line.
+	body := &multipartBody{source: r.Body, finalBoundary: "--" + params["boundary"] + "--", matches: true}
+	reader := multipart.NewReader(body, params["boundary"])
+
+	var first, last *byte
+	var digest string
+	fileFields := 0
+	validFile := false
+	for {
+		part, err := reader.NextRawPart()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			badRequest(w)
 			return
 		}
-		for _, c := range seed {
-			if c < 'a' || c > 'z' {
-				bad(w)
-				return
-			}
-		}
-		result := make([]map[string]string, 100)
-		for i := range result {
-			result[i] = map[string]string{"seed": seed}
-		}
-		respond(w, result)
-	})
-	mux.HandleFunc("POST /deserialization", func(w http.ResponseWriter, r *http.Request) {
-		if !jsonMediaType(r.Header.Get("Content-Type")) {
-			w.WriteHeader(http.StatusUnsupportedMediaType)
+
+		_, disposition, err := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
+		if err != nil {
+			badRequest(w)
 			return
 		}
-		if r.URL.RawQuery != "" {
-			bad(w)
-			return
-		}
-		var body struct {
-			Items []struct {
-				ID json.RawMessage `json:"id"`
-			} `json:"items"`
-		}
-		dec := json.NewDecoder(r.Body)
-		if dec.Decode(&body) != nil || len(body.Items) != 100 {
-			bad(w)
-			return
-		}
-		var extra any
-		if dec.Decode(&extra) != io.EOF {
-			bad(w)
-			return
-		}
-		sum := int64(0)
-		for _, it := range body.Items {
-			s := string(it.ID)
-			if len(s) == 0 || (s[0] != '-' && (s[0] < '0' || s[0] > '9')) {
-				bad(w)
-				return
-			}
-			var n json.Number
-			if json.Unmarshal(it.ID, &n) != nil {
-				bad(w)
-				return
-			}
-			v, ok := new(big.Rat).SetString(string(n))
-			if !ok || !v.IsInt() || v.Sign() < 0 || v.Cmp(big.NewRat(1000000, 1)) > 0 {
-				bad(w)
-				return
-			}
-			sum += v.Num().Int64()
-		}
-		respond(w, map[string]int64{"count": 100, "checksum": sum})
-	})
-	mux.HandleFunc("POST /upload", func(w http.ResponseWriter, r *http.Request) {
-		if media(r) != "multipart/form-data" {
-			w.WriteHeader(http.StatusUnsupportedMediaType)
-			return
-		}
-		_, p, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		b := p["boundary"]
-		if err != nil || len(b) == 0 || len(b) > 70 || strings.HasSuffix(b, " ") {
-			bad(w)
-			return
-		}
-		for _, c := range b {
-			if !strings.ContainsRune("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'()+_,-./:=? ", c) {
-				bad(w)
-				return
-			}
-		}
-		// A sentinel prevents truncated part headers from looking like a clean
-		// EOF. Valid requests stop at the real closing boundary before it.
-		reader := multipart.NewReader(
-			io.MultiReader(r.Body, strings.NewReader("\r\n\x00\r\n\r\n")),
-			b,
-		)
-		count := 0
-		var first, last *int
-		var digest string
-		for {
-			part, e := reader.NextRawPart()
-			if e == io.EOF {
-				break
-			}
-			if e != nil {
-				bad(w)
-				return
-			}
-			disposition, params, e := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
-			name, named := params["name"]
-			filename, hasFilename := params["filename"]
-			if e != nil || disposition != "form-data" || !named || name == "" ||
-				(name == "file" && !hasFilename) {
-				part.Close()
-				bad(w)
-				return
-			}
-			if name == "file" && filename != "" {
-				count++
+		filename, hasFilename := disposition["filename"]
+		if disposition["name"] == "file" && !(hasFilename && filename == "") {
+			fileFields++
+			if hasFilename {
 				hash := sha256.New()
-				buf := make([]byte, 32768)
+				buffer := make([]byte, 32*1024)
 				for {
-					n, er := part.Read(buf)
+					n, readErr := part.Read(buffer)
 					if n > 0 {
 						if first == nil {
-							x := int(buf[0])
-							first = &x
+							value := buffer[0]
+							first = &value
 						}
-						x := int(buf[n-1])
-						last = &x
-						_, _ = hash.Write(buf[:n])
+						value := buffer[n-1]
+						last = &value
+						_, _ = hash.Write(buffer[:n])
 					}
-					if er == io.EOF {
+					if readErr == io.EOF {
 						break
 					}
-					if er != nil {
-						part.Close()
-						bad(w)
+					if readErr != nil {
+						badRequest(w)
 						return
 					}
 				}
 				digest = hex.EncodeToString(hash.Sum(nil))
+				validFile = true
 			}
-			if _, e = io.Copy(io.Discard, part); e != nil {
-				part.Close()
-				bad(w)
-				return
-			}
-			part.Close()
 		}
-		if count != 1 {
-			bad(w)
+		if _, err := io.Copy(io.Discard, part); err != nil {
+			badRequest(w)
 			return
 		}
-		respond(w, struct {
-			First    *int   `json:"first_byte"`
-			Last     *int   `json:"last_byte"`
-			Checksum string `json:"checksum"`
-		}{first, last, digest})
-	})
-	server := &http.Server{Addr: ":3000", Handler: mux, ErrorLog: log.New(io.Discard, "", 0)}
-	_ = server.ListenAndServe()
+		_ = part.Close()
+	}
+	if fileFields != 1 || !validFile {
+		badRequest(w)
+		return
+	}
+	writeJSON(w, map[string]any{"first_byte": first, "last_byte": last, "checksum": digest})
+}
+
+func asciiRange(value string, low, high byte) bool {
+	if len(value) != 8 {
+		return false
+	}
+	for i := range len(value) {
+		if value[i] < low || value[i] > high {
+			return false
+		}
+	}
+	return true
+}
+
+func isJSON(mediaType string) bool {
+	return mediaType == "application/json" || mediaType == "application/jsonrequest" ||
+		mediaType == "text/x-json" || strings.HasSuffix(mediaType, "+json")
+}
+
+func validBoundary(boundary string) bool {
+	if len(boundary) == 0 || len(boundary) > 70 || boundary[len(boundary)-1] == ' ' {
+		return false
+	}
+	for i := range len(boundary) {
+		c := boundary[i]
+		if !((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') ||
+			(c >= 'a' && c <= 'z') || strings.ContainsRune("'()+_,.-/:=? ", rune(c))) {
+			return false
+		}
+	}
+	return true
+}
+
+type multipartBody struct {
+	source        io.Reader
+	finalBoundary string
+	position      int
+	matches       bool
+}
+
+func (body *multipartBody) Read(buffer []byte) (int, error) {
+	n, err := body.source.Read(buffer)
+	for _, char := range buffer[:n] {
+		switch {
+		case char == '\n':
+			body.position = 0
+			body.matches = true
+		case !body.matches:
+		case body.position < len(body.finalBoundary):
+			if char == body.finalBoundary[body.position] {
+				body.position++
+			} else {
+				body.matches = false
+			}
+		case char != ' ' && char != '\t' && char != '\r':
+			body.matches = false
+		}
+	}
+	if err == io.EOF && (!body.matches || body.position != len(body.finalBoundary)) {
+		err = io.ErrUnexpectedEOF
+	}
+	return n, err
+}
+
+func writeJSON(w http.ResponseWriter, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(value)
+}
+
+func badRequest(w http.ResponseWriter) {
+	w.WriteHeader(http.StatusBadRequest)
 }
