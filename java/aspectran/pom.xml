@@ -17,7 +17,7 @@
         <!-- Aspectran uses parameter names for runtime argument mapping. -->
         <maven.compiler.parameters>true</maven.compiler.parameters>
 
-        <aspectran.version>9.8.4</aspectran.version>
+        <aspectran.version>9.9.0</aspectran.version>
     </properties>
 
     <dependencies>
