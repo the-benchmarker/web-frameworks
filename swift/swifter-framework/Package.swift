@@ -10,8 +10,7 @@ let package = Package(
     targets: [
         .target(
             name: "Swifter",
-            path: "Sources/Swifter",
-            exclude: ["LICENSE", "VENDORED.md"]
+            path: "Sources/Swifter"
         ),
         .executableTarget(
             name: "server",

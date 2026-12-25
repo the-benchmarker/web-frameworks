@@ -24,11 +24,16 @@ module ContractPayloads
     when /\Aload token (\d+)\z/
       token = Regexp.last_match(1).to_i
       index = -1
-      body = fixture_body.gsub(/("id"\s*:\s*)(\d+)/) do
+      fixture = fixture_body
+      id_pattern = /("id"\s*:\s*)(\d+)/
+      expected_size = fixture.bytesize + fixture.scan(id_pattern).sum do |_, id|
+        100_000.to_s.bytesize - id.bytesize
+      end
+      body = fixture.gsub(id_pattern) do
         index += 1
         "#{Regexp.last_match(1)}#{index < 5 ? token : 100_000 + Regexp.last_match(2).to_i}"
       end
-      raise 'Unexpected load fixture size' unless body.bytesize == 10_742
+      raise 'Unexpected load fixture size' unless body.bytesize == expected_size
 
       return body
     when /\Alast ID (\d+)\z/ then items.last['id'] = Regexp.last_match(1).to_i
@@ -90,6 +95,8 @@ module ContractPayloads
     when 'malformed' then raw = '{'
     when 'incomplete delimiter' then raw = "--#{boundary}\r\n"
     when 'mismatched boundary' then raw = "--wrong-boundary--\r\n"
+    when 'invalid closing delimiter'
+      raw = multipart_body.sub("--#{boundary}--\r\n", "--#{boundary}--junk\r\n")
     when 'truncated headers' then raw = "--#{boundary}\r\nContent-Disposition: form-data; name=\"file\""
     when 'incomplete trailing part'
       raw = multipart_body.sub("--#{boundary}--\r\n",
