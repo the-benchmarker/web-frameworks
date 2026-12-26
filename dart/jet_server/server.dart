@@ -1,17 +1,20 @@
 import 'dart:convert';
-import 'dart:io' show ContentType, HttpException;
+import 'dart:io' show ContentType, HttpDate, HttpException, Platform;
 import 'dart:typed_data';
 
 import 'routing.dart' as benchmark;
 import 'cluster.dart';
+
 import 'package:jet_server/jet_server.dart';
 
+import 'io_server.dart' show serveDartIo;
 import 'multipart.dart';
 
 Future<void> main() => runWorkers(startServer);
 
-Future<void> startServer() =>
-    JetServer(handler: handleRequest, port: 3000, reusePort: true).serve();
+Future<void> startServer() => Platform.isLinux
+    ? JetServer(handler: handleRequest, port: 3000, reusePort: true).serve()
+    : serveDartIo(handleRequest);
 
 Uint8List handleRequest(HttpRequest request) {
   final response = request.response;
@@ -85,10 +88,10 @@ class _Responses {
 
   final String connection;
   final _json = JsonUtf8Encoder();
-  late final ok = _encode('200 OK');
-  late final badRequest = _encode('400 Bad Request');
-  late final notFound = _encode('404 Not Found');
-  late final unsupportedMediaType = _encode('415 Unsupported Media Type');
+  Uint8List get ok => _encode('200 OK');
+  Uint8List get badRequest => _encode('400 Bad Request');
+  Uint8List get notFound => _encode('404 Not Found');
+  Uint8List get unsupportedMediaType => _encode('415 Unsupported Media Type');
 
   Uint8List json(Object? data) =>
       data == null ? badRequest : _encode('200 OK', _json.convert(data));
@@ -97,6 +100,7 @@ class _Responses {
     final type = payload == null ? '' : 'Content-Type: application/json\r\n';
     final headers = ascii.encode(
       'HTTP/1.1 $status\r\n$type'
+      'Date: ${HttpDate.format(DateTime.now().toUtc())}\r\n'
       'Content-Length: ${payload?.length ?? 0}\r\n'
       'Connection: $connection\r\n\r\n',
     );

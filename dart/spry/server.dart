@@ -1,7 +1,8 @@
-import 'dart:io' show ContentType, HttpException, HttpStatus;
+import 'dart:io' show ContentType, HttpDate, HttpException, HttpStatus;
 
 import 'routing.dart' as benchmark;
 import 'cluster.dart';
+
 import 'package:spry/osrv.dart' show Server;
 import 'package:spry/osrv/dart.dart' show serve;
 import 'package:spry/spry.dart';
@@ -29,12 +30,12 @@ Future<void> startServer() async {
   await runtime.closed;
 }
 
-Response index(Event _) => Response();
+Response index(Event _) => _withDate(Response());
 
 Response getUser(Event event) =>
     _json(benchmark.user(event.params.required('id')));
 
-Response createUser(Event _) => Response();
+Response createUser(Event _) => _withDate(Response());
 
 Response serialize(Event event) =>
     _json(benchmark.serialize(event.url.queryParametersAll));
@@ -76,7 +77,7 @@ Future<Response> upload(Event event) async {
       }
     }
     if (file == null) return _error(HttpStatus.badRequest);
-    return Response.json(await benchmark.upload(file.stream()));
+    return _json(await benchmark.upload(file.stream()));
   } on FormatException {
     return _error(HttpStatus.badRequest);
   } on HttpException {
@@ -89,7 +90,14 @@ ContentType? _contentType(Event event) {
   return value == null ? null : ContentType.parse(value);
 }
 
-Response _error(int status) => Response(null, ResponseInit(status: status));
+Response _error(int status) =>
+    _withDate(Response(null, ResponseInit(status: status)));
 
-Response _json(Object? data) =>
-    data == null ? _error(HttpStatus.badRequest) : Response.json(data);
+Response _json(Object? data) => data == null
+    ? _error(HttpStatus.badRequest)
+    : _withDate(Response.json(data));
+
+Response _withDate(Response response) {
+  response.headers.set('date', HttpDate.format(DateTime.now().toUtc()));
+  return response;
+}

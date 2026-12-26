@@ -11,4 +11,3 @@ framework:
     - "**/*.dart"
   engines:
     - aot
-    - vm
