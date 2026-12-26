@@ -86,7 +86,7 @@ jobs:
       - name: Install JavaScript source check tools
         if: matrix.language == 'javascript'
         run: npm install --prefix .spec/javascript --no-package-lock --ignore-scripts
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         if: matrix.language == 'python'
         with:
           python-version: "3.15"
