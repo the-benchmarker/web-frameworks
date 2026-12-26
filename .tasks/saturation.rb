@@ -23,7 +23,7 @@ require 'shellwords'
 options = {}
 OptionParser.new do |opts|
   opts.on('--cid PATH', 'Path to container ID file') { |v| options[:cid] = v }
-  opts.on('--container-cli NAME', %w[docker kiri], 'Container CLI (default: docker)') { |v| options[:container_cli] = v }
+  opts.on('--container-cli NAME', %w[docker podman kiri], 'Container CLI (default: docker)') { |v| options[:container_cli] = v }
   opts.on('--state PATH', 'Path to the bracket state file') { |v| options[:state] = v }
   opts.on('--out PATH', 'Where to write the result (stop only)') { |v| options[:out] = v }
   opts.on('--cores N', Float, 'Cores the server container was given') { |v| options[:cores] = v }

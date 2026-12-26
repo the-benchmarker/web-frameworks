@@ -15,7 +15,7 @@ import (
 	"github.com/savsgio/atreugo/v11"
 )
 
-func bad(ctx *atreugo.RequestCtx) { ctx.SetStatusCode(400) }
+func bad(ctx *atreugo.RequestCtx)                             { ctx.SetStatusCode(400) }
 func jsonResponse(ctx *atreugo.RequestCtx, value interface{}) { _ = ctx.JSONResponse(value) }
 
 func ascii(value string, low, high byte) bool {

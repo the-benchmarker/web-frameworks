@@ -1,4 +1,5 @@
 require 'etc'
+require 'shellwords'
 
 # Prefix that pins the load generator to a CPU set so it cannot contend with the
 # server under test. Empty string when LOAD_CPUS is unset, which leaves the
@@ -35,6 +36,35 @@ end
 # SERVER_CPUS is set. `rake config` writes it at the repository root.
 SERVER_CPUS_ONLINE = '.server-cpus-online'.freeze
 
+# Rootless Podman does not reliably expose the cpuset cgroup controller, and
+# Windows hosts do not provide the Linux cgroup interface used by this option.
+# Keep CPU pinning for the supported Linux/Docker benchmark path only.
+def cpu_set_enabled?(value = ENV.fetch('CPUSET', 'true'))
+  !%w[0 false no off].include?(value.to_s.strip.downcase)
+end
+
+def container_cpu_pinning_supported?(provider, platform: RUBY_PLATFORM, enabled: cpu_set_enabled?)
+  enabled && provider == 'docker' && platform.include?('linux')
+end
+
+# Paths in generated container commands must refer to the host running the
+# container CLI. In particular, Windows make commonly uses cmd.exe, which does
+# not expand the POSIX `$(pwd)` syntax used by the old generated commands.
+def container_host_path(path)
+  File.expand_path(path).tr('\\', '/')
+end
+
+def container_shell_path(path)
+  path = container_host_path(path)
+  return %("#{path.gsub('"', '\\"')}") if Gem.win_platform?
+
+  Shellwords.escape(path)
+end
+
+def container_bind_mount(source, target)
+  "--mount type=bind,source=#{container_shell_path(source)},target=#{target},readonly"
+end
+
 # docker run options that give the server container its CPUs. Empty string
 # when SERVER_CPUS is unset, which leaves the command byte-identical to the
 # unpinned form.
@@ -47,14 +77,13 @@ SERVER_CPUS_ONLINE = '.server-cpus-online'.freeze
 # hardware_concurrency, Nim, Dart, Python's os.cpu_count) starts one per host
 # CPU. Mounting the allotted set over the online list makes both answers the
 # same, so every server is measured with the CPU count it was given.
-def server_cpu_options(server_cpus)
+def server_cpu_options(server_cpus, directory = Dir.pwd)
   return '' unless server_cpus
 
   options = "--cpuset-cpus=#{server_cpus.gsub(/\s+/, '')} "
   return options unless cpuset_size(server_cpus)
 
-  "#{options}--mount type=bind,source=\"$$(pwd)/#{SERVER_CPUS_ONLINE}\"," \
-    'target=/sys/devices/system/cpu/online,readonly '
+  "#{options}#{container_bind_mount(File.join(directory, SERVER_CPUS_ONLINE), '/sys/devices/system/cpu/online')} "
 end
 
 # Writes the file server_cpu_options mounts, in the kernel's own format (a CPU
