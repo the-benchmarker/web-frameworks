@@ -1,0 +1,18 @@
+reviewers:
+  - cpunion
+
+language:
+  version: '0.8'
+  website: taut-lang.org
+
+  files:
+    - "**/*.taut"
+    - "taut.toml"
+
+  engines:
+    default:
+      command: /server
+
+framework:
+  engines:
+    - default
