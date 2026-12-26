@@ -3,7 +3,7 @@
   "extends": ["config:recommended", ":preserveSemverRanges"],
   "separateMultipleMajor": true,
   "automerge": false,
-  "platformAutomerge": false,
+  "platformAutomerge": true,
   "assignAutomerge": false,
   "assignees": ["renovate[bot]"],
   "reviewers": ["waghanza"],

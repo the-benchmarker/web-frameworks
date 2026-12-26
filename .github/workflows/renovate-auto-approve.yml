@@ -1,0 +1,27 @@
+name: Renovate auto-approve
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, synchronize]
+
+permissions:
+  contents: read
+  pull_requests: write
+
+jobs:
+  approve:
+    # Only approve PRs authored by Renovate. waghanza's approval is still
+    # required separately (see CODEOWNERS and branch protection).
+    if: github.event.pull_request.user.login == 'renovate[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Approve pull request
+        env:
+          # Defaults to GITHUB_TOKEN (github-actions[bot]).
+          # To use a dedicated account instead, add a repository secret
+          # named RENOVATE_APPROVE_TOKEN (PAT or GitHub App token with
+          # pull request write access).
+          GH_TOKEN: ${{ secrets.RENOVATE_APPROVE_TOKEN || github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: gh pr review "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --approve
