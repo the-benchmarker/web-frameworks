@@ -5,7 +5,7 @@ import PackageDescription
 let package = Package(
     name: "SwifterBenchmark",
     dependencies: [
-        .package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0"),
+        .package(url: "https://github.com/apple/swift-crypto.git", from: "4.5.2"),
     ],
     targets: [
         .target(
