@@ -10,7 +10,9 @@ open Falco
 open Falco.Routing
 open Microsoft.AspNetCore.Builder
 open Microsoft.AspNetCore.Http
+open Microsoft.AspNetCore.WebUtilities
 open Microsoft.Extensions.Logging
+open Microsoft.Net.Http.Headers
 
 // ---------------------------------
 // Helpers
@@ -76,6 +78,77 @@ let private describeUpload (path: string) =
            checksum = Convert.ToHexStringLower(hash.GetHashAndReset()) |}
     finally
         ArrayPool<byte>.Shared.Return(buffer)
+
+let private extractBoundary (contentType: string) =
+    contentType.Split(';')
+    |> Seq.skip 1
+    |> Seq.tryPick (fun parameter ->
+        let parameter = parameter.Trim()
+        if parameter.StartsWith("boundary=", StringComparison.OrdinalIgnoreCase) then
+            Some (parameter.Substring("boundary=".Length).Trim().Trim('"'))
+        else
+            None)
+    |> Option.defaultValue ""
+
+let private isValidBoundary (boundary: string) =
+    // RFC 2046 section 5.1.1: bchars = DIGIT / ALPHA / "'" / "(" / ")" / "+" / "_" /
+    // "," / "-" / "." / "/" / ":" / "=" / "?" / SPACE (space not allowed last).
+    not (String.IsNullOrEmpty boundary)
+    && not (boundary.EndsWith(" "))
+    && boundary
+       |> Seq.forall (fun c -> Char.IsAsciiLetterOrDigit c || "'()+_,-./:=? ".Contains c)
+
+let private handleUpload (ctx: HttpContext) (contentType: string) = task {
+    let boundary = extractBoundary contentType
+    if not (isValidBoundary boundary) then
+        ctx.Response.StatusCode <- 400
+    else
+        try
+            // Parse sections directly: ReadFormAsync cannot distinguish a part with
+            // filename="" (unselected, ignored) from a text part without filename
+            // (rejected), since both surface as form values.
+            let reader = MultipartReader(boundary, ctx.Request.Body)
+            let mutable candidates: string list = []
+            let mutable hasTextFilePart = false
+            let mutable reading = true
+            while reading do
+                let! section = reader.ReadNextSectionAsync()
+                match section with
+                | null ->
+                    reading <- false
+                | section ->
+                    let disposition =
+                        ContentDispositionHeaderValue.Parse(section.Headers["Content-Disposition"].ToString())
+                    if disposition.Name.Value = "file" then
+                        if disposition.FileName.HasValue then
+                            if not (String.IsNullOrEmpty disposition.FileName.Value) then
+                                let tempPath = Path.GetTempFileName()
+                                let fileStream = File.Create(tempPath)
+                                do! section.Body.CopyToAsync(fileStream)
+                                fileStream.Dispose()
+                                candidates <- tempPath :: candidates
+                            else
+                                do! section.Body.CopyToAsync(Stream.Null)
+                        else
+                            hasTextFilePart <- true
+                            do! section.Body.CopyToAsync(Stream.Null)
+                    else
+                        do! section.Body.CopyToAsync(Stream.Null)
+            match candidates with
+            | [ tempPath ] when not hasTextFilePart ->
+                try
+                    let result = describeUpload tempPath
+                    let json = JsonSerializer.Serialize(result)
+                    ctx.Response.ContentType <- "application/json"
+                    do! ctx.Response.WriteAsync(json)
+                finally
+                    File.Delete(tempPath)
+            | _ ->
+                candidates |> List.iter (fun path -> File.Delete path)
+                ctx.Response.StatusCode <- 400
+        with _ ->
+            ctx.Response.StatusCode <- 400
+}
 
 // ---------------------------------
 // Main
@@ -145,27 +218,7 @@ let main args =
                     if isNull contentType || not (contentType.StartsWith("multipart/form-data")) then
                         ctx.Response.StatusCode <- 415
                     else
-                        let! form = ctx.Request.ReadFormAsync()
-                        let fileParts =
-                            form.Files
-                            |> Seq.filter (fun f -> f.Name = "file" && f.FileName <> "")
-                            |> Seq.toList
-                        match fileParts with
-                        | [ file ] ->
-                            use stream = file.OpenReadStream()
-                            use ms = new MemoryStream()
-                            do! stream.CopyToAsync(ms)
-                            let tempPath = Path.GetTempFileName()
-                            try
-                                File.WriteAllBytes(tempPath, ms.ToArray())
-                                let result = describeUpload tempPath
-                                let json = JsonSerializer.Serialize(result)
-                                ctx.Response.ContentType <- "application/json"
-                                do! ctx.Response.WriteAsync(json)
-                            finally
-                                File.Delete(tempPath)
-                        | _ ->
-                            ctx.Response.StatusCode <- 400
+                        do! handleUpload ctx contentType
                 | _ ->
                     do! next.Invoke(ctx)
             } :> Task)) |> ignore
