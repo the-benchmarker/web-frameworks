@@ -73,7 +73,7 @@ jobs:
         with:
           # Check the PR merge commit against its base parent.
           fetch-depth: 2
-      - uses: actions/setup-go@v6
+      - uses: actions/setup-go@v7
         if: matrix.language == 'go'
         with:
           go-version: "1.27.x"
