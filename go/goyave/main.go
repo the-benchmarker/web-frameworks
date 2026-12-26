@@ -1,32 +1,33 @@
 package main
 
 import (
+	"os"
+
 	"goyave.dev/goyave/v5"
 	"goyave.dev/goyave/v5/slog"
-	"net/http"
-	"os"
 )
 
-func register(_ *goyave.Server, router *goyave.Router) {
-	registerRoutes(func(method, path string, handler http.HandlerFunc) {
-		h := func(w *goyave.Response, req *goyave.Request) {
-			fromHTTP(handler, w, req.Request(), req.RouteParams["id"])
-		}
-		if method == "GET" {
-			router.Get(path, h)
-		} else {
-			router.Post(path, h)
-		}
-	})
+func registerRoutes(server *goyave.Server, router *goyave.Router) {
+	router.Get("/", handleEmpty)
+	router.Post("/user", handleEmpty)
+	router.Get("/user/{id}", handleUser)
+	router.Get("/serialization", handleSerialization)
+	router.Post("/deserialization", handleDeserialization)
+	router.Post("/upload", handleUpload)
 }
+
 func main() {
-	server, err := goyave.New(goyave.Options{Logger: slog.DiscardLogger()})
+	server, err := goyave.New(goyave.Options{
+		Logger: slog.DiscardLogger(),
+	})
 	if err != nil {
 		os.Exit(1)
 	}
+
 	server.RegisterSignalHook()
-	server.RegisterRoutes(register)
-	if server.Start() != nil {
+	server.RegisterRoutes(registerRoutes)
+
+	if err := server.Start(); err != nil {
 		os.Exit(1)
 	}
 }

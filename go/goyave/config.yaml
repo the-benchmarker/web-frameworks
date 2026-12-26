@@ -1,4 +1,3 @@
-
 reviewers:
   - System-Glitch
 
@@ -8,3 +7,5 @@ framework:
 
   static_files:
     - config.json
+
+specs: v2

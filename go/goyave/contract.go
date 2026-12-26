@@ -10,145 +10,173 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"goyave.dev/goyave/v5"
 )
 
-func respond(w http.ResponseWriter, value any) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(value)
+// handleEmpty returns an empty 200 response for GET / and POST /user
+func handleEmpty(response *goyave.Response, request *goyave.Request) {
+	response.String(http.StatusOK, "")
 }
 
-func bad(w http.ResponseWriter) { w.WriteHeader(http.StatusBadRequest) }
-
-func mediaType(r *http.Request) string {
-	value, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";")
-	return strings.ToLower(strings.TrimSpace(value))
-}
-
-func isJSON(media string) bool {
-	return media == "application/json" || media == "text/x-json" ||
-		media == "application/jsonrequest" ||
-		(strings.Contains(media, "/") && strings.HasSuffix(media, "+json"))
-}
-
-func validASCII(value string, low, high byte) bool {
-	if len(value) != 8 {
-		return false
+// handleUser handles GET /user/{id}
+// Validates the id is exactly 8 ASCII digits and returns it as JSON
+func handleUser(response *goyave.Response, request *goyave.Request) {
+	id := request.RouteParams["id"]
+	if !validASCII(id, '0', '9') {
+		response.String(http.StatusBadRequest, "")
+		return
 	}
-	for i := 0; i < len(value); i++ {
-		if value[i] < low || value[i] > high {
-			return false
-		}
-	}
-	return true
+	response.JSON(http.StatusOK, map[string]any{"id": id})
 }
 
-func registerRoutes(register func(string, string, http.HandlerFunc)) {
-	empty := func(http.ResponseWriter, *http.Request) {}
-	register("GET", "/", empty)
-	register("POST", "/user", empty)
-	register("GET", "/user/{id}", func(w http.ResponseWriter, r *http.Request) {
-		id := r.PathValue("id")
-		if !validASCII(id, '0', '9') {
-			bad(w)
+// handleSerialization handles GET /serialization?seed=abcdefgh
+// Validates the seed query parameter and returns 100 objects
+func handleSerialization(response *goyave.Response, request *goyave.Request) {
+	// Parse query parameters manually to detect repeated names
+	query, err := url.ParseQuery(request.URL().RawQuery)
+	if err != nil || len(query) != 1 || len(query["seed"]) != 1 {
+		response.String(http.StatusBadRequest, "")
+		return
+	}
+
+	seed := query.Get("seed")
+	if !validASCII(seed, 'a', 'z') {
+		response.String(http.StatusBadRequest, "")
+		return
+	}
+
+	items := make([]map[string]any, 100)
+	for i := range items {
+		items[i] = map[string]any{"seed": seed}
+	}
+	response.JSON(http.StatusOK, items)
+}
+
+// handleDeserialization handles POST /deserialization
+// Validates JSON body with items array and returns count + checksum
+func handleDeserialization(response *goyave.Response, request *goyave.Request) {
+	// Check Content-Type
+	contentType := request.Header().Get("Content-Type")
+	if !isJSONMediaType(contentType) {
+		response.String(http.StatusUnsupportedMediaType, "")
+		return
+	}
+
+	// Reject query parameters
+	if request.URL().RawQuery != "" {
+		response.String(http.StatusBadRequest, "")
+		return
+	}
+
+	// Parse JSON body
+	var body struct {
+		Items []struct {
+			ID json.RawMessage `json:"id"`
+		} `json:"items"`
+	}
+
+	decoder := json.NewDecoder(request.Body())
+	if err := decoder.Decode(&body); err != nil || len(body.Items) != 100 {
+		response.String(http.StatusBadRequest, "")
+		return
+	}
+
+	// Ensure no extra data after the JSON object
+	var extra any
+	if err := decoder.Decode(&extra); err != io.EOF {
+		response.String(http.StatusBadRequest, "")
+		return
+	}
+
+	// Validate each item and compute checksum
+	var checksum int64
+	for _, item := range body.Items {
+		raw := string(item.ID)
+		if len(raw) == 0 || (raw[0] != '-' && (raw[0] < '0' || raw[0] > '9')) {
+			response.String(http.StatusBadRequest, "")
 			return
 		}
-		respond(w, map[string]string{"id": id})
+
+		value, ok := new(big.Rat).SetString(raw)
+		if !ok || !value.IsInt() || value.Sign() < 0 || value.Cmp(big.NewRat(1000000, 1)) > 0 {
+			response.String(http.StatusBadRequest, "")
+			return
+		}
+		checksum += value.Num().Int64()
+	}
+
+	response.JSON(http.StatusOK, map[string]any{
+		"count":    100,
+		"checksum": checksum,
 	})
-	register("GET", "/serialization", func(w http.ResponseWriter, r *http.Request) {
-		query, err := url.ParseQuery(r.URL.RawQuery)
-		if err != nil || len(query) != 1 || len(query["seed"]) != 1 ||
-			!validASCII(query.Get("seed"), 'a', 'z') {
-			bad(w)
-			return
+}
+
+// handleUpload handles POST /upload
+// Validates multipart form-data with a file field and returns file info
+func handleUpload(response *goyave.Response, request *goyave.Request) {
+	contentType := request.Header().Get("Content-Type")
+	mediaType, params, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		response.String(http.StatusUnsupportedMediaType, "")
+		return
+	}
+	if mediaType != "multipart/form-data" {
+		response.String(http.StatusUnsupportedMediaType, "")
+		return
+	}
+
+	boundary := params["boundary"]
+	if !validBoundary(boundary) {
+		response.String(http.StatusBadRequest, "")
+		return
+	}
+
+	reader, err := request.Request().MultipartReader()
+	if err != nil {
+		response.String(http.StatusBadRequest, "")
+		return
+	}
+
+	var first, last *int
+	var checksum string
+	fileCount := 0
+
+	for {
+		part, err := reader.NextRawPart()
+		if err == io.EOF {
+			break
 		}
-		items := make([]map[string]string, 100)
-		for i := range items {
-			items[i] = map[string]string{"seed": query.Get("seed")}
-		}
-		respond(w, items)
-	})
-	register("POST", "/deserialization", func(w http.ResponseWriter, r *http.Request) {
-		if !isJSON(mediaType(r)) {
-			w.WriteHeader(http.StatusUnsupportedMediaType)
-			return
-		}
-		if r.URL.RawQuery != "" {
-			bad(w)
-			return
-		}
-		var body struct {
-			Items []struct {
-				ID json.RawMessage `json:"id"`
-			} `json:"items"`
-		}
-		decoder := json.NewDecoder(r.Body)
-		if decoder.Decode(&body) != nil || len(body.Items) != 100 {
-			bad(w)
-			return
-		}
-		var extra any
-		if decoder.Decode(&extra) != io.EOF {
-			bad(w)
-			return
-		}
-		var checksum int64
-		for _, item := range body.Items {
-			raw := string(item.ID)
-			if len(raw) == 0 || (raw[0] != '-' && (raw[0] < '0' || raw[0] > '9')) || len(raw) > 128 {
-				bad(w)
-				return
-			}
-			value, ok := new(big.Rat).SetString(raw)
-			if !ok || !value.IsInt() || value.Sign() < 0 || value.Cmp(big.NewRat(1000000, 1)) > 0 {
-				bad(w)
-				return
-			}
-			checksum += value.Num().Int64()
-		}
-		respond(w, map[string]int64{"count": 100, "checksum": checksum})
-	})
-	register("POST", "/upload", func(w http.ResponseWriter, r *http.Request) {
-		if mediaType(r) != "multipart/form-data" {
-			w.WriteHeader(http.StatusUnsupportedMediaType)
-			return
-		}
-		_, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		boundary := params["boundary"]
-		if err != nil || len(boundary) == 0 || len(boundary) > 70 || strings.HasSuffix(boundary, " ") {
-			bad(w)
-			return
-		}
-		for _, c := range boundary {
-			if !strings.ContainsRune("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'()+_,-./:=? ", c) {
-				bad(w)
-				return
-			}
-		}
-		reader, err := r.MultipartReader()
 		if err != nil {
-			bad(w)
+			response.String(http.StatusBadRequest, "")
 			return
 		}
-		var first, last *int
-		var checksum string
-		count := 0
-		for {
-			part, err := reader.NextRawPart()
-			if err == io.EOF {
-				break
-			}
-			if err != nil {
-				bad(w)
-				return
-			}
-			_, fields, err := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
-			if err != nil {
+
+		_, fields, err := mime.ParseMediaType(part.Header.Get("Content-Disposition"))
+		if err != nil {
+			part.Close()
+			response.String(http.StatusBadRequest, "")
+			return
+		}
+
+		name := fields["name"]
+		filename, hasFilename := fields["filename"]
+
+		if name == "file" {
+			if !hasFilename {
+				// Text field with name "file" is not allowed
 				part.Close()
-				bad(w)
+				response.String(http.StatusBadRequest, "")
 				return
 			}
-			if fields["name"] == "file" && fields["filename"] != "" {
-				count++
+			if filename != "" {
+				fileCount++
+				if fileCount > 1 {
+					part.Close()
+					response.String(http.StatusBadRequest, "")
+					return
+				}
+
 				hash := sha256.New()
 				buf := make([]byte, 32768)
 				for {
@@ -167,31 +195,72 @@ func registerRoutes(register func(string, string, http.HandlerFunc)) {
 					}
 					if err != nil {
 						part.Close()
-						bad(w)
+						response.String(http.StatusBadRequest, "")
 						return
 					}
 				}
 				checksum = hex.EncodeToString(hash.Sum(nil))
-			} else if fields["name"] == "file" {
-				if _, hasFilename := fields["filename"]; !hasFilename {
-					count++
-				}
 			}
-			if _, err := io.Copy(io.Discard, part); err != nil {
-				part.Close()
-				bad(w)
-				return
-			}
-			part.Close()
+			// filename="" is an unselected file input, ignore it
 		}
-		if count != 1 || checksum == "" {
-			bad(w)
+
+		if _, err := io.Copy(io.Discard, part); err != nil {
+			part.Close()
+			response.String(http.StatusBadRequest, "")
 			return
 		}
-		respond(w, struct {
-			First    *int   `json:"first_byte"`
-			Last     *int   `json:"last_byte"`
-			Checksum string `json:"checksum"`
-		}{first, last, checksum})
+		part.Close()
+	}
+
+	if fileCount != 1 || checksum == "" {
+		response.String(http.StatusBadRequest, "")
+		return
+	}
+
+	response.JSON(http.StatusOK, map[string]any{
+		"first_byte": first,
+		"last_byte":  last,
+		"checksum":   checksum,
 	})
+}
+
+// validASCII checks if a string is exactly 8 characters of ASCII in [low, high]
+func validASCII(value string, low, high byte) bool {
+	if len(value) != 8 {
+		return false
+	}
+	for i := 0; i < len(value); i++ {
+		if value[i] < low || value[i] > high {
+			return false
+		}
+	}
+	return true
+}
+
+// isJSONMediaType checks if the content type is a valid JSON media type
+func isJSONMediaType(contentType string) bool {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		return false
+	}
+	switch mediaType {
+	case "application/json", "text/x-json", "application/jsonrequest":
+		return true
+	}
+	_, subtype, ok := strings.Cut(mediaType, "/")
+	return ok && len(subtype) > len("+json") && strings.HasSuffix(subtype, "+json")
+}
+
+// validBoundary checks if a multipart boundary is valid
+func validBoundary(boundary string) bool {
+	if len(boundary) == 0 || len(boundary) > 70 || strings.HasSuffix(boundary, " ") {
+		return false
+	}
+	const allowed = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'()+_,-./:=? "
+	for _, c := range boundary {
+		if !strings.ContainsRune(allowed, c) {
+			return false
+		}
+	}
+	return true
 }
