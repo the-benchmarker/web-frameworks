@@ -67,7 +67,7 @@ jobs:
     needs: changes
     if: ${{ fromJson(needs.changes.outputs.source_checks)[0] != null }}
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         language: ${{ fromJson(needs.changes.outputs.source_checks) }}
     runs-on: ubuntu-latest
@@ -121,7 +121,7 @@ jobs:
     needs: changes
     if: ${{ fromJson(needs.changes.outputs.languages).include[0] != null }}
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix: ${{ fromJson(needs.changes.outputs.languages) }}
     uses: ./.github/workflows/ci-language.yml
     with:
