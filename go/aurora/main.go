@@ -1,14 +1,16 @@
 package main
 
 import (
-	"fmt"
+	"net/http"
+
 	"gitee.com/aurora-engine/aurora"
+	"go.uber.org/zap"
 )
 
 func main() {
-	err := aurora.Run(&Server{aurora.New()})
-	if err != nil {
-		fmt.Println(err)
-		return
-	}
+	engine := aurora.New(aurora.Logger(zap.NewNop()))
+	engine.Port = "3000"
+	_ = aurora.Run(&Server{engine})
 }
+
+func empty(http.ResponseWriter, *http.Request) {}

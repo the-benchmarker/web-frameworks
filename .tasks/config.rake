@@ -91,15 +91,27 @@ def commands_for(language, framework, variant, provider = 'docker')
   routes = BenchmarkWorkloads.routes(specs: specs)
 
   # Pin the server and load generator independently when CPU sets are supplied.
-  server_cpus = ENV.fetch('SERVER_CPUS', nil)
-  load_cpus = ENV.fetch('LOAD_CPUS', nil)
-  cpuset = server_cpu_options(server_cpus)
+  server_cpus = if container_cpu_pinning_supported?(provider)
+                  ENV.fetch('SERVER_CPUS', nil)
+                end
+  load_cpus = ENV.fetch('LOAD_CPUS', nil) if container_cpu_pinning_supported?(provider)
+  cpuset = server_cpu_options(server_cpus, directory)
   docker_run_options = app_config.dig('language', 'docker_run_options').to_s
   taskset = load_generator_prefix(load_cpus)
+  fixture_mounts = if specs == 'v2'
+                     [
+                       container_bind_mount(File.join(directory, 'deserialization.json'), '/deserialization.json'),
+                       container_bind_mount(File.join(directory, 'upload.bin'), '/upload.bin')
+                     ].join(' ') + ' '
+                   else
+                     ''
+                   end
 
   options = { language: language, framework: framework, variant: variant, cpuset: cpuset,
               kiri_port_mapping: RUBY_PLATFORM.include?('linux') ? '' : '-p 127.0.0.1:3000:3000 ',
-              docker_run_options: docker_run_options, v2: specs == 'v2', manifest: "#{MANIFESTS[:container]}.#{variant}" }
+              podman_network_options: RUBY_PLATFORM.include?('linux') ? '--network host ' : '-p 127.0.0.1:3000:3000 ',
+              docker_run_options: docker_run_options, fixture_mounts: fixture_mounts,
+              v2: specs == 'v2', manifest: "#{MANIFESTS[:container]}.#{variant}" }
   commands = { build: [], collect: [], clean: [], warmup: [], unbuild: [], test: [], 'memory-idle': [] }
   prerequisites = Hash.new { |h, k| h[k] = [] }
 
@@ -107,7 +119,7 @@ def commands_for(language, framework, variant, provider = 'docker')
   # Engine API, so it builds and runs the image itself just like Docker does.
   if app_config.key?('binaries') && !provider.start_with?('docker', 'podman', 'kiri')
     commands << "docker build -f #{MANIFESTS[:container]}.#{variant} -t #{language}.#{framework} ."
-    commands << "docker run -td --log-driver=none #{language}.#{framework} > cid.txt"
+    commands << "docker run -td#{language}.#{framework} > cid.txt"
     app_config['binaries'].each do |out|
       if out.count(File::Separator).positive?
         FileUtils.mkdir_p(File.join(directory, File.dirname(out)))
@@ -156,7 +168,7 @@ def commands_for(language, framework, variant, provider = 'docker')
 
   hostname = File.join(directory, language, framework, "ip-#{variant}.txt")
   cid_file = File.join(directory, language, framework, "cid-#{variant}.txt")
-  container_cli = provider == 'kiri' ? 'kiri' : 'docker'
+  container_cli = { 'docker' => 'docker', 'podman' => 'podman', 'kiri' => 'kiri' }.fetch(provider, 'docker')
   saturation_probe = File.join(File.dirname(__FILE__), 'saturation.rb')
   latency_probe = File.join(File.dirname(__FILE__), 'latency_rate.rb')
   zrk = "#{taskset}zrk --plain --closed -t #{threads}"
@@ -409,7 +421,9 @@ task :config do
   end
 
   # The server containers mount this as their list of online CPUs.
-  write_server_cpus_online(ENV.fetch('SERVER_CPUS', nil))
+  if container_cpu_pinning_supported?(provider)
+    write_server_cpus_online(ENV.fetch('SERVER_CPUS', nil))
+  end
 
   Dir.glob('*/*/config.yaml').each do |path|
     dir = File.dirname(path)

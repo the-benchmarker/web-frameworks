@@ -7,19 +7,16 @@ import (
 )
 
 func main() {
+	beego.BConfig.EnableGzip = false
+	beego.BConfig.Log.AccessLogs = false
 	logs.SetLevel(logs.LevelEmergency - 1)
-
-	beego.Get("/", func(ctx *context.Context) {
-		ctx.WriteString("")
-	})
-
-	beego.Get("/user/:id", func(ctx *context.Context) {
-		ctx.WriteString(ctx.Input.Param(":id"))
-	})
-
-	beego.Post("/user", func(ctx *context.Context) {
-		ctx.WriteString("")
-	})
-
+	beego.Get("/", empty)
+	beego.Post("/user", empty)
+	beego.Get("/user/:id", user)
+	beego.Get("/serialization", serialization)
+	beego.Post("/deserialization", deserialization)
+	beego.Post("/upload", upload)
 	beego.Run(":3000")
 }
+
+func empty(*context.Context) {}

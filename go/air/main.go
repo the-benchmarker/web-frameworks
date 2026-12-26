@@ -17,12 +17,15 @@ func main() {
 	})
 
 	a.GET("/user/:id", func(req *air.Request, res *air.Response) error {
-		return res.WriteString(req.Param("id").Value().String())
+		return serveUser(req, res)
 	})
 
 	a.POST("/user", func(req *air.Request, res *air.Response) error {
 		return res.WriteString("")
 	})
+	a.GET("/serialization", serialization)
+	a.POST("/deserialization", deserialization)
+	a.POST("/upload", upload)
 
 	a.Serve()
 }

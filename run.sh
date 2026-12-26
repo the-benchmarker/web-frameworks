@@ -19,6 +19,27 @@ release_benchmark_port() {
   return 1
 }
 
+wait_for_benchmark_server() {
+  timeout_seconds=${SERVER_START_TIMEOUT:-120}
+  deadline=$((SECONDS + timeout_seconds))
+  echo "Waiting for the benchmark server on port 3000 (timeout ${timeout_seconds}s)."
+
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    status=$(curl --noproxy '*' --silent --connect-timeout 2 --max-time 5 \
+      --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/) || status='000'
+    case "$status" in
+      2??)
+        echo "Benchmark server is ready."
+        return 0
+        ;;
+    esac
+    sleep 1
+  done
+
+  echo "Benchmark server did not become ready within ${timeout_seconds}s." >&2
+  return 1
+}
+
 # zrk is the load generator every `collect` target shells out to, and nothing
 # in this repo installs it. Without this check a missing zrk surfaces as a
 # "command not found" per framework, hours into a run, with empty .results and
@@ -62,9 +83,9 @@ if [ "`printf '%s\n%s\n' "$ZRK_MIN" "$ZRK_VERSION" | sort -V | head -n1`" != "$Z
 	exit 1
 fi
 
-for tool in ss fuser; do
+for tool in ss fuser curl; do
   if ! command -v "$tool" > /dev/null 2>&1; then
-    echo "$tool is required to release TCP port 3000 before each benchmark." >&2
+    echo "$tool is required by the benchmark runner." >&2
     exit 1
   fi
 done
@@ -94,14 +115,16 @@ while read line ; do
   rm -fr  ${BASEDIR}/${LANGUAGE}/${FRAMEWORK}/.results
   mkdir -p ${BASEDIR}/${LANGUAGE}/${FRAMEWORK}/.results/{64,256,512}
   make -f ${BASEDIR}/${LANGUAGE}/${FRAMEWORK}/.Makefile build
-  sleep 60
+  if ! wait_for_benchmark_server; then
+    make -f ${BASEDIR}/${LANGUAGE}/${FRAMEWORK}/.Makefile unbuild
+    exit 1
+  fi
   make -f ${BASEDIR}/${LANGUAGE}/${FRAMEWORK}/.Makefile test
   ret=$?
   if [ $ret -eq 0 ]; then
     make -f ${BASEDIR}/${LANGUAGE}/${FRAMEWORK}/.Makefile warmup
 #    make -f ${BASEDIR}/${LANGUAGE}/${FRAMEWORK}/.Makefile memory-idle
     make -f ${BASEDIR}/${LANGUAGE}/${FRAMEWORK}/.Makefile collect
-    sleep 5
   else
     echo "Failure in ${LANGUAGE}/${FRAMEWORK}"
   fi

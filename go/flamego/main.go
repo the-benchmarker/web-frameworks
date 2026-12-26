@@ -1,13 +1,18 @@
 package main
 
 import (
+	"io"
+
 	"github.com/flamego/flamego"
 )
 
 func main() {
-	f := flamego.New()
-	f.Get("/", func() string { return "" })
-	f.Get("/user/{id}", func(c flamego.Context) string { return c.Param("id") })
-	f.Post("/user", func() string { return "" })
+	f := flamego.NewWithLogger(io.Discard)
+	f.Get("/", func(flamego.Context) {})
+	f.Post("/user", func(flamego.Context) {})
+	f.Get("/user/{id}", user)
+	f.Get("/serialization", serialization)
+	f.Post("/deserialization", deserialization)
+	f.Post("/upload", upload)
 	f.Run(3000)
 }
