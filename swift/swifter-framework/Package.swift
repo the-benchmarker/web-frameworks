@@ -6,17 +6,14 @@ let package = Package(
     name: "SwifterBenchmark",
     dependencies: [
         .package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0"),
+        .package(url: "https://github.com/httpswift/swifter.git", .upToNextMinor(from: "1.5.0")),
     ],
     targets: [
-        .target(
-            name: "Swifter",
-            path: "Sources/Swifter"
-        ),
         .executableTarget(
             name: "server",
             dependencies: [
                 .product(name: "Crypto", package: "swift-crypto"),
-                "Swifter",
+                .product(name: "Swifter", package: "swifter"),
             ],
             swiftSettings: [
                 .unsafeFlags(["-cross-module-optimization"], .when(configuration: .release)),
