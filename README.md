@@ -156,11 +156,10 @@ bundle install
 bundle exec rake config
 ```
 
-Run the helper tests and check language version metadata with:
+Run the helper tests with:
 
 ```bash
 bundle exec rspec .spec
-ruby .github/scripts/sync-language-versions.rb --check
 ```
 
 Then choose an implementation—for example, `javascript/fastify`—and use its generated Makefile:
