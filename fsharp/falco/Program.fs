@@ -64,13 +64,13 @@ let private describeUpload (path: string) =
         let mutable first = Nullable<byte>()
         let mutable last = Nullable<byte>()
         let mutable offset = 0L
-        let mutable count = RandomAccess.Read(file, buffer.AsSpan(), offset)
+        let mutable count = RandomAccess.Read(file.SafeFileHandle, buffer.AsSpan(), offset)
         while count > 0 do
             if offset = 0L then first <- Nullable(buffer.[0])
             last <- Nullable(buffer.[count - 1])
             hash.AppendData(buffer, 0, count)
             offset <- offset + int64 count
-            count <- RandomAccess.Read(file, buffer.AsSpan(), offset)
+            count <- RandomAccess.Read(file.SafeFileHandle, buffer.AsSpan(), offset)
         {| first_byte = first
            last_byte = last
            checksum = Convert.ToHexStringLower(hash.GetHashAndReset()) |}
@@ -93,13 +93,13 @@ let main args =
             get "/" Response.ofEmpty
             post "/user" Response.ofEmpty
         ])
-        .Use(Func<HttpContext, Task>(fun ctx ->
+        .Use(Func<HttpContext, RequestDelegate, Task>(fun ctx next ->
             task {
                 let path = ctx.Request.Path.Value
                 let method = ctx.Request.Method
                 match method, path with
                 | "GET", p when p.StartsWith("/user/") ->
-                    let id = ctx.Request.RouteValues["id"] :?> string
+                    let id = p.Substring("/user/".Length)
                     if isValidId id then
                         let json = JsonSerializer.Serialize({| id = id |})
                         ctx.Response.ContentType <- "application/json"
@@ -108,8 +108,12 @@ let main args =
                         ctx.Response.StatusCode <- 400
                 | "GET", "/serialization" ->
                     let query = ctx.Request.Query
-                    if query.Count = 1 && query.ContainsKey("seed") then
-                        let seed = query.["seed"].ToString()
+                    let seeds =
+                        query
+                        |> Seq.filter (fun kv -> kv.Key = "seed")
+                        |> Seq.toList
+                    if query.Count = 1 && seeds.Length = 1 then
+                        let seed = seeds.[0].Value.ToString()
                         if isValidSeed seed then
                             let items = Array.init 100 (fun _ -> {| seed = seed |})
                             let json = JsonSerializer.Serialize(items)
@@ -163,7 +167,8 @@ let main args =
                         | _ ->
                             ctx.Response.StatusCode <- 400
                 | _ ->
-                    ctx.Response.StatusCode <- 404
-            } :> Task))
-        .Run()
+                    do! next.Invoke(ctx)
+            } :> Task)) |> ignore
+
+    app.Run()
     0
