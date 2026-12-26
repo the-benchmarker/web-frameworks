@@ -4,7 +4,7 @@ language:
     aot:
       command: /app/bin/server
     vm:
-      command: dart run /app/server.dart
+      command: dart run server.dart
 
 framework:
   files:

@@ -1,5 +1,5 @@
-specs: v1
-
 framework:
+  engines:
+    - vm
   github: rikulo/stream
-  version: 5.1
+  version: 5.2

@@ -1,123 +1,108 @@
-import 'dart:io' show Platform;
-import 'dart:isolate' show Isolate;
-import 'dart:typed_data' show Uint8List;
+import 'dart:convert';
+import 'dart:io' show ContentType, HttpException;
+import 'dart:typed_data';
 
-import 'package:jet_server/jet_server.dart' show HttpRequest, JetServer;
+import 'routing.dart' as benchmark;
+import 'cluster.dart';
+import 'package:jet_server/jet_server.dart';
 
-final _okKeepAlive = Uint8List.fromList(
-  'HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n'
-      .codeUnits,
-);
+import 'multipart.dart';
 
-final _okClose = Uint8List.fromList(
-  'HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'.codeUnits,
-);
+Future<void> main() => runWorkers(startServer);
 
-final _notFoundKeepAlive = Uint8List.fromList(
-  'HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n'
-      .codeUnits,
-);
+Future<void> startServer() =>
+    JetServer(handler: handleRequest, port: 3000, reusePort: true).serve();
 
-final _notFoundClose = Uint8List.fromList(
-  'HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'
-      .codeUnits,
-);
-
-final _userPrefix = Uint8List.fromList(
-  'HTTP/1.1 200 OK\r\nContent-Length: '.codeUnits,
-);
-
-final _userMidKeepAlive = Uint8List.fromList(
-  '\r\nConnection: keep-alive\r\n\r\n'.codeUnits,
-);
-
-final _userMidClose = Uint8List.fromList(
-  '\r\nConnection: close\r\n\r\n'.codeUnits,
-);
-
-// ASCII length digits.
-final _lengthDigits = List<Uint8List>.generate(128, (i) {
-  if (i < 10) return Uint8List.fromList([0x30 + i]);
-  return Uint8List.fromList(i.toString().codeUnits);
-});
-
-@pragma('vm:always-consider-inlining')
-Uint8List _digits(int n) =>
-    n < 128 ? _lengthDigits[n] : Uint8List.fromList(n.toString().codeUnits);
-
-Uint8List handleRequest(HttpRequest req) {
-  final buf = req.buffer;
-  final methodLen = req.method.len;
-  final methodStart = req.method.start;
-  final pathLen = req.path.len;
-  final pathStart = req.path.start;
-
-  // GET
-  if (methodLen == 3 &&
-      buf[methodStart] == 0x47 &&
-      buf[methodStart + 1] == 0x45 &&
-      buf[methodStart + 2] == 0x54) {
-    if (pathLen == 1 && buf[pathStart] == 0x2F) {
-      return req.keepAlive ? _okKeepAlive : _okClose;
-    }
-
-    // /user/:id (path starts with /user/)
-    if (pathLen > 6 &&
-        buf[pathStart] == 0x2F &&
-        buf[pathStart + 1] == 0x75 &&
-        buf[pathStart + 2] == 0x73 &&
-        buf[pathStart + 3] == 0x65 &&
-        buf[pathStart + 4] == 0x72 &&
-        buf[pathStart + 5] == 0x2F) {
-      final idLen = pathLen - 6;
-      final mid = req.keepAlive ? _userMidKeepAlive : _userMidClose;
-      final digits = _digits(idLen);
-      final res = Uint8List(
-        _userPrefix.length + digits.length + mid.length + idLen,
-      );
-      var o = 0;
-      res.setRange(o, o + _userPrefix.length, _userPrefix);
-      o += _userPrefix.length;
-      res.setRange(o, o + digits.length, digits);
-      o += digits.length;
-      res.setRange(o, o + mid.length, mid);
-      o += mid.length;
-      final idStart = pathStart + 6;
-      for (var i = 0; i < idLen; i++) {
-        res[o + i] = buf[idStart + i];
-      }
-      return res;
-    }
-
-    return req.keepAlive ? _notFoundKeepAlive : _notFoundClose;
+Uint8List handleRequest(HttpRequest request) {
+  final response = request.response;
+  try {
+    final method = request.read(request.method);
+    final uri = Uri.parse(request.read(request.path));
+    return switch ((method, uri.pathSegments)) {
+      ('GET', []) || ('POST', ['user']) => response.ok,
+      ('GET', ['user', final id]) => response.json(benchmark.user(id)),
+      ('GET', ['serialization']) => response.json(
+        benchmark.serialize(uri.queryParametersAll),
+      ),
+      ('POST', ['deserialization']) => deserialize(request, uri),
+      ('POST', ['upload']) => upload(request),
+      _ => response.notFound,
+    };
+  } on FormatException {
+    return response.badRequest;
+  } on HttpException {
+    return response.badRequest;
   }
-
-  // POST /user
-  if (methodLen == 4 &&
-      buf[methodStart] == 0x50 &&
-      buf[methodStart + 1] == 0x4F &&
-      buf[methodStart + 2] == 0x53 &&
-      buf[methodStart + 3] == 0x54) {
-    if (pathLen == 5 &&
-        buf[pathStart] == 0x2F &&
-        buf[pathStart + 1] == 0x75 &&
-        buf[pathStart + 2] == 0x73 &&
-        buf[pathStart + 3] == 0x65 &&
-        buf[pathStart + 4] == 0x72) {
-      return req.keepAlive ? _okKeepAlive : _okClose;
-    }
-  }
-
-  return req.keepAlive ? _notFoundKeepAlive : _notFoundClose;
 }
 
-void main() {
-  for (var i = 0; i < Platform.numberOfProcessors - 1; i++) {
-    Isolate.spawn((_) => startServer(), null);
+Uint8List deserialize(HttpRequest request, Uri uri) {
+  if (!benchmark.isJson(request.contentType?.mimeType)) {
+    return request.response.unsupportedMediaType;
   }
-  startServer();
+  if (uri.query.isNotEmpty) return request.response.badRequest;
+
+  final data = jsonDecode(utf8.decode(request.body));
+  return request.response.json(benchmark.deserialize(data));
 }
 
-void startServer() {
-  JetServer(handler: handleRequest, port: 3000, reusePort: true).serve();
+Uint8List upload(HttpRequest request) {
+  final type = request.contentType;
+  if (type == null || type.mimeType != 'multipart/form-data') {
+    return request.response.unsupportedMediaType;
+  }
+  final boundary = type.parameters['boundary'];
+  if (!benchmark.validBoundary(boundary)) {
+    return request.response.badRequest;
+  }
+
+  final file = uploadedFile(request.body, boundary!, 'file');
+  if (file == null) return request.response.badRequest;
+  return request.response.json(benchmark.uploadBytes(file));
+}
+
+extension on HttpRequest {
+  String read(Slice slice) =>
+      String.fromCharCodes(buffer, slice.start, slice.start + slice.len);
+
+  ContentType? get contentType {
+    final value = header('content-type');
+    return value.len == 0 ? null : ContentType.parse(read(value));
+  }
+
+  Uint8List get body {
+    final start = findHeadersEnd(buffer, version.start, length);
+    return Uint8List.sublistView(buffer, start, length);
+  }
+
+  _Responses get response => keepAlive ? _persistent : _close;
+}
+
+final _persistent = _Responses('keep-alive');
+final _close = _Responses('close');
+
+class _Responses {
+  _Responses(this.connection);
+
+  final String connection;
+  final _json = JsonUtf8Encoder();
+  late final ok = _encode('200 OK');
+  late final badRequest = _encode('400 Bad Request');
+  late final notFound = _encode('404 Not Found');
+  late final unsupportedMediaType = _encode('415 Unsupported Media Type');
+
+  Uint8List json(Object? data) =>
+      data == null ? badRequest : _encode('200 OK', _json.convert(data));
+
+  Uint8List _encode(String status, [List<int>? payload]) {
+    final type = payload == null ? '' : 'Content-Type: application/json\r\n';
+    final headers = ascii.encode(
+      'HTTP/1.1 $status\r\n$type'
+      'Content-Length: ${payload?.length ?? 0}\r\n'
+      'Connection: $connection\r\n\r\n',
+    );
+    if (payload == null) return headers;
+    return Uint8List(headers.length + payload.length)
+      ..setAll(0, headers)
+      ..setAll(headers.length, payload);
+  }
 }

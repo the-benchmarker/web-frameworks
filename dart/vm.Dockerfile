@@ -1,14 +1,12 @@
 FROM dart:3.14
 
 WORKDIR /app
-
 COPY pubspec.yaml pubspec.yaml
-RUN dart pub get --no-precompile
+RUN dart pub get
 
 {{#files}}
-    COPY '{{source}}' '{{target}}'
+COPY '{{source}}' '{{target}}'
 {{/files}}
 
 HEALTHCHECK CMD curl --fail http://0.0.0.0:3000 || exit 1
-
 ENTRYPOINT {{{command}}}

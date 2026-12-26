@@ -1,12 +1,10 @@
 import 'dart:io';
 import 'dart:isolate';
 
-void scale(void Function() task) async {
-  for (var i = 0; i < Platform.numberOfProcessors - 1; i++) {
-    Isolate.spawn((_) => task(), null);
+/// Start one worker per CPU. Each framework binds its own shared listener.
+Future<void> runWorkers(Future<void> Function() start) async {
+  for (var i = 1; i < Platform.numberOfProcessors; i++) {
+    await Isolate.spawn((_) => start(), null);
   }
-
-  // last server running in main isolate
-  // to keep the main isolate running
-  task();
+  await start();
 }

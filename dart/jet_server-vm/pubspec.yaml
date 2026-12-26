@@ -1,7 +1,9 @@
-name: jet_server_api
+name: jet_server_vm_app
 
 environment:
-  sdk: "^3.14.0"
+  sdk: ">=3.14.0 <4.0.0"
 
 dependencies:
-  jet_server: ^0.5.0
+  mime: 2.1.0
+  crypto: 3.0.8
+  jet_server: 0.5.2

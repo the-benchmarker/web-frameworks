@@ -1,7 +1,9 @@
-name: stream_app
+name: stream_vm_app
 
 environment:
-  sdk: "^3.13.0"
+  sdk: ">=3.14.0 <4.0.0"
 
 dependencies:
-  stream: ^5.1.0
+  crypto: 3.0.8
+  mime: 2.1.0
+  stream: 5.2.2

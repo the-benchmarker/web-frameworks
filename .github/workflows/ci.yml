@@ -3,6 +3,10 @@ name: CI
 on:
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   contract:
     runs-on: ubuntu-latest
@@ -63,7 +67,7 @@ jobs:
     needs: changes
     if: ${{ fromJson(needs.changes.outputs.source_checks)[0] != null }}
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         language: ${{ fromJson(needs.changes.outputs.source_checks) }}
     runs-on: ubuntu-latest
@@ -117,7 +121,7 @@ jobs:
     needs: changes
     if: ${{ fromJson(needs.changes.outputs.languages).include[0] != null }}
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix: ${{ fromJson(needs.changes.outputs.languages) }}
     uses: ./.github/workflows/ci-language.yml
     with:
