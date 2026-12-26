@@ -7,6 +7,6 @@ language:
 framework:
   github: dartondox/dox
   website: dartondox.dev
-  version: 3.2
+  version: 3.3
   engines:
     - dox

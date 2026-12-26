@@ -4,4 +4,5 @@ environment:
   sdk: ">=3.14.0 <4.0.0"
 
 dependencies:
-  dox_core: 3.2.20
+  crypto: 3.0.8
+  dox_core: 3.3.0-alpha.3
