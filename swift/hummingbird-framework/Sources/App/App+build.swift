@@ -53,8 +53,8 @@ struct JSONDeserializationOutput {
 
 @CommonSerializable
 struct MultipartUploadOutput {
-    @SerializedName("first_byte") let firstByte: UInt8
-    @SerializedName("last_byte") let lastByte: UInt8
+    @SerializedName("first_byte") let firstByte: UInt8?
+    @SerializedName("last_byte") let lastByte: UInt8?
     let checksum: String
 }
 
@@ -147,11 +147,15 @@ func buildRouter() throws -> Router<AppRequestContext> {
                 }
             }
         }
-        guard let firstByte, let lastByte else { throw HTTPError(.unsupportedMediaType) }
-        
-        let output = MultipartUploadOutput(firstByte: firstByte, lastByte: lastByte, checksum: sha256.finalize().description)
-        let buffer = try JSONSerializer().serializeToByteBuffer(output)
-        return Response(status: .ok, body: .init(byteBuffer: buffer)) 
+        if let firstByte, let lastByte {
+            let output = MultipartUploadOutput(firstByte: firstByte, lastByte: lastByte, checksum: sha256.finalize().description)
+            let buffer = try JSONSerializer().serializeToByteBuffer(output)
+            return Response(status: .ok, body: .init(byteBuffer: buffer))
+        } else {
+            let output = MultipartUploadOutput(firstByte: nil, lastByte: nil, checksum: "")
+            let buffer = try JSONSerializer().serializeToByteBuffer(output)
+            return Response(status: .ok, body: .init(byteBuffer: buffer))
+        }
     }
     return router
 }
