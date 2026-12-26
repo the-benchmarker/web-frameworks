@@ -14,6 +14,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="Helpers.fs" />
+    <Compile Include="Serialization.fs" />
+    <Compile Include="Deserialization.fs" />
+    <Compile Include="Upload.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
