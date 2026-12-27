@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "4.0.10"
+          ruby-version: "4.1.0"
           bundler-cache: true
       - name: Test repository helpers and contract selection
         run: bundle exec rspec .spec
@@ -48,7 +48,7 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "4.0.10"
+          ruby-version: "4.1.0"
           bundler-cache: true
       - name: Install deps
         run: bundle install --jobs 4 --retry 3
@@ -96,7 +96,7 @@ jobs:
       - uses: ruby/setup-ruby@v1
         if: matrix.language == 'ruby'
         with:
-          ruby-version: "4.0.10"
+          ruby-version: "4.1.0"
           bundler-cache: true
       - name: Install rustfmt
         if: matrix.language == 'rust'
