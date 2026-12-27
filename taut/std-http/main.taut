@@ -1,0 +1,1039 @@
+// entries/web-frameworks/main.taut — Pure-Taut HTTP/1.1 Server for the-benchmarker/web-frameworks (V2 Contract)
+//
+// Implements all 6 V2 routes on port 3000 using Taut's verified `std.net.http`, `std.encoding.json`,
+// `std.crypto`, and `std.time` modules (0 `unsafe{}`, zero access/error logging, zero response
+// compression, RFC 9110 IMF-fixdate `Date` header on every 200 response):
+//   - GET  /
+//   - POST /user
+//   - GET  /user/{id}            (8 ASCII digits after percent-decoding -> {"id":"..."})
+//   - GET  /serialization?seed=  (8 lowercase ASCII letters -> 100x {"seed":"..."})
+//   - POST /deserialization      (100 items, integral id in [0, 1000000] -> {"count":100,"checksum":...})
+//   - POST /upload               (RFC 2046/7578 multipart/form-data single file -> first/last byte + SHA-256)
+
+import std.crypto
+import std.encoding.json
+import std.net.http
+import std.os.env
+import std.os.fs
+import std.text
+import std.time
+
+pure fn ascii_lower(b Int) Int {
+    if b >= 65 && b <= 90 { b + 32 } else { b }
+}
+
+pure fn hex_nibble_val(b Int) Int {
+    if b >= 48 && b <= 57 {
+        b - 48
+    } else if b >= 97 && b <= 102 {
+        b - 87
+    } else if b >= 65 && b <= 70 {
+        b - 55
+    } else {
+        -1
+    }
+}
+
+pure fn bytes_eq_ci_text(b Bytes, start Int, stop Int, lit Text) Bool
+    requires start >= 0 && stop >= start && stop <= b.len()
+{
+    let n = lit.len()
+    if stop - start != n {
+        return false
+    }
+    var i = 0
+    while i < n {
+        if ascii_lower(b[start + i].as(Int)) != ascii_lower(lit.byte_at(i)) {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+pure fn bytes_eq_exact(b Bytes, pos Int, needle Bytes) Bool
+    requires pos >= 0
+{
+    let nlen = needle.len()
+    if pos + nlen > b.len() {
+        return false
+    }
+    var i = 0
+    while i < nlen {
+        if b[pos + i] != needle[i] {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+pure fn parse_int_span(b Bytes, start Int, stop Int) Option[Int] {
+    let n = b.len()
+    var i = if start < 0 { 0 } else { start }
+    var j = if stop > n { n } else { stop }
+    while i < j && b[i].match(32u8 | 9u8 | 10u8 | 13u8) {
+        i += 1
+    }
+    while j > i && b[j - 1].match(32u8 | 9u8 | 10u8 | 13u8) {
+        j -= 1
+    }
+    if i >= j {
+        return None
+    }
+    var acc = 0
+    while i < j {
+        let ch = b[i].as(Int)
+        if ch < 48 || ch > 57 {
+            return None
+        }
+        if acc > 1000000 {
+            return None
+        }
+        acc = acc * 10 + (ch - 48)
+        i += 1
+    }
+    Some(acc)
+}
+
+/// Percent-decodes `raw[start..stop]` into `Bytes`. When `plus_as_space` is true, `+` becomes `' '`.
+/// Fails closed (`None`) on any truncated or non-hex `%` sequence.
+pure fn percent_decode_span(raw Bytes, start Int, stop Int, plus_as_space Bool) Option[Bytes]
+    requires start >= 0 && stop >= start && stop <= raw.len()
+{
+    var out = Bytes.new(stop - start)
+    var i = start
+    while i < stop {
+        let ch = raw[i]
+        if ch == 37u8 {
+            if stop - i < 3 {
+                return None
+            }
+            let hi = hex_nibble_val(raw[i + 1].as(Int))
+            let lo = hex_nibble_val(raw[i + 2].as(Int))
+            if hi < 0 || lo < 0 {
+                return None
+            }
+            out.push(((hi << 4) | lo).as(UInt8))
+            i += 3
+        } else if plus_as_space && ch == 43u8 {
+            out.push(32u8)
+            i += 1
+        } else {
+            out.push(ch)
+            i += 1
+        }
+    }
+    Some(out)
+}
+
+pure fn is_eight_ascii_in_range(b Bytes, lo UInt8, hi UInt8) Bool {
+    if b.len() != 8 {
+        return false
+    }
+    var i = 0
+    while i < 8 {
+        let c = b[i]
+        if c < lo || c > hi {
+            return false
+        }
+        i += 1
+    }
+    true
+}
+
+/// Finds a header value range `(start, stop)` (trimmed of OWS) inside `raw[hdr_off..hdr_off+hdr_len]`.
+pure fn find_header_span(raw Bytes, hdr_off Int, hdr_len Int, name Text) Option[(Int, Int)] {
+    let n = raw.len()
+    if hdr_len <= 0 || hdr_off < 0 || hdr_off >= n {
+        return None
+    }
+    let hend = if hdr_off + hdr_len > n { n } else { hdr_off + hdr_len }
+    var line = hdr_off
+    while line < hend
+        invariant line >= hdr_off && line <= hend && hend <= n
+    {
+        var lend = line
+        while lend < hend
+            invariant lend >= line && lend <= hend
+        {
+            if raw[lend] == 13u8 && lend + 1 < hend && raw[lend + 1] == 10u8 {
+                break
+            }
+            lend += 1
+        }
+        var colon = line
+        while colon < lend && raw[colon] != 58u8
+            invariant colon >= line && colon <= lend
+        {
+            colon += 1
+        }
+        if colon < lend && bytes_eq_ci_text(raw, line, colon, name) {
+            var vs = colon + 1
+            while vs < lend && raw[vs].match(32u8 | 9u8)
+                invariant vs >= colon + 1 && vs <= lend
+            {
+                vs += 1
+            }
+            var ve = lend
+            while ve > vs && raw[ve - 1].match(32u8 | 9u8)
+                invariant ve >= vs && ve <= lend
+            {
+                ve -= 1
+            }
+            return Some((vs, ve))
+        }
+        line = if lend + 2 <= hend { lend + 2 } else { hend }
+    }
+    None
+}
+
+pure fn extract_media_type(raw Bytes, vs Int, ve Int) Text
+    requires vs >= 0 && ve >= vs && ve <= raw.len()
+{
+    var semi = vs
+    while semi < ve && raw[semi] != 59u8 {
+        semi += 1
+    }
+    var a = vs
+    while a < semi && raw[a].match(32u8 | 9u8) {
+        a += 1
+    }
+    var b = semi
+    while b > a && raw[b - 1].match(32u8 | 9u8) {
+        b -= 1
+    }
+    let tb = text.TextBuilder.new()
+    var i = a
+    while i < b {
+        tb.push_byte(ascii_lower(raw[i].as(Int)))
+        i += 1
+    }
+    tb.finish()
+}
+
+pure fn is_supported_json_media(media Text) Bool {
+    if media.match("application/json" | "text/x-json" | "application/jsonrequest") {
+        return true
+    }
+    let n = media.len()
+    if n < 8 || !media.ends_with("+json") {
+        return false
+    }
+    match media.find_byte(47) {
+        Some(slash) => slash > 0 && slash + 1 < n - 5
+        None => false
+    }
+}
+
+/// RFC 2046 §5.1.1 boundary character check (`bcharsnospace` + space).
+pure fn is_rfc2046_boundary_char(c Int) Bool {
+    if (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) {
+        return true
+    }
+    c.match(32 | 39 | 40 | 41 | 43 | 44 | 45 | 46 | 47 | 58 | 61 | 63 | 95)
+}
+
+/// RFC 9110 §5.6.2 token character check (used for unquoted `boundary=...` parameter values).
+pure fn is_http_tchar(c Int) Bool {
+    if (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) {
+        return true
+    }
+    c.match(33 | 35 | 36 | 37 | 38 | 39 | 42 | 43 | 45 | 46 | 94 | 95 | 96 | 124 | 126)
+}
+
+/// Parses and validates the `boundary` parameter from a `multipart/form-data; ...` header value.
+pure fn extract_multipart_boundary(raw Bytes, vs Int, ve Int) Option[Bytes]
+    requires vs >= 0 && ve >= vs && ve <= raw.len()
+{
+    var pos = vs
+    while pos < ve && raw[pos] != 59u8
+        invariant pos >= vs && pos <= ve
+    {
+        pos += 1
+    }
+    var found Option[Bytes] = None
+    while pos < ve
+        invariant pos >= 0 && pos >= vs && pos <= ve
+    {
+        if raw[pos] == 59u8 {
+            pos += 1
+        }
+        while pos < ve && raw[pos].match(32u8 | 9u8)
+            invariant pos >= 0 && pos >= vs && pos <= ve
+        {
+            pos += 1
+        }
+        if pos >= ve {
+            break
+        }
+        let kstart = pos
+        while pos < ve && raw[pos] != 61u8 && raw[pos] != 59u8
+            invariant pos >= vs && pos >= kstart && pos <= ve
+        {
+            pos += 1
+        }
+        if pos >= ve || raw[pos] != 61u8 {
+            return None
+        }
+        var kend = pos
+        while kend > kstart && raw[kend - 1].match(32u8 | 9u8)
+            invariant kend >= kstart && kend <= pos
+        {
+            kend -= 1
+        }
+        pos += 1
+        while pos < ve && raw[pos].match(32u8 | 9u8)
+            invariant pos >= vs && pos >= kstart && pos <= ve
+        {
+            pos += 1
+        }
+        let is_boundary_key = if kstart >= 0 && kend >= kstart && kend <= raw.len() {
+            bytes_eq_ci_text(raw, kstart, kend, "boundary")
+        } else {
+            false
+        }
+        var val = Bytes.new(32)
+        var was_quoted = false
+        if pos < ve && raw[pos] == 34u8 {
+            was_quoted = true
+            pos += 1
+            var closed = false
+            while pos < ve
+                invariant pos >= vs && pos <= ve
+            {
+                let ch = raw[pos]
+                if ch == 92u8 {
+                    if pos + 1 >= ve {
+                        return None
+                    }
+                    val.push(raw[pos + 1])
+                    pos += 2
+                } else if ch == 34u8 {
+                    closed = true
+                    pos += 1
+                    break
+                } else {
+                    val.push(ch)
+                    pos += 1
+                }
+            }
+            if !closed {
+                return None
+            }
+            while pos < ve && raw[pos].match(32u8 | 9u8)
+                invariant pos >= vs && pos <= ve
+            {
+                pos += 1
+            }
+            if pos < ve && raw[pos] != 59u8 {
+                return None
+            }
+        } else {
+            let vstart = pos
+            while pos < ve && raw[pos] != 59u8
+                invariant pos >= vstart && pos >= vs && pos <= ve
+            {
+                pos += 1
+            }
+            var vend = pos
+            while vend > vstart && raw[vend - 1].match(32u8 | 9u8)
+                invariant vend >= vstart && vend <= pos
+            {
+                vend -= 1
+            }
+            var k = vstart
+            while k < vend {
+                let c = raw[k].as(Int)
+                if is_boundary_key && !is_http_tchar(c) {
+                    return None
+                }
+                val.push(raw[k])
+                k += 1
+            }
+        }
+        if is_boundary_key {
+            let blen = val.len()
+            if blen == 0 || blen > 70 || val[blen - 1] == 32u8 {
+                return None
+            }
+            var bi = 0
+            while bi < blen {
+                let bc = val[bi].as(Int)
+                if !is_rfc2046_boundary_char(bc) {
+                    return None
+                }
+                if !was_quoted && !is_http_tchar(bc) {
+                    return None
+                }
+                bi += 1
+            }
+            found = Some(val)
+        }
+    }
+    found
+}
+
+record PartDisposition {
+    valid        Bool
+    name         Text
+    has_filename Bool
+    filename     Text
+}
+
+pure fn parse_content_disposition(raw Bytes, vs Int, ve Int) PartDisposition
+    requires vs >= 0 && ve >= vs && ve <= raw.len()
+{
+    let invalid = PartDisposition { valid = false, name = "", has_filename = false, filename = "" }
+    var semi = vs
+    while semi < ve && raw[semi] != 59u8
+        invariant semi >= vs && semi <= ve
+    {
+        semi += 1
+    }
+    var ts = vs
+    while ts < semi && raw[ts].match(32u8 | 9u8)
+        invariant ts >= vs && ts <= semi
+    {
+        ts += 1
+    }
+    var te = semi
+    while te > ts && raw[te - 1].match(32u8 | 9u8)
+        invariant te >= ts && te <= semi
+    {
+        te -= 1
+    }
+    if !bytes_eq_ci_text(raw, ts, te, "form-data") {
+        return invalid
+    }
+    var has_name = false
+    var name_val = ""
+    var has_filename = false
+    var filename_val = ""
+    var pos = semi
+    while pos < ve
+        invariant pos >= 0 && pos >= vs && pos <= ve
+    {
+        if raw[pos] == 59u8 {
+            pos += 1
+        }
+        while pos < ve && raw[pos].match(32u8 | 9u8)
+            invariant pos >= 0 && pos >= vs && pos <= ve
+        {
+            pos += 1
+        }
+        if pos >= ve {
+            break
+        }
+        let kstart = pos
+        while pos < ve && raw[pos] != 61u8 && raw[pos] != 59u8
+            invariant pos >= vs && pos >= kstart && pos <= ve
+        {
+            pos += 1
+        }
+        if pos >= ve || raw[pos] != 61u8 {
+            return invalid
+        }
+        var kend = pos
+        while kend > kstart && raw[kend - 1].match(32u8 | 9u8)
+            invariant kend >= kstart && kend <= pos
+        {
+            kend -= 1
+        }
+        pos += 1
+        while pos < ve && raw[pos].match(32u8 | 9u8)
+            invariant pos >= vs && pos >= kstart && pos <= ve
+        {
+            pos += 1
+        }
+        let tb = text.TextBuilder.new()
+        if pos < ve && raw[pos] == 34u8 {
+            pos += 1
+            var closed = false
+            while pos < ve
+                invariant pos >= vs && pos <= ve
+            {
+                let ch = raw[pos].as(Int)
+                if ch == 92 {
+                    if pos + 1 >= ve {
+                        return invalid
+                    }
+                    tb.push_byte(raw[pos + 1].as(Int))
+                    pos += 2
+                } else if ch == 34 {
+                    closed = true
+                    pos += 1
+                    break
+                } else {
+                    tb.push_byte(ch)
+                    pos += 1
+                }
+            }
+            if !closed {
+                return invalid
+            }
+            while pos < ve && raw[pos].match(32u8 | 9u8)
+                invariant pos >= vs && pos <= ve
+            {
+                pos += 1
+            }
+            if pos < ve && raw[pos] != 59u8 {
+                return invalid
+            }
+        } else {
+            let vstart = pos
+            while pos < ve && raw[pos] != 59u8
+                invariant pos >= vstart && pos >= vs && pos <= ve
+            {
+                pos += 1
+            }
+            var vend = pos
+            while vend > vstart && raw[vend - 1].match(32u8 | 9u8)
+                invariant vend >= vstart && vend <= pos
+            {
+                vend -= 1
+            }
+            var k = vstart
+            while k < vend {
+                tb.push_byte(raw[k].as(Int))
+                k += 1
+            }
+        }
+        let parsed_val = tb.finish()
+        if kstart >= 0 && kend >= kstart && kend <= raw.len() {
+            if bytes_eq_ci_text(raw, kstart, kend, "name") {
+                has_name = true
+                name_val = parsed_val
+            } else if bytes_eq_ci_text(raw, kstart, kend, "filename") {
+                has_filename = true
+                filename_val = parsed_val
+            }
+        }
+    }
+    if !has_name {
+        return invalid
+    }
+    PartDisposition {
+        valid = true
+        name = name_val
+        has_filename = has_filename
+        filename = filename_val
+    }
+}
+
+/// Parses an RFC 2046 / RFC 7578 multipart/form-data body and extracts the exact byte range
+/// `(start, stop)` of the single selected uploaded file part named `"file"`.
+pure fn extract_single_upload_file_span(body Bytes, boundary Bytes) Option[(Int, Int)] {
+    let blen = body.len()
+    var first_delim = Bytes.new(boundary.len() + 2)
+    first_delim.push(45u8)
+    first_delim.push(45u8)
+    first_delim.append(boundary)
+    let fd_len = first_delim.len()
+
+    if blen < fd_len + 2 || !bytes_eq_exact(body, 0, first_delim) {
+        return None
+    }
+    var pos = fd_len
+    if pos + 2 <= blen && body[pos] == 45u8 && body[pos + 1] == 45u8 {
+        // Immediate closing boundary => zero parts => missing required `file` part.
+        return None
+    }
+    if pos + 2 > blen || body[pos] != 13u8 || body[pos + 1] != 10u8 {
+        return None
+    }
+    pos += 2
+
+    var mid_delim = Bytes.new(boundary.len() + 4)
+    mid_delim.push(13u8)
+    mid_delim.push(10u8)
+    mid_delim.push(45u8)
+    mid_delim.push(45u8)
+    mid_delim.append(boundary)
+    let md_len = mid_delim.len()
+
+    var found_file = false
+    var file_start = 0
+    var file_end = 0
+    var saw_closing = false
+
+    while pos < blen {
+        // Locate end of part headers (`\r\n\r\n`)
+        let hdr_start = pos
+        var hdr_end = -1
+        var scan = pos
+        while scan + 3 < blen {
+            if body[scan] == 13u8 && body[scan + 1] == 10u8 && body[scan + 2] == 13u8 && body[scan + 3] == 10u8 {
+                hdr_end = scan
+                break
+            }
+            scan += 1
+        }
+        if hdr_end < 0 {
+            return None
+        }
+        let disp = match find_header_span(body, hdr_start, hdr_end - hdr_start, "content-disposition") {
+            Some((ds, de)) => if ds >= 0 && de >= ds && de <= body.len() {
+                parse_content_disposition(body, ds, de)
+            } else {
+                PartDisposition { valid = false, name = "", has_filename = false, filename = "" }
+            }
+            None => PartDisposition { valid = false, name = "", has_filename = false, filename = "" }
+        }
+        if !disp.valid {
+            return None
+        }
+
+        let part_data_start = hdr_end + 4
+        var dpos = part_data_start
+        var matched_next = false
+        var is_close = false
+        while dpos + md_len <= blen {
+            if body[dpos] == 13u8 && bytes_eq_exact(body, dpos, mid_delim) {
+                let after = dpos + md_len
+                if after + 2 <= blen && body[after] == 13u8 && body[after + 1] == 10u8 {
+                    matched_next = true
+                    is_close = false
+                    break
+                }
+                if after + 2 <= blen && body[after] == 45u8 && body[after + 1] == 45u8 {
+                    let tail = after + 2
+                    if tail == blen || (tail + 2 == blen && body[tail] == 13u8 && body[tail + 1] == 10u8) {
+                        matched_next = true
+                        is_close = true
+                        break
+                    }
+                }
+            }
+            dpos += 1
+        }
+        if !matched_next {
+            return None
+        }
+
+        if disp.name == "file" {
+            if !disp.has_filename {
+                // Text field named `file` is rejected by V2 spec.
+                return None
+            }
+            if !disp.filename.is_empty() {
+                if found_file {
+                    // Repeated uploaded `file` parts are rejected.
+                    return None
+                }
+                found_file = true
+                file_start = part_data_start
+                file_end = dpos
+            }
+        }
+
+        if is_close {
+            saw_closing = true
+            break
+        }
+        pos = dpos + md_len + 2
+    }
+
+    if !saw_closing || !found_file {
+        return None
+    }
+    Some((file_start, file_end))
+}
+
+pure fn write_empty_200_dated(inout out Bytes, imf_date Text, keep_alive Bool) {
+    out.push_text("HTTP/1.1 200 OK\r\nDate: ")
+    out.push_text(imf_date)
+    if keep_alive {
+        out.push_text("\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n")
+    } else {
+        out.push_text("\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+    }
+}
+
+pure fn write_status_error(inout out Bytes, status Int, reason Text, keep_alive Bool) {
+    out.push_text("HTTP/1.1 ")
+    http.http_bytes_push_int_into(out, status)
+    out.push_text(" ")
+    out.push_text(reason)
+    if keep_alive {
+        out.push_text("\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n")
+    } else {
+        out.push_text("\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+    }
+}
+
+pure fn parse_serialization_seed(raw Bytes, qoff Int, qlen Int) Option[Text] {
+    let n = raw.len()
+    if qlen <= 0 || qoff < 0 || qoff + qlen > n {
+        return None
+    }
+    let qend = qoff + qlen
+    var eq = -1
+    var i = qoff
+    while i < qend
+        invariant i >= qoff && i <= qend
+        invariant eq == -1 || (eq >= qoff && eq < qend)
+    {
+        let ch = raw[i]
+        if ch == 38u8 {
+            // Multiple query parameters are strictly rejected.
+            return None
+        }
+        if ch == 61u8 && eq < 0 {
+            eq = i
+        }
+        i += 1
+    }
+    if eq < qoff || eq >= qend {
+        return None
+    }
+    let Some(key_b) = percent_decode_span(raw, qoff, eq, true) else {
+        return None
+    }
+    if key_b.len() != 4 || key_b[0] != 115u8 || key_b[1] != 101u8 || key_b[2] != 101u8 || key_b[3] != 100u8 {
+        return None
+    }
+    let Some(val_b) = percent_decode_span(raw, eq + 1, qend, true) else {
+        return None
+    }
+    if !is_eight_ascii_in_range(val_b, 97u8, 122u8) {
+        return None
+    }
+    Some(val_b.to_text())
+}
+
+pure fn extract_integral_id(v json.JsonValue) Option[Int] {
+    match v {
+        json.JInt(id) => if id >= 0 && id <= 1000000 { Some(id) } else { None }
+        json.JFloat(f) => {
+            if f >= 0.0 && f <= 1000000.0 {
+                match f.as?(Int) {
+                    Some(iv) => if iv >= 0 && iv <= 1000000 && iv.as(Float) == f {
+                        Some(iv)
+                    } else {
+                        None
+                    }
+                    None => None
+                }
+            } else {
+                None
+            }
+        }
+        json.JNull | json.JBool(_) | json.JStr(_) | json.JArr(_) | json.JObj(_) => None
+    }
+}
+
+pure fn process_deserialization_body(body_bytes Bytes) Option[Text] {
+    if body_bytes.len() == 0 {
+        return None
+    }
+    let Ok(doc) = json.JsonValue.parse(body_bytes.to_text()) else {
+        return None
+    }
+    let Some(items_val) = doc.get("items") else {
+        return None
+    }
+    match items_val {
+        json.JArr(items) => {
+            if items.len() != 100 {
+                return None
+            }
+            var checksum = 0
+            var i = 0
+            while i < 100 {
+                let item = items[i]
+                match item {
+                    json.JObj(_) => match item.get("id") {
+                        Some(id_val) => match extract_integral_id(id_val) {
+                            Some(id) => {
+                                checksum += id
+                            }
+                            None => {
+                                return None
+                            }
+                        }
+                        None => {
+                            return None
+                        }
+                    }
+                    json.JNull | json.JBool(_) | json.JInt(_) | json.JFloat(_) | json.JStr(_) | json.JArr(_) => {
+                        return None
+                    }
+                }
+                i += 1
+            }
+            let resp = json.JsonValue.object()
+            .set("count", json.JInt(100))
+            .set("checksum", json.JInt(checksum))
+            .stringify()
+            Some(resp)
+        }
+        json.JNull | json.JBool(_) | json.JInt(_) | json.JFloat(_) | json.JStr(_) | json.JObj(_) => None
+    }
+}
+
+fn handle_request(
+    req http.HttpWireRequest,
+    raw Bytes,
+    chunked_body Option[Bytes],
+    inout out Bytes
+) Int {
+    let ka = req.keep_alive
+    let imf = http.http_format_imf_date(time.now_unix_secs())
+
+    // 1. Static routing: GET /
+    if req.method == http.Get && req.path_eq(raw, "/") {
+        write_empty_200_dated(out, imf, ka)
+        return if ka { 0 } else { 1 }
+    }
+
+    // 3. Method dispatch: POST /user
+    if req.method == http.Post && req.path_eq(raw, "/user") {
+        write_empty_200_dated(out, imf, ka)
+        return if ka { 0 } else { 1 }
+    }
+
+    // 2. Dynamic routing: GET /user/{id}
+    if req.method == http.Get && req.path_starts_with(raw, "/user/") {
+        let pstart = req.path_off + 6
+        let pend = req.path_off + req.path_len
+        if pstart < 0 || pend > raw.len() || pstart >= pend {
+            write_status_error(out, 400, "Bad Request", ka)
+            return if ka { 0 } else { 1 }
+        }
+        var si = pstart
+        while si < pend {
+            if raw[si] == 47u8 {
+                write_status_error(out, 404, "Not Found", ka)
+                return if ka { 0 } else { 1 }
+            }
+            si += 1
+        }
+        match percent_decode_span(raw, pstart, pend, false) {
+            Some(decoded) => if is_eight_ascii_in_range(decoded, 48u8, 57u8) {
+                let body = json.JsonValue.object().set("id", json.JStr(decoded.to_text())).stringify()
+                http.http_wire_write_text_dated_into(out, 200, "application/json", body, imf, ka)
+            } else {
+                write_status_error(out, 400, "Bad Request", ka)
+            }
+            None => write_status_error(out, 400, "Bad Request", ka)
+        }
+        return if ka { 0 } else { 1 }
+    }
+
+    // 4. JSON serialization: GET /serialization?seed=abcdefgh
+    if req.method == http.Get && req.path_eq(raw, "/serialization") {
+        match parse_serialization_seed(raw, req.query_off, req.query_len) {
+            Some(seed) => {
+                var arr = json.JsonValue.array()
+                var i = 0
+                while i < 100 {
+                    arr.append(json.JsonValue.object().set("seed", json.JStr(seed)))
+                    i += 1
+                }
+                http.http_wire_write_text_dated_into(out, 200, "application/json", arr.stringify(), imf, ka)
+            }
+            None => write_status_error(out, 400, "Bad Request", ka)
+        }
+        return if ka { 0 } else { 1 }
+    }
+
+    // 5. JSON deserialization: POST /deserialization
+    if req.method == http.Post && req.path_eq(raw, "/deserialization") {
+        // Spec requires checking Content-Type BEFORE query/body parsing (415 takes precedence).
+        let Some((cts, cte)) = find_header_span(raw, req.hdr_off, req.hdr_len, "content-type") else {
+            write_status_error(out, 415, "Unsupported Media Type", ka)
+            return if ka { 0 } else { 1 }
+        }
+        if cts < 0 || cte < cts || cte > raw.len() {
+            write_status_error(out, 415, "Unsupported Media Type", ka)
+            return if ka { 0 } else { 1 }
+        }
+        if !is_supported_json_media(extract_media_type(raw, cts, cte)) {
+            write_status_error(out, 415, "Unsupported Media Type", ka)
+            return if ka { 0 } else { 1 }
+        }
+        if req.query_len > 0 {
+            write_status_error(out, 400, "Bad Request", ka)
+            return if ka { 0 } else { 1 }
+        }
+        let body_bytes = match chunked_body {
+            Some(cb) => cb
+            None => if req.body_len > 0 && req.body_off >= 0 && req.body_off + req.body_len <= raw.len() {
+                raw[req.body_off..req.body_off + req.body_len]
+            } else {
+                Bytes.new(0)
+            }
+        }
+        match process_deserialization_body(body_bytes) {
+            Some(resp_json) => {
+                http.http_wire_write_text_dated_into(out, 200, "application/json", resp_json, imf, ka)
+            }
+            None => write_status_error(out, 400, "Bad Request", ka)
+        }
+        return if ka { 0 } else { 1 }
+    }
+
+    // 6. Multipart upload: POST /upload
+    if req.method == http.Post && req.path_eq(raw, "/upload") {
+        // Spec requires checking Content-Type BEFORE boundary/body parsing (415 takes precedence).
+        let Some((cts, cte)) = find_header_span(raw, req.hdr_off, req.hdr_len, "content-type") else {
+            write_status_error(out, 415, "Unsupported Media Type", ka)
+            return if ka { 0 } else { 1 }
+        }
+        if cts < 0 || cte < cts || cte > raw.len() {
+            write_status_error(out, 415, "Unsupported Media Type", ka)
+            return if ka { 0 } else { 1 }
+        }
+        if extract_media_type(raw, cts, cte) != "multipart/form-data" {
+            write_status_error(out, 415, "Unsupported Media Type", ka)
+            return if ka { 0 } else { 1 }
+        }
+        let Some(boundary) = extract_multipart_boundary(raw, cts, cte) else {
+            write_status_error(out, 400, "Bad Request", ka)
+            return if ka { 0 } else { 1 }
+        }
+        let body_bytes = match chunked_body {
+            Some(cb) => cb
+            None => if req.body_len > 0 && req.body_off >= 0 && req.body_off + req.body_len <= raw.len() {
+                raw[req.body_off..req.body_off + req.body_len]
+            } else {
+                Bytes.new(0)
+            }
+        }
+        let Some((fstart, fend)) = extract_single_upload_file_span(body_bytes, boundary) else {
+            write_status_error(out, 400, "Bad Request", ka)
+            return if ka { 0 } else { 1 }
+        }
+        let file_bytes = if fend > fstart && fstart >= 0 && fend <= body_bytes.len() {
+            body_bytes[fstart..fend]
+        } else {
+            Bytes.new(0)
+        }
+        let flen = file_bytes.len()
+        let first_val = if flen > 0 { json.JInt(file_bytes[0].as(Int)) } else { json.JNull }
+        let last_val = if flen > 0 { json.JInt(file_bytes[flen - 1].as(Int)) } else { json.JNull }
+        let checksum = crypto.crypto_bytes_to_hex(crypto.crypto_sha256_bytes(file_bytes))
+        let resp = json.JsonValue.object()
+        .set("first_byte", first_val)
+        .set("last_byte", last_val)
+        .set("checksum", json.JStr(checksum))
+        .stringify()
+        http.http_wire_write_text_dated_into(out, 200, "application/json", resp, imf, ka)
+        return if ka { 0 } else { 1 }
+    }
+
+    write_status_error(out, 404, "Not Found", ka)
+    if ka { 0 } else { 1 }
+}
+
+record BenchHandler {
+    tag Int
+}
+
+impl http.HttpWireHandler for BenchHandler {
+    fn handle(
+        self,
+        req http.HttpWireRequest,
+        raw Bytes,
+        chunked_body Option[Bytes],
+        inout out Bytes,
+        inout delay_ms Int
+    ) Int {
+        discard delay_ms
+        handle_request(req, raw, chunked_body, out)
+    }
+}
+
+pure fn count_cpu_list_span(b Bytes, start Int, stop Int) Int {
+    var total = 0
+    var i = start
+    while i < stop {
+        while i < stop && b[i].match(32u8 | 9u8 | 44u8) {
+            i += 1
+        }
+        if i >= stop {
+            break
+        }
+        var tok_end = i
+        while tok_end < stop && b[tok_end] != 44u8 && b[tok_end] != 10u8 && b[tok_end] != 13u8 {
+            tok_end += 1
+        }
+        var dash = i
+        while dash < tok_end && b[dash] != 45u8 {
+            dash += 1
+        }
+        if dash < tok_end {
+            match parse_int_span(b, i, dash) {
+                Some(lo) => match parse_int_span(b, dash + 1, tok_end) {
+                    Some(hi) => if hi >= lo && hi - lo < 4096 { total += hi - lo + 1 }
+                    None => {}
+                }
+                None => {}
+            }
+        } else {
+            match parse_int_span(b, i, tok_end) {
+                Some(_) => { total += 1 }
+                None => {}
+            }
+        }
+        i = tok_end + 1
+    }
+    total
+}
+
+fn detect_container_cpus() Int {
+    match fs.read("/proc/self/status") {
+        Ok(content) => {
+            let b = content.to_bytes()
+            let n = b.len()
+            let prefix = "Cpus_allowed_list:".to_bytes()
+            let plen = prefix.len()
+            var line_start = 0
+            while line_start < n {
+                var line_end = line_start
+                while line_end < n && b[line_end] != 10u8 {
+                    line_end += 1
+                }
+                if line_end - line_start > plen {
+                    var matched = true
+                    var k = 0
+                    while k < plen {
+                        if b[line_start + k] != prefix[k] {
+                            matched = false
+                            break
+                        }
+                        k += 1
+                    }
+                    if matched {
+                        let cnt = count_cpu_list_span(b, line_start + plen, line_end)
+                        if cnt >= 1 {
+                            return cnt
+                        }
+                    }
+                }
+                line_start = line_end + 1
+            }
+            8
+        }
+        Err(_) => 8
+    }
+}
+
+pub fn main() Int {
+    let raw_workers = match env.Env.get("TAUT_WORKERS") {
+        Some(w) => {
+            let wb = w.to_bytes()
+            match parse_int_span(wb, 0, wb.len()) {
+                Some(v) => if v >= 1 { v } else { detect_container_cpus() }
+                None => detect_container_cpus()
+            }
+        }
+        None => detect_container_cpus()
+    }
+    let workers = if raw_workers < 1 { 1 } else if raw_workers > 64 { 64 } else { raw_workers }
+    let port_out = AtomicInt.new(0)
+    let stop = AtomicInt.new(0)
+    discard http.http_serve_sharded_wire_handler("0.0.0.0:3000", workers, port_out, stop, BenchHandler { tag = 0 })
+    0
+}
