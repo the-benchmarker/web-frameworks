@@ -1,5 +1,5 @@
-class RootHandler < Marten::Handler
+class RootHandler < BenchmarkHandler
   def get
-    head(200)
+    with_date(head(200))
   end
 end

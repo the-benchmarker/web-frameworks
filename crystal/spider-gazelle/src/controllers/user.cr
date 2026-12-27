@@ -1,16 +1,13 @@
 class User < Application
   base "/user"
 
-  get "/", :index do
-    head :ok
-  end
-
   get "/:id", :show do
-    body = BenchmarkV2.user(context, route_params["id"])
+    body = Benchmark.user(context, route_params["id"])
     render json: body, status: response.status_code
   end
 
   post "/", :create do
+    Benchmark.empty(context)
     head :ok
   end
 end

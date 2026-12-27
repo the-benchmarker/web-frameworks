@@ -79,7 +79,7 @@ Amber::Server.configure do |settings|
   #
   # PORT: This is the port that you're application will run on. Examples would be (80, 443, 3000, 8080)
   #
-  settings.port = ENV["PORT"].to_i if ENV["PORT"]?
+  settings.port = 3000
   #
   #
   # Redis URL: Redis is an in memory key value storage. Amber utilizes redis as

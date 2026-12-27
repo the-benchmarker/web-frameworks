@@ -3,6 +3,7 @@ require "action-controller"
 require "log"
 
 # Application code
+require "./benchmark"
 require "./controllers/application"
 require "./controllers/*"
 
