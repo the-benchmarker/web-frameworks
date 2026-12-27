@@ -12,11 +12,22 @@ class SiteController extends Controller
 
     public function actionIndex()
     {
+        if (Yii::$app->request->getMethod() !== 'GET') {
+            Yii::$app->response->statusCode = 404;
+
+            return '';
+        }
+
         return '';
     }
 
     public function actionSerialization()
     {
+        if (Yii::$app->request->getMethod() !== 'GET') {
+            Yii::$app->response->statusCode = 404;
+
+            return '';
+        }
         $query = Yii::$app->request->getQueryString();
         $parts = explode('&', $query);
         if (count($parts) !== 1) {
@@ -85,11 +96,15 @@ class SiteController extends Controller
         }
         // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
         if ($boundary === null
-            || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+            || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
             return $this->errorResponse(400);
         }
-        if (Yii::$app->request->getQueryString() !== '') {
-            return $this->errorResponse(400);
+        // A query parameter cannot supply the file, but unrelated query parameters are allowed.
+        foreach (explode('&', Yii::$app->request->getQueryString()) as $part) {
+            $pair = explode('=', $part, 2);
+            if (urldecode($pair[0]) === 'file') {
+                return $this->errorResponse(400);
+            }
         }
         // PHP's own multipart parser drops unselected parts and keeps only the last
         // part of a repeated name, so enable_post_data_reading is off (see

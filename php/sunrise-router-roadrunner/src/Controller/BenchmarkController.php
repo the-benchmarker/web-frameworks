@@ -113,8 +113,12 @@ final readonly class BenchmarkController
         if ($boundary === null) {
             return $this->responseFactory->createResponse(400);
         }
-        if ($request->getUri()->getQuery() !== '') {
-            return $this->responseFactory->createResponse(400);
+        // A query parameter cannot supply the file, but unrelated query parameters are allowed.
+        foreach (explode('&', $request->getUri()->getQuery()) as $part) {
+            $pair = explode('=', $part, 2);
+            if (urldecode($pair[0]) === 'file') {
+                return $this->responseFactory->createResponse(400);
+            }
         }
         // The framework file API keeps only the last part of a repeated name, so the
         // raw body is checked to enforce exactly one selected file part.
@@ -152,7 +156,7 @@ final readonly class BenchmarkController
             }
         }
         // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
-        if ($boundary === null || ! preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+        if ($boundary === null || ! preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
             return null;
         }
 

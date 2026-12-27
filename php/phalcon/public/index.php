@@ -4,6 +4,21 @@ use Phalcon\Mvc\Micro;
 
 $app = new Micro();
 
+$queryParts = static function (): array {
+    $query = $_SERVER["QUERY_STRING"] ?? "";
+    if ($query === "") {
+        return [];
+    }
+    $parts = explode("&", $query);
+    foreach ($parts as $index => $part) {
+        if (urldecode(explode("=", $part, 2)[0]) === "_url") {
+            unset($parts[$index]);
+            break; // Remove only the parameter prepended by nginx.
+        }
+    }
+    return array_values($parts);
+};
+
 $app->get(
     '/',
     function () use ($app) {
@@ -18,6 +33,7 @@ $app->get(
 $app->get(
     '/user/{id}',
     function ($id) use ($app) {
+        $id = urldecode($id); // Phalcon matches the raw (encoded) path
         if (!preg_match('/\A[0-9]{8}\z/D', $id)) {
             $response = $app->response;
             $response->setStatusCode(400, "Bad Request");
@@ -47,9 +63,8 @@ $app->post(
 
 $app->get(
     '/serialization',
-    function () use ($app) {
-        $query = $_SERVER["QUERY_STRING"] ?? "";
-        $parts = explode("&", $query);
+    function () use ($app, $queryParts) {
+        $parts = $queryParts();
         if (count($parts) !== 1) {
             $response = $app->response;
             $response->setStatusCode(400, "Bad Request");
@@ -78,7 +93,7 @@ $app->get(
 
 $app->post(
     '/deserialization',
-    function () use ($app) {
+    function () use ($app, $queryParts) {
         $request = $app->request;
         $type = strtolower(trim(explode(";", $request->getContentType() ?? "", 2)[0]));
         if (!in_array($type, ["application/json", "application/jsonrequest", "text/x-json"], true)
@@ -89,7 +104,7 @@ $app->post(
 
             return $response;
         }
-        if (($_SERVER["QUERY_STRING"] ?? "") !== "") {
+        if ($queryParts() !== []) {
             $response = $app->response;
             $response->setStatusCode(400, "Bad Request");
             $response->setContent("");
@@ -138,27 +153,51 @@ $app->post(
 // body is malformed, a text field supplies "file", or more than one file part is
 // selected. Parts with filename="" are unselected inputs and are ignored.
 $singleFilePart = function (string $body, string $boundary): ?array {
-    $delimiter = "\r\n--".$boundary;
+    $delimiter = "\r\n--" . $boundary;
     // The first delimiter opens the body, so it has no leading CRLF.
-    $position = str_starts_with($body, '--'.$boundary) ? -2 : strpos($body, $delimiter);
+    $position = str_starts_with($body, '--' . $boundary) ? -2 : strpos($body, $delimiter);
+    if ($position === false) {
+        return null;
+    }
     $file = null;
 
-    while ($position !== false) {
+    while (true) {
         $position += strlen($delimiter);
         if (substr($body, $position, 2) === '--') {
+            // Closing delimiter: only optional CRLF and epilogue may follow.
+            $rest = substr($body, $position + 2);
+            if ($rest !== '' && !str_starts_with($rest, "\r\n")) {
+                return null; // trailing garbage after closing delimiter
+            }
             return $file;
         }
         if (substr($body, $position, 2) !== "\r\n") {
             return null;
         }
+        $position += 2;
         $headersEnd = strpos($body, "\r\n\r\n", $position);
-        $next = strpos($body, $delimiter, $position);
-        if ($headersEnd === false || $next === false || $next < $headersEnd) {
+        if ($headersEnd === false) {
             return null;
         }
-        $headers = substr($body, $position + 2, $headersEnd - $position - 2);
+        $headers = substr($body, $position, $headersEnd - $position);
         if (!preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
             return null;
+        }
+        $contentStart = $headersEnd + 4;
+        // Find the next real delimiter: \r\n--boundary followed by CRLF or --.
+        $next = false;
+        $searchFrom = $contentStart;
+        while (($candidate = strpos($body, $delimiter, $searchFrom)) !== false) {
+            $after = $candidate + strlen($delimiter);
+            $tag = substr($body, $after, 2);
+            if ($tag === "\r\n" || $tag === '--') {
+                $next = $candidate;
+                break;
+            }
+            $searchFrom = $candidate + 1;
+        }
+        if ($next === false) {
+            return null; // missing closing delimiter
         }
         // Other form fields are irrelevant, only parts named "file" are examined.
         if (preg_match('/\bname="file"/i', $headers)) {
@@ -171,14 +210,12 @@ $singleFilePart = function (string $body, string $boundary): ?array {
                 }
                 $file = [
                     'filename' => $match[1],
-                    'contents' => substr($body, $headersEnd + 4, $next - $headersEnd - 4),
+                    'contents' => substr($body, $contentStart, $next - $contentStart),
                 ];
             }
         }
         $position = $next;
     }
-
-    return null; // missing or malformed closing delimiter
 };
 
 $app->post(
@@ -190,13 +227,6 @@ $app->post(
         if ($type !== "multipart/form-data") {
             $response = $app->response;
             $response->setStatusCode(415, "Unsupported Media Type");
-            $response->setContent("");
-
-            return $response;
-        }
-        if (($_SERVER["QUERY_STRING"] ?? "") !== "") {
-            $response = $app->response;
-            $response->setStatusCode(400, "Bad Request");
             $response->setContent("");
 
             return $response;
@@ -213,7 +243,7 @@ $app->post(
             }
         }
         // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
-        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
             $response = $app->response;
             $response->setStatusCode(400, "Bad Request");
             $response->setContent("");

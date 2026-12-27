@@ -12,11 +12,22 @@ class UserController extends Controller
 
     public function actionIndex()
     {
+        if (Yii::$app->request->getMethod() !== 'POST') {
+            Yii::$app->response->statusCode = 404;
+
+            return '';
+        }
+
         return '';
     }
 
     public function actionSearch($id)
     {
+        if (Yii::$app->request->getMethod() !== 'GET') {
+            Yii::$app->response->statusCode = 404;
+
+            return '';
+        }
         // Yii matches rules against the urldecoded path with a `$` anchor that
         // tolerates one trailing newline, so cross-check the raw request URL
         $url = (string)Yii::$app->request->getUrl();

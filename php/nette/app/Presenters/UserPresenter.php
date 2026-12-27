@@ -22,6 +22,9 @@ final class UserPresenter implements IPresenter
         if (!str_starts_with($path, '/user/')) {
             $id = null;
         }
+        if ($id !== null && !$request->isMethod('GET')) {
+            return new ErrorResponse(404);
+        }
         if ($id === null) {
             // Route matching ignores the HTTP method; /user without an ID segment
             if ($request->isMethod('POST')) {

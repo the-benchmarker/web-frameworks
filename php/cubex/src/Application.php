@@ -125,16 +125,14 @@ class Application extends Controller
                 break;
             }
         }
-        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
+        // RFC 2046 section 5.1.1: 1-70 bchars (including '='), no trailing space.
         if($boundary === null
-            || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary))
+            || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary))
         {
             return Response::create('', 400);
         }
-        if($request->server->get('QUERY_STRING', '') !== '')
-        {
-            return Response::create('', 400);
-        }
+        // A query parameter cannot supply the file, but unrelated query parameters
+        // are allowed; the file is read from the raw body only.
         // PHP's own multipart parser drops unselected parts and keeps only the last
         // part of a repeated name, so enable_post_data_reading is off (see
         // config.yaml) and the raw body is checked here.
@@ -154,38 +152,113 @@ class Application extends Controller
     }
 
     /**
+     * The position just past a delimiter line that begins with '--'.$boundary at
+     * $position, or null when those bytes are delimiter-like content rather than a
+     * real delimiter. A part delimiter is followed by optional transport padding and
+     * CRLF; the closing delimiter is followed by '--', optional padding, and then the
+     * end of the body or a final CRLF. Anything else is trailing garbage.
+     *
+     * @return array{0: 'part'|'close', 1: int}|null
+     */
+    protected static function delimiterLine(string $body, int $position): ?array
+    {
+        $length = strlen($body);
+        while($position < $length && ($body[$position] === ' ' || $body[$position] === "\t"))
+        {
+            $position++; // transport padding
+        }
+        if(substr($body, $position, 2) === '--')
+        {
+            $position += 2;
+            while($position < $length && ($body[$position] === ' ' || $body[$position] === "\t"))
+            {
+                $position++;
+            }
+            if($position === $length || ($position + 2 === $length && substr($body, $position, 2) === "\r\n"))
+            {
+                return ['close', $position === $length ? $position : $position + 2];
+            }
+            return null; // trailing garbage after the closing delimiter
+        }
+        if(substr($body, $position, 2) === "\r\n")
+        {
+            return ['part', $position + 2];
+        }
+        return null; // delimiter-like bytes inside the content
+    }
+
+    /**
+     * The position of the '--' opening the next real delimiter line at or after
+     * $offset, skipping delimiter-like bytes inside the content, or null when the
+     * body has no further delimiter.
+     */
+    protected static function nextDelimiter(string $body, string $delimiter, int $offset): ?int
+    {
+        while(($position = strpos($body, "\r\n".$delimiter, $offset)) !== false)
+        {
+            if(self::delimiterLine($body, $position + 2 + strlen($delimiter)) !== null)
+            {
+                return $position + 2;
+            }
+            $offset = $position + 1;
+        }
+        return null;
+    }
+
+    /**
      * The single selected file part named "file" of a multipart body, null when the
      * body is malformed, a text field supplies "file", or more than one file part is
      * selected. Parts with filename="" are unselected inputs and are ignored.
      */
     protected static function singleFilePart(string $body, string $boundary): ?array
     {
-        $delimiter = "\r\n--".$boundary;
-        // The first delimiter opens the body, so it has no leading CRLF.
-        $position = str_starts_with($body, '--'.$boundary) ? -2 : strpos($body, $delimiter);
+        $delimiter = '--'.$boundary;
         $file = null;
 
-        while($position !== false)
+        // The body opens with the first delimiter, possibly after a preamble.
+        $position = str_starts_with($body, $delimiter) ? 0 : strpos($body, "\r\n".$delimiter);
+        if($position === false)
         {
-            $position += strlen($delimiter);
-            if(substr($body, $position, 2) === '--')
+            return null;
+        }
+        if($position > 0)
+        {
+            $position += 2; // skip the CRLF preceding the delimiter
+        }
+
+        while(true)
+        {
+            $line = self::delimiterLine($body, $position + strlen($delimiter));
+            if($line === null)
+            {
+                // Delimiter-like bytes in the content, not a real delimiter line.
+                $next = strpos($body, "\r\n".$delimiter, $position + 1);
+                if($next === false)
+                {
+                    return null;
+                }
+                $position = $next + 2;
+                continue;
+            }
+            [$type, $contentStart] = $line;
+            if($type === 'close')
             {
                 return $file;
             }
-            if(substr($body, $position, 2) !== "\r\n")
+            $headersEnd = strpos($body, "\r\n\r\n", $contentStart);
+            if($headersEnd === false)
             {
-                return null;
+                return null; // truncated part headers
             }
-            $headersEnd = strpos($body, "\r\n\r\n", $position);
-            $next = strpos($body, $delimiter, $position);
-            if($headersEnd === false || $next === false || $next < $headersEnd)
-            {
-                return null;
-            }
-            $headers = substr($body, $position + 2, $headersEnd - $position - 2);
+            $headers = substr($body, $contentStart, $headersEnd - $contentStart);
             if(!preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers))
             {
                 return null;
+            }
+            $next = self::nextDelimiter($body, $delimiter, $headersEnd + 4);
+            if($next === null)
+            {
+                return null; // missing closing delimiter
             }
             // Other form fields are irrelevant, only parts named "file" are examined.
             if(preg_match('/\bname="file"/i', $headers))
@@ -200,15 +273,14 @@ class Application extends Controller
                     {
                         return null; // a repeated selected file part
                     }
+                    // The CRLF preceding the next delimiter is not part of the content.
                     $file = [
                         'filename' => $match[1],
-                        'contents' => substr($body, $headersEnd + 4, $next - $headersEnd - 4),
+                        'contents' => substr($body, $headersEnd + 4, $next - 2 - ($headersEnd + 4)),
                     ];
                 }
             }
             $position = $next;
         }
-
-        return null; // missing or malformed closing delimiter
     }
 }

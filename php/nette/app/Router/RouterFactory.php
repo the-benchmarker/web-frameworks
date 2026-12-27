@@ -14,11 +14,11 @@ final class RouterFactory
     public static function createRouter(): RouteList
     {
         $router = new RouteList();
+        $router->addRoute('', 'Homepage:default');
         $router->addRoute('user[/<id>]', 'User:default');
         $router->addRoute('serialization', 'Serialization:default');
         $router->addRoute('deserialization', 'Deserialization:default');
         $router->addRoute('upload', 'Upload:default');
-        $router->addRoute('<presenter>/<action>[/<id>]', 'Homepage:default');
         return $router;
     }
 }

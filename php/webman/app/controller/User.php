@@ -88,8 +88,12 @@ class User
         if ($boundary === null) {
             return $this->respond(400);
         }
-        if ($request->queryString() !== '') {
-            return $this->respond(400);
+        // A query parameter cannot supply the file, but unrelated query parameters are allowed.
+        foreach (explode('&', $request->queryString()) as $part) {
+            $pair = explode('=', $part, 2);
+            if (urldecode($pair[0]) === 'file') {
+                return $this->respond(400);
+            }
         }
         // Workerman's multipart parser keeps only the last part of a repeated name and
         // drops unselected parts, so the raw body is validated here instead.
@@ -141,7 +145,7 @@ class User
             }
         }
         // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
-        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
             return null;
         }
 

@@ -5,6 +5,7 @@ rpc:
   listen: "tcp://127.0.0.1:6001"
 http:
   address: "0.0.0.0:3000"
+  raw_body: true
 server:
   command: "php app rr:work"
 logs:

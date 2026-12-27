@@ -14,16 +14,21 @@ class BenchmarkController extends Controller
 {
     public function index(): Response
     {
+        \header('Date: ' . \gmdate('D, d M Y H:i:s') . ' GMT');
+
         return new Response();
     }
 
     public function createUser(): Response
     {
+        \header('Date: ' . \gmdate('D, d M Y H:i:s') . ' GMT');
+
         return new Response();
     }
 
     public function user(string $id): Response|JsonResponse
     {
+        \header('Date: ' . \gmdate('D, d M Y H:i:s') . ' GMT');
         // the router decodes the path parameter before it reaches the controller
         if (1 !== \preg_match('/\A[0-9]{8}\z/', $id)) {
             return new Response('', 400);
@@ -34,6 +39,7 @@ class BenchmarkController extends Controller
 
     public function serialization(Request $request): Response|JsonResponse
     {
+        \header('Date: ' . \gmdate('D, d M Y H:i:s') . ' GMT');
         $queryString = (string)$request->server->get('QUERY_STRING', '');
         $pair = \explode('=', $queryString, 2);
 
@@ -53,6 +59,7 @@ class BenchmarkController extends Controller
 
     public function deserialization(Request $request): Response|JsonResponse
     {
+        \header('Date: ' . \gmdate('D, d M Y H:i:s') . ' GMT');
         if (!$this->isJsonMediaType((string)$request->headers->get('Content-Type'))) {
             return new Response('', 415);
         }
@@ -91,6 +98,7 @@ class BenchmarkController extends Controller
 
     public function upload(Request $request): Response|JsonResponse
     {
+        \header('Date: ' . \gmdate('D, d M Y H:i:s') . ' GMT');
         $boundary = $this->multipartBoundary((string)$request->headers->get('Content-Type'));
 
         if (null === $boundary) {
@@ -138,7 +146,7 @@ class BenchmarkController extends Controller
         return 'application/json' === $mediaType
             || 'text/x-json' === $mediaType
             || 'application/jsonrequest' === $mediaType
-            || 1 === \preg_match('~\Aapplication/[a-z0-9!#$&^_.+-]+\+json\z~', $mediaType);
+            || 1 === \preg_match('~\A[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+\+json\z~', $mediaType);
     }
 
     protected function isValidId(mixed $id): bool
@@ -167,10 +175,14 @@ class BenchmarkController extends Controller
 
             if (2 === \count($pair) && 'boundary' === \strtolower(\trim($pair[0]))) {
                 $boundary = \trim($pair[1]);
-                $boundary = \str_starts_with($boundary, '"') ? \trim($boundary, '"') : $boundary;
+                if (\strlen($boundary) >= 2 && $boundary[0] === '"' && \str_ends_with($boundary, '"')) {
+                    $boundary = \substr($boundary, 1, -1);
+                }
 
-                // RFC 2046: 1 to 70 characters
-                return \strlen($boundary) <= 70 ? $boundary : '';
+                // RFC 2046 section 5.1.1: 1-70 bchars, no leading/trailing space.
+                return 1 === \preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)
+                    ? $boundary
+                    : '';
             }
         }
 

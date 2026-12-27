@@ -14,6 +14,9 @@ final class SerializationPresenter implements IPresenter
 {
     public function run(Request $request): IResponse
     {
+        if (!$request->isMethod('GET')) {
+            return new ErrorResponse(404);
+        }
         // Nette parses the query string into parameters, so validate the raw query string
         $query = $_SERVER['QUERY_STRING'] ?? '';
         $parts = explode('&', $query);

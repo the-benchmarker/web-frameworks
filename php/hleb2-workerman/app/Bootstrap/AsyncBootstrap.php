@@ -3,6 +3,7 @@
 namespace App\Bootstrap;
 
 use Hleb\HlebAsyncBootstrap;
+use Hleb\Init\Headers\ParseSwooleHeaders;
 
 final class AsyncBootstrap extends HlebAsyncBootstrap
 {
@@ -10,6 +11,7 @@ final class AsyncBootstrap extends HlebAsyncBootstrap
     protected function parseWorkermanRequest(object $req): array
     {
         [$body, $headers] = parent::parseWorkermanRequest($req);
+        $headers = $this->parseHeaders($headers, ParseSwooleHeaders::class);
 
         // The parent builds the request URI from the full URI (with query string)
         // and the query string rebuilt from parsed parameters, which breaks route

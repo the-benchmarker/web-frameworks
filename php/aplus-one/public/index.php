@@ -6,14 +6,6 @@ use Framework\MVC\App;
 use Framework\Routing\RouteCollection;
 use Framework\Routing\Router;
 
-$json = static function (array $data, int $status = 200): Response {
-    return (new Response())->setStatus($status)->setJson($data);
-};
-
-$empty = static function (int $status = 200): Response {
-    return (new Response())->setStatus($status)->setBody('');
-};
-
 // The single selected file part named "file" of a multipart body, null when the
 // body is malformed, a text field supplies "file", or more than one file part is
 // selected. Parts with filename="" are unselected inputs and are ignored.
@@ -26,14 +18,35 @@ $singleFilePart = static function (string $body, string $boundary): ?array {
     while ($position !== false) {
         $position += strlen($delimiter);
         if (substr($body, $position, 2) === '--') {
+            // Closing delimiter: only optional CRLF may follow, no trailing garbage.
+            $rest = substr($body, $position + 2);
+            if ($rest !== '' && $rest !== "\r\n") {
+                return null;
+            }
             return $file;
         }
         if (substr($body, $position, 2) !== "\r\n") {
             return null;
         }
         $headersEnd = strpos($body, "\r\n\r\n", $position);
-        $next = strpos($body, $delimiter, $position);
-        if ($headersEnd === false || $next === false || $next < $headersEnd) {
+        if ($headersEnd === false) {
+            return null;
+        }
+        // Find the next real delimiter, skipping delimiter-like bytes in content.
+        $next = false;
+        $searchPos = $position;
+        while (($p = strpos($body, $delimiter, $searchPos)) !== false) {
+            if ($p < $headersEnd) {
+                return null;
+            }
+            $after = substr($body, $p + strlen($delimiter), 2);
+            if ($after === "\r\n" || $after === '--') {
+                $next = $p;
+                break;
+            }
+            $searchPos = $p + 1;
+        }
+        if ($next === false) {
             return null;
         }
         $headers = substr($body, $position + 2, $headersEnd - $position - 2);
@@ -64,11 +77,23 @@ $singleFilePart = static function (string $body, string $boundary): ?array {
 (new App([
     'router' => [
         'default' => [
-            'callback' => function (Router $router) use ($json, $empty) {
-                $router->serve(null, function (RouteCollection $routes) use ($json, $empty) {
+            'callback' => function (Router $router) use ($singleFilePart) {
+                $json = static function (array $data, int $status = 200) use ($router): Response {
+                    $response = $router->getResponse();
+                    $response->setStatus($status);
+                    $response->setJson($data);
+                    return $response;
+                };
+                $empty = static function (int $status = 200) use ($router): Response {
+                    $response = $router->getResponse();
+                    $response->setStatus($status);
+                    $response->setBody('');
+                    return $response;
+                };
+                $router->serve(null, function (RouteCollection $routes) use ($json, $empty, $singleFilePart) {
                     $routes->get('/', fn () => $empty());
-                    $routes->get('/user/{string}', function ($args) use ($json, $empty) {
-                        $id = $args[0];
+                    $routes->get('/user/{segment}', function ($args) use ($json, $empty) {
+                        $id = rawurldecode($args[0]);
                         if (!preg_match('/\A[0-9]{8}\z/D', $id)) {
                             return $empty(400);
                         }
@@ -122,9 +147,6 @@ $singleFilePart = static function (string $body, string $boundary): ?array {
                         if (strtolower(trim(explode(';', $contentType, 2)[0])) !== 'multipart/form-data') {
                             return $empty(415);
                         }
-                        if (($_SERVER['QUERY_STRING'] ?? '') !== '') {
-                            return $empty(400);
-                        }
                         $boundary = null;
                         foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
                             $pair = explode('=', $parameter, 2);
@@ -136,9 +158,19 @@ $singleFilePart = static function (string $body, string $boundary): ?array {
                                 break;
                             }
                         }
-                        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
-                        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+                        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space. bcharsnospace includes '='.
+                        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
                             return $empty(400);
+                        }
+                        // A query parameter named "file" cannot supply the file; unrelated parameters are allowed.
+                        $queryString = $_SERVER['QUERY_STRING'] ?? '';
+                        if ($queryString !== '') {
+                            foreach (explode('&', $queryString) as $param) {
+                                $pair = explode('=', $param, 2);
+                                if (urldecode($pair[0]) === 'file') {
+                                    return $empty(400);
+                                }
+                            }
                         }
                         // PHP's multipart parser keeps only the last part of a repeated name and
                         // accepts truncated bodies, so /upload reads the raw body instead.

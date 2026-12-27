@@ -13,4 +13,4 @@ language:
   version: "8.5"
   engines:
     workerman:
-      command: php vendor/bin/imi-workerman workerman/start
+      command: php -d auto_prepend_file=/usr/src/app/ChunkedHttp.php /usr/src/app/vendor/bin/imi-workerman workerman/start

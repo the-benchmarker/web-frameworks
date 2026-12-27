@@ -2,7 +2,6 @@
 
 namespace App\Controllers;
 
-use CodeIgniter\HTTP\Exceptions\HTTPException;
 
 class Home extends BaseController
 {
@@ -40,9 +39,8 @@ class Home extends BaseController
             return $this->response->setStatusCode(400);
         }
         try {
-            // Throws HTTPException when the body is not valid JSON
-            $data = $this->request->getJSON();
-        } catch (HTTPException $error) {
+            $data = json_decode((string) $this->request->getBody(), false, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $error) {
             return $this->response->setStatusCode(400);
         }
         if (!is_object($data) || !isset($data->items) || !is_array($data->items) || count($data->items) !== 100) {
@@ -67,9 +65,6 @@ class Home extends BaseController
         if (strtolower(trim(explode(';', $contentType, 2)[0])) !== 'multipart/form-data') {
             return $this->response->setStatusCode(415);
         }
-        if ((string)$this->request->getServer('QUERY_STRING') !== '') {
-            return $this->response->setStatusCode(400);
-        }
         $boundary = null;
         foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
             $pair = explode('=', $parameter, 2);
@@ -81,9 +76,19 @@ class Home extends BaseController
                 break;
             }
         }
-        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
-        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space. bcharsnospace includes '='.
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
             return $this->response->setStatusCode(400);
+        }
+        // A query parameter named "file" cannot supply the file; unrelated parameters are allowed.
+        $queryString = (string)$this->request->getServer('QUERY_STRING');
+        if ($queryString !== '') {
+            foreach (explode('&', $queryString) as $param) {
+                $pair = explode('=', $param, 2);
+                if (urldecode($pair[0]) === 'file') {
+                    return $this->response->setStatusCode(400);
+                }
+            }
         }
         // The request does not pre-read multipart bodies, and PHP's multipart parser keeps
         // only the last part of a repeated name, so the raw body is read here (see config.yaml).
@@ -116,14 +121,35 @@ class Home extends BaseController
         while ($position !== false) {
             $position += strlen($delimiter);
             if (substr($body, $position, 2) === '--') {
+                // Closing delimiter: only optional CRLF may follow, no trailing garbage.
+                $rest = substr($body, $position + 2);
+                if ($rest !== '' && $rest !== "\r\n") {
+                    return null;
+                }
                 return $file;
             }
             if (substr($body, $position, 2) !== "\r\n") {
                 return null;
             }
             $headersEnd = strpos($body, "\r\n\r\n", $position);
-            $next = strpos($body, $delimiter, $position);
-            if ($headersEnd === false || $next === false || $next < $headersEnd) {
+            if ($headersEnd === false) {
+                return null;
+            }
+            // Find the next real delimiter, skipping delimiter-like bytes in content.
+            $next = false;
+            $searchPos = $position;
+            while (($p = strpos($body, $delimiter, $searchPos)) !== false) {
+                if ($p < $headersEnd) {
+                    return null;
+                }
+                $after = substr($body, $p + strlen($delimiter), 2);
+                if ($after === "\r\n" || $after === '--') {
+                    $next = $p;
+                    break;
+                }
+                $searchPos = $p + 1;
+            }
+            if ($next === false) {
                 return null;
             }
             $headers = substr($body, $position + 2, $headersEnd - $position - 2);

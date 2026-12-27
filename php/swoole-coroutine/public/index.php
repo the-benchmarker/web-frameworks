@@ -2,8 +2,8 @@
 
 use Swoole\Process\Pool;
 use Swoole\Coroutine\Http\Server;
-use Swoole\Coroutine\Http\Request;
-use Swoole\Coroutine\Http\Response;
+use Swoole\Http\Request;
+use Swoole\Http\Response;
 
 $worker_num = swoole_cpu_num();
 
@@ -81,15 +81,19 @@ $pool->set([
     'log_file' => '/dev/null',
     'log_level' => SWOOLE_LOG_ERROR,
     'worker_num'        => swoole_cpu_num(),
-    'enable_reuse_port' => true,
-    'http_compression'  => false,
     'enable_coroutine'  => true,
 ]);
 $pool->on('workerStart', function ($pool, $id) {
     $server = new Server('0.0.0.0', 3000, false, true);
     // Swoole consumes a multipart body while parsing it into post/files,
     // which leaves rawContent() empty; /upload reads the raw body.
-    $server->set(['http_parse_post' => false]);
+    $server->set([
+        'http_parse_post' => false,
+        'enable_reuse_port' => true,
+        'http_compression' => false,
+        'log_file' => '/dev/null',
+        'log_level' => SWOOLE_LOG_ERROR,
+    ]);
 
     // The coroutine server matches routes by case-insensitive prefix,
     // with '/' acting as the default handler for everything else.
@@ -124,7 +128,8 @@ $pool->on('workerStart', function ($pool, $id) {
 
     $server->handle('/serialization', function (Request $request, Response $response) {
         $method = strtoupper($request->server['request_method'] ?? 'GET');
-        if ($method !== 'GET') {
+        $path = $request->server['path_info'] ?? '';
+        if ($method !== 'GET' || $path !== '/serialization') {
             errorResponse($response, 404);
             return;
         }
@@ -148,7 +153,8 @@ $pool->on('workerStart', function ($pool, $id) {
 
     $server->handle('/deserialization', function (Request $request, Response $response) {
         $method = strtoupper($request->server['request_method'] ?? 'GET');
-        if ($method !== 'POST') {
+        $path = $request->server['path_info'] ?? '';
+        if ($method !== 'POST' || $path !== '/deserialization') {
             errorResponse($response, 404);
             return;
         }
@@ -188,7 +194,8 @@ $pool->on('workerStart', function ($pool, $id) {
 
     $server->handle('/upload', function (Request $request, Response $response) {
         $method = strtoupper($request->server['request_method'] ?? 'GET');
-        if ($method !== 'POST') {
+        $path = $request->server['path_info'] ?? '';
+        if ($method !== 'POST' || $path !== '/upload') {
             errorResponse($response, 404);
             return;
         }
@@ -210,13 +217,18 @@ $pool->on('workerStart', function ($pool, $id) {
             }
         }
         // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
-        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
             errorResponse($response, 400);
             return;
         }
-        if (($request->server['query_string'] ?? '') !== '') {
-            errorResponse($response, 400);
-            return;
+        // A query parameter cannot supply the file, but unrelated query parameters are allowed.
+        $query = $request->server['query_string'] ?? '';
+        foreach (explode('&', $query) as $part) {
+            $pair = explode('=', $part, 2);
+            if (urldecode($pair[0]) === 'file') {
+                errorResponse($response, 400);
+                return;
+            }
         }
         // The framework file API keeps only the last part of a repeated name and drops
         // unselected parts, so the raw body is checked here.

@@ -20,13 +20,11 @@ class Upload implements MiddlewareInterface
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
+        $date = gmdate('D, d M Y H:i:s') . ' GMT';
         $contentType = $request->getHeaderLine('Content-Type');
         $type = strtolower(trim(explode(';', $contentType, 2)[0]));
         if ($type !== 'multipart/form-data') {
-            return new TextResponse('', 415);
-        }
-        if ($request->getUri()->getQuery() !== '') {
-            return new TextResponse('', 400);
+            return (new TextResponse('', 415))->withHeader('Date', $date);
         }
         $boundary = null;
         foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
@@ -40,24 +38,24 @@ class Upload implements MiddlewareInterface
             }
         }
         // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
-        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
-            return new TextResponse('', 400);
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
+            return (new TextResponse('', 400))->withHeader('Date', $date);
         }
         // PHP's own multipart parser drops unselected parts and keeps only the last
         // part of a repeated name, so enable_post_data_reading is off (see
         // config.yaml) and the raw body is checked here instead.
         $file = $this->singleFilePart((string)$request->getBody(), $boundary);
         if ($file === null) {
-            return new TextResponse('', 400);
+            return (new TextResponse('', 400))->withHeader('Date', $date);
         }
         $contents = $file['contents'];
         $size = strlen($contents);
 
-        return new JsonResponse([
+        return (new JsonResponse([
             'first_byte' => $size === 0 ? null : ord($contents[0]),
             'last_byte' => $size === 0 ? null : ord($contents[$size - 1]),
             'checksum' => hash('sha256', $contents),
-        ]);
+        ]))->withHeader('Date', $date);
     }
 
     /**

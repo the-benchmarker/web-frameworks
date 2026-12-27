@@ -1,10 +1,8 @@
-specs: v2
-
 language:
   version: "8.5"
   engines:
     frankenphp:
-      command: frankenphp php-server --listen :3000 --root /app/public --no-compress
+      command: frankenphp php-server --listen :3000 --root /app/public --no-compress --access-log=false
 
 framework:
   website: slimframework.com

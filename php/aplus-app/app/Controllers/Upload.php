@@ -12,9 +12,6 @@ final class Upload extends Controller
         if (strtolower(trim(explode(';', $contentType, 2)[0])) !== 'multipart/form-data') {
             return $this->response->setStatus(415)->setBody('');
         }
-        if (($_SERVER['QUERY_STRING'] ?? '') !== '') {
-            return $this->response->setStatus(400)->setBody('');
-        }
         $boundary = null;
         foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
             $pair = explode('=', $parameter, 2);
@@ -26,9 +23,19 @@ final class Upload extends Controller
                 break;
             }
         }
-        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
-        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space. bcharsnospace includes '='.
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
             return $this->response->setStatus(400)->setBody('');
+        }
+        // A query parameter named "file" cannot supply the file; unrelated parameters are allowed.
+        $queryString = $_SERVER['QUERY_STRING'] ?? '';
+        if ($queryString !== '') {
+            foreach (explode('&', $queryString) as $param) {
+                $pair = explode('=', $param, 2);
+                if (urldecode($pair[0]) === 'file') {
+                    return $this->response->setStatus(400)->setBody('');
+                }
+            }
         }
         // PHP's multipart parser keeps only the last part of a repeated name and
         // accepts truncated bodies, so /upload reads the raw body instead.
@@ -61,14 +68,35 @@ final class Upload extends Controller
         while ($position !== false) {
             $position += strlen($delimiter);
             if (substr($body, $position, 2) === '--') {
+                // Closing delimiter: only optional CRLF may follow, no trailing garbage.
+                $rest = substr($body, $position + 2);
+                if ($rest !== '' && $rest !== "\r\n") {
+                    return null;
+                }
                 return $file;
             }
             if (substr($body, $position, 2) !== "\r\n") {
                 return null;
             }
             $headersEnd = strpos($body, "\r\n\r\n", $position);
-            $next = strpos($body, $delimiter, $position);
-            if ($headersEnd === false || $next === false || $next < $headersEnd) {
+            if ($headersEnd === false) {
+                return null;
+            }
+            // Find the next real delimiter, skipping delimiter-like bytes in content.
+            $next = false;
+            $searchPos = $position;
+            while (($p = strpos($body, $delimiter, $searchPos)) !== false) {
+                if ($p < $headersEnd) {
+                    return null;
+                }
+                $after = substr($body, $p + strlen($delimiter), 2);
+                if ($after === "\r\n" || $after === '--') {
+                    $next = $p;
+                    break;
+                }
+                $searchPos = $p + 1;
+            }
+            if ($next === false) {
                 return null;
             }
             $headers = substr($body, $position + 2, $headersEnd - $position - 2);

@@ -11,6 +11,7 @@ class Benchmark
      */
     public function index(Context $ctx)
     {
+        header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
         $ctx->string(200, '');
     }
 
@@ -19,6 +20,7 @@ class Benchmark
      */
     public function get(Context $ctx)
     {
+        header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
         $id = rawurldecode($ctx->param('id'));
         if (!preg_match('/\A[0-9]{8}\z/D', $id)) {
             $ctx->string(400, '');
@@ -32,6 +34,7 @@ class Benchmark
      */
     public function create(Context $ctx)
     {
+        header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
         $ctx->string(200, '');
     }
 
@@ -40,6 +43,7 @@ class Benchmark
      */
     public function serialization(Context $ctx)
     {
+        header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
         $parts = explode('&', $ctx->uri()->getQuery());
         if (count($parts) !== 1) {
             $ctx->string(400, '');
@@ -60,6 +64,7 @@ class Benchmark
      */
     public function deserialization(Context $ctx)
     {
+        header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
         $type = strtolower(trim(explode(';', $ctx->header('content-type'), 2)[0]));
         if (!in_array($type, ['application/json', 'application/jsonrequest', 'text/x-json'], true)
             && !preg_match('/\A[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+\+json\z/D', $type)) {
@@ -98,6 +103,7 @@ class Benchmark
      */
     public function upload(Context $ctx)
     {
+        header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
         $contentType = $ctx->header('content-type');
         $type = strtolower(trim(explode(';', $contentType, 2)[0]));
         if ($type !== 'multipart/form-data') {
@@ -116,11 +122,7 @@ class Benchmark
             }
         }
         // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
-        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
-            $ctx->string(400, '');
-            return;
-        }
-        if ($ctx->uri()->getQuery() !== '') {
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
             $ctx->string(400, '');
             return;
         }

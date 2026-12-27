@@ -25,6 +25,9 @@ framework:
     APP_KEY: base64:txfHNf/SOo222Rm8I39Urb9SmvUy+nuAF98t/ukF0lk=
 
   bootstrap:
+    # Preserve the raw multipart body for the upload contract. Laravel-S otherwise
+    # discards it whenever Swoole has populated its uploaded-files array.
+    - sed -i '/\$__CONTENT = empty(\$__FILES)/c\        $__CONTENT = $this->swooleRequest->rawContent();' vendor/hhxsv5/laravel-s/src/Swoole/Request.php
     - mkdir -p storage
 
   files:

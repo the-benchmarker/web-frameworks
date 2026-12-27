@@ -23,9 +23,9 @@ class UserId implements MiddlewareInterface
         // The FastRoute router rawurldecodes the path before matching
         $id = $request->getAttribute('id');
         if (!is_string($id) || !preg_match('/\A[0-9]{8}\z/D', $id)) {
-            return new TextResponse('', 400);
+            return (new TextResponse('', 400))->withHeader('Date', gmdate('D, d M Y H:i:s') . ' GMT');
         }
 
-        return new JsonResponse(['id' => $id]);
+        return (new JsonResponse(['id' => $id]))->withHeader('Date', gmdate('D, d M Y H:i:s') . ' GMT');
     }
 }

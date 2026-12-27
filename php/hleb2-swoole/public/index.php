@@ -13,6 +13,7 @@ $http->set([
     // Swoole consumes a multipart body while parsing it into post/files,
     // which leaves the raw body empty; /upload reads the raw body.
     'http_parse_post' => false,
+    'http_compression' => false,
     'log_file' => '/dev/null',
     'log_level' => SWOOLE_LOG_ERROR,
 ]);
@@ -43,6 +44,9 @@ $config = [
 $app = new Hleb\HlebAsyncBootstrap(__DIR__, $config);
 
 $http->on('request', function ($request, Response $response) use ($app) {
+    if (!empty($request->server['query_string']) && !str_contains($request->server['request_uri'], '?')) {
+        $request->server['request_uri'] .= '?' . $request->server['query_string'];
+    }
     $result = $app->load($request)->getResponse();
     foreach ($result->getHeaders() as $name => $header) {
         $response->header($name, $header);

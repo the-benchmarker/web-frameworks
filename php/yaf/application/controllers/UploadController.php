@@ -4,6 +4,10 @@ class UploadController extends Yaf_Controller_Abstract
 {
     public function indexAction()
     {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(404);
+            return;
+        }
         $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
         $type = strtolower(trim(explode(';', $contentType, 2)[0]));
         if ($type !== 'multipart/form-data') {
@@ -23,13 +27,17 @@ class UploadController extends Yaf_Controller_Abstract
         }
         // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
         if ($boundary === null
-            || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+            || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
             http_response_code(400);
             return;
         }
-        if (($_SERVER['QUERY_STRING'] ?? '') !== '') {
-            http_response_code(400);
-            return;
+        // A query parameter cannot supply the file, but unrelated query parameters are allowed.
+        foreach (explode('&', $_SERVER['QUERY_STRING'] ?? '') as $part) {
+            $pair = explode('=', $part, 2);
+            if (urldecode($pair[0]) === 'file') {
+                http_response_code(400);
+                return;
+            }
         }
         // PHP's own multipart parser drops unselected parts and keeps only the last
         // part of a repeated name, so enable_post_data_reading is off (see

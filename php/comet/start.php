@@ -1,6 +1,9 @@
 <?php
 
 require_once __DIR__ . '/vendor/autoload.php';
+require_once __DIR__ . '/ChunkedHttp.php';
+
+\Workerman\Protocols\Http::enableCache(false);
 
 ! defined('WORKERS_COUNT') && define('WORKERS_COUNT', shell_exec('nproc'));
 
@@ -45,8 +48,8 @@ $boundaryFromType = static function (string $contentType): ?string {
             break;
         }
     }
-    // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
-    if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+    // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space. bcharsnospace includes '='.
+    if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
         return null;
     }
 
@@ -63,14 +66,35 @@ $singleFilePart = static function (string $body, string $boundary): ?array {
     while ($position !== false) {
         $position += strlen($delimiter);
         if (substr($body, $position, 2) === '--') {
+            // Closing delimiter: only optional CRLF may follow, no trailing garbage.
+            $rest = substr($body, $position + 2);
+            if ($rest !== '' && $rest !== "\r\n") {
+                return null;
+            }
             return $file;
         }
         if (substr($body, $position, 2) !== "\r\n") {
             return null;
         }
         $headersEnd = strpos($body, "\r\n\r\n", $position);
-        $next = strpos($body, $delimiter, $position);
-        if ($headersEnd === false || $next === false || $next < $headersEnd) {
+        if ($headersEnd === false) {
+            return null;
+        }
+        // Find the next real delimiter, skipping delimiter-like bytes in content.
+        $next = false;
+        $searchPos = $position;
+        while (($p = strpos($body, $delimiter, $searchPos)) !== false) {
+            if ($p < $headersEnd) {
+                return null;
+            }
+            $after = substr($body, $p + strlen($delimiter), 2);
+            if ($after === "\r\n" || $after === '--') {
+                $next = $p;
+                break;
+            }
+            $searchPos = $p + 1;
+        }
+        if ($next === false) {
             return null;
         }
         $headers = substr($body, $position + 2, $headersEnd - $position - 2);
@@ -161,8 +185,15 @@ $app->post('/upload', function ($request, $response) use ($boundaryFromType, $si
     if (null === $boundary) {
         return $response->withStatus(400);
     }
-    if ('' !== $request->getUri()->getQuery()) {
-        return $response->withStatus(400);
+    // A query parameter named "file" cannot supply the file; unrelated parameters are allowed.
+    $query = $request->getUri()->getQuery();
+    if ('' !== $query) {
+        foreach (explode('&', $query) as $param) {
+            $pair = explode('=', $param, 2);
+            if (urldecode($pair[0]) === 'file') {
+                return $response->withStatus(400);
+            }
+        }
     }
     // The framework file API keeps only the last part of a repeated name and drops
     // unselected parts, so the raw body is validated here instead
@@ -178,6 +209,12 @@ $app->post('/upload', function ($request, $response) use ($boundaryFromType, $si
         'last_byte'  => 0 === $size ? null : ord($contents[$size - 1]),
         'checksum'   => hash('sha256', $contents),
     ]);
+});
+
+$app->add(function ($request, $handler) {
+    $response = $handler->handle($request);
+
+    return $response->withHeader('Date', gmdate('D, d M Y H:i:s') . ' GMT');
 });
 
 $app->run();

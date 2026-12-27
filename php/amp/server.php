@@ -4,6 +4,7 @@ require_once __DIR__ . '/vendor/autoload.php';
 
 use Amp\Cluster\Cluster;
 use Amp\Http\Server\DefaultErrorHandler;
+use Amp\Http\Server\Driver\DefaultHttpDriverFactory;
 use Amp\Http\Server\Driver\SocketClientFactory;
 use Amp\Http\Server\Request;
 use Amp\Http\Server\RequestHandler;
@@ -19,6 +20,7 @@ $server = new SocketHttpServer(
     $logger,
     Cluster::getServerSocketFactory(),
     new SocketClientFactory($logger),
+    httpDriverFactory: new DefaultHttpDriverFactory($logger, bodySizeLimit: 1024 * 1024),
 );
 
 $server->expose('0.0.0.0:3000', (new BindContext)->withTcpNoDelay());
@@ -146,12 +148,19 @@ $router->addRoute('POST', '/upload', new class($json, $readBody) implements Requ
                 break;
             }
         }
-        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
-        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space. bcharsnospace includes '='.
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
             return new Response(status: 400);
         }
-        if ($request->getUri()->getQuery() !== '') {
-            return new Response(status: 400);
+        // A query parameter named "file" cannot supply the file; unrelated parameters are allowed.
+        $query = $request->getUri()->getQuery();
+        if ($query !== '') {
+            foreach (explode('&', $query) as $param) {
+                $pair = explode('=', $param, 2);
+                if (urldecode($pair[0]) === 'file') {
+                    return new Response(status: 400);
+                }
+            }
         }
         // PHP's own multipart parser keeps only the last part of a repeated name
         // and accepts truncated bodies, so the raw body is checked here instead.
@@ -180,14 +189,35 @@ $router->addRoute('POST', '/upload', new class($json, $readBody) implements Requ
         while ($position !== false) {
             $position += strlen($delimiter);
             if (substr($body, $position, 2) === '--') {
+                // Closing delimiter: only optional CRLF may follow, no trailing garbage.
+                $rest = substr($body, $position + 2);
+                if ($rest !== '' && $rest !== "\r\n") {
+                    return null;
+                }
                 return $file;
             }
             if (substr($body, $position, 2) !== "\r\n") {
                 return null;
             }
             $headersEnd = strpos($body, "\r\n\r\n", $position);
-            $next = strpos($body, $delimiter, $position);
-            if ($headersEnd === false || $next === false || $next < $headersEnd) {
+            if ($headersEnd === false) {
+                return null;
+            }
+            // Find the next real delimiter, skipping delimiter-like bytes in content.
+            $next = false;
+            $searchPos = $position;
+            while (($p = strpos($body, $delimiter, $searchPos)) !== false) {
+                if ($p < $headersEnd) {
+                    return null;
+                }
+                $after = substr($body, $p + strlen($delimiter), 2);
+                if ($after === "\r\n" || $after === '--') {
+                    $next = $p;
+                    break;
+                }
+                $searchPos = $p + 1;
+            }
+            if ($next === false) {
                 return null;
             }
             $headers = substr($body, $position + 2, $headersEnd - $position - 2);

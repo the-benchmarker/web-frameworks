@@ -9,6 +9,7 @@ framework:
 
   files:
     - artisan
+    - app/Http/Middleware/DateMiddleware.php
 
   bootstrap:
     - mkdir -p bootstrap/cache

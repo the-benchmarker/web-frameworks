@@ -13,7 +13,7 @@ class UserId implements RequestHandlerInterface
 {
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $id = $request->getAttribute('id');
+        $id = rawurldecode((string) $request->getAttribute('id'));
         if (!preg_match('/\A[0-9]{8}\z/D', $id)) {
             return new Response(400, ['Content-Type' => 'text/plain'], '');
         }

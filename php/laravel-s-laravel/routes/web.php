@@ -124,10 +124,7 @@ Route::post('/upload', function (Request $request) use ($singleFilePart) {
         }
     }
     // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
-    if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
-        return response('', 400);
-    }
-    if ($request->server->get('QUERY_STRING', '') !== '') {
+    if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
         return response('', 400);
     }
     // The framework file API keeps only the last part of a repeated name and drops

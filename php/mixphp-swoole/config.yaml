@@ -8,4 +8,4 @@ framework:
   engines:
     - swoole
 
-  command: php bin/swoole.php
+  command: php public/index.php

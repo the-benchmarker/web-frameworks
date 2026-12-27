@@ -5,6 +5,7 @@ use laylatichy\nano\core\request\Request;
 use laylatichy\nano\core\response\Response;
 
 require_once 'vendor/autoload.php';
+require_once __DIR__ . '/../ChunkedHttp.php';
 
 useNano();
 
@@ -40,7 +41,7 @@ $isJsonType = function (string $contentType): bool {
         || preg_match('/\A[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+\+json\z/D', $type);
 };
 
-// RFC 2046 boundary: 1-70 characters from a restricted set, null when missing or invalid
+// RFC 2046 boundary: 1-70 bchars, no leading/trailing space, null when missing or invalid
 $boundaryFromType = function (string $contentType): ?string {
     foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
         $pair = explode('=', $parameter, 2);
@@ -50,7 +51,7 @@ $boundaryFromType = function (string $contentType): ?string {
                 $boundary = substr($boundary, 1, -1);
             }
 
-            return preg_match('/\A[A-Za-z0-9\'()+_,.\/:=? -]{1,70}\z/D', $boundary) ? $boundary : null;
+            return preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary) ? $boundary : null;
         }
     }
 
@@ -61,65 +62,89 @@ $boundaryFromType = function (string $contentType): ?string {
 // Parts with filename="" are unselected inputs and are ignored, a text field named
 // "file" or a repeated selected file part make the body invalid.
 $singleFilePart = function (string $body, string $boundary): ?array {
-    $open = '--' . $boundary;
-    if (! str_starts_with($body, $open)) {
+    $delimiter = "\r\n--" . $boundary;
+    // The first delimiter opens the body, so it has no leading CRLF.
+    $position = str_starts_with($body, '--' . $boundary) ? -2 : strpos($body, $delimiter);
+    if ($position === false) {
         return null;
     }
-    $body = substr($body, strlen($open));
-    if (str_starts_with($body, "\r\n")) {
-        $body = substr($body, 2);
-    }
-    $parts = explode("\r\n" . $open, $body);
-    $closing = array_pop($parts);
-    if ("--\r\n" !== $closing && '--' !== $closing) {
-        return null; // missing or malformed closing delimiter
-    }
     $file = null;
-    $count = 0;
-    foreach ($parts as $part) {
-        if (str_starts_with($part, "\r\n")) {
-            $part = substr($part, 2);
+
+    while (true) {
+        $position += strlen($delimiter);
+        if (substr($body, $position, 2) === '--') {
+            // Closing delimiter: only optional CRLF and epilogue may follow.
+            $rest = substr($body, $position + 2);
+            if ($rest !== '' && !str_starts_with($rest, "\r\n")) {
+                return null; // trailing garbage after closing delimiter
+            }
+            return $file;
         }
-        $headerEnd = strpos($part, "\r\n\r\n");
-        if (false === $headerEnd) {
+        if (substr($body, $position, 2) !== "\r\n") {
             return null;
         }
-        $headers = substr($part, 0, $headerEnd);
-        $content = substr($part, $headerEnd + 4);
+        $position += 2;
+        $headersEnd = strpos($body, "\r\n\r\n", $position);
+        if ($headersEnd === false) {
+            return null;
+        }
+        $headers = substr($body, $position, $headersEnd - $position);
         if (! preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
             return null;
         }
-        if (! preg_match('/\bname="file"/i', $headers)) {
-            continue; // other form fields are ignored
+        $contentStart = $headersEnd + 4;
+        // Find the next real delimiter: \r\n--boundary followed by CRLF or --.
+        $next = false;
+        $searchFrom = $contentStart;
+        while (($candidate = strpos($body, $delimiter, $searchFrom)) !== false) {
+            $after = $candidate + strlen($delimiter);
+            $tag = substr($body, $after, 2);
+            if ($tag === "\r\n" || $tag === '--') {
+                $next = $candidate;
+                break;
+            }
+            $searchFrom = $candidate + 1;
         }
-        if (! preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
-            return null; // a text field cannot supply the file
+        if ($next === false) {
+            return null; // missing closing delimiter
         }
-        if ('' === $match[1]) {
-            continue; // unselected file input
+        // Other form fields are irrelevant, only parts named "file" are examined.
+        if (preg_match('/\bname="file"/i', $headers)) {
+            if (! preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
+                return null; // a text field cannot supply the file
+            }
+            if ($match[1] !== '') {
+                if ($file !== null) {
+                    return null; // a repeated selected file part
+                }
+                $file = [
+                    'filename' => $match[1],
+                    'contents' => substr($body, $contentStart, $next - $contentStart),
+                ];
+            }
         }
-        $count++;
-        $file = ['filename' => $match[1], 'contents' => $content];
+        $position = $next;
     }
-
-    return 1 === $count && null !== $file ? $file : null;
 };
 
-$json = function (array $data): Response {
-    return useResponse()
+$response = fn (): Response => useResponse()
+    ->withHeader('Date', gmdate('D, d M Y H:i:s') . ' GMT');
+
+$json = function (array $data) use ($response): Response {
+    return $response()
         ->withHeader('Content-Type', 'application/json')
         ->withJson($data);
 };
 
-$error = function (HttpCode $code): Response {
-    return useResponse()->withCode($code);
+$error = function (HttpCode $code) use ($response): Response {
+    return $response()->withCode($code);
 };
 
-useRouter()->get('/', fn (Request $request): Response => useResponse()
+useRouter()->get('/', fn (Request $request): Response => $response()
     ->withText('')
 );
 
-useRouter()->post('/user', fn (Request $request): Response => useResponse()
+useRouter()->post('/user', fn (Request $request): Response => $response()
     ->withText('')
 );
 
@@ -176,9 +201,6 @@ useRouter()->post('/upload', function (Request $request) use ($workermanRequest,
     if ('multipart/form-data' !== strtolower(trim(explode(';', $contentType, 2)[0]))) {
         return $error(HttpCode::UNSUPPORTED_MEDIA_TYPE);
     }
-    if ('' !== $workerman->queryString()) {
-        return $error(HttpCode::BAD_REQUEST);
-    }
     $boundary = $boundaryFromType($contentType);
     if (null === $boundary) {
         return $error(HttpCode::BAD_REQUEST);
@@ -205,4 +227,5 @@ useRouter()->post('/upload', function (Request $request) use ($workermanRequest,
     ]);
 });
 
+\Workerman\Worker::$logFile = '/dev/null';
 useNano()->start();

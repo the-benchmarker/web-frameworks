@@ -31,7 +31,7 @@ $isJsonType = function (string $contentType): bool {
         || preg_match('/\A[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+\+json\z/D', $type);
 };
 
-// RFC 2046 boundary: 1-70 characters from a restricted set, null when missing or invalid
+// RFC 2046 boundary: 1-70 bchars without a trailing space, null when missing or invalid
 $boundaryFromType = function (string $contentType): ?string {
     foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
         $pair = explode('=', $parameter, 2);
@@ -41,7 +41,8 @@ $boundaryFromType = function (string $contentType): ?string {
                 $boundary = substr($boundary, 1, -1);
             }
 
-            return preg_match('/\A[A-Za-z0-9\'()+_,.\/:=? -]{1,70}\z/D', $boundary) ? $boundary : null;
+            // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
+            return preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary) ? $boundary : null;
         }
     }
 
@@ -96,53 +97,59 @@ $singleFilePart = function (string $body, string $boundary): ?array {
     return 1 === $count && null !== $file ? $file : null;
 };
 
-$jsonResponse = function (array $data): Response {
-    return new Response(200, ['Content-Type' => 'application/json'], json_encode($data));
+$dateHeaders = static fn(): array => ['Date' => gmdate('D, d M Y H:i:s') . ' GMT'];
+
+$jsonResponse = function (array $data) use ($dateHeaders): Response {
+    return new Response(200, ['Content-Type' => 'application/json'] + $dateHeaders(), json_encode($data));
 };
 
-$api->get('/', fn() => '');
+$errorResponse = function (int $status) use ($dateHeaders): Response {
+    return new Response($status, $dateHeaders(), '');
+};
 
-$api->post('/user', fn() => '');
+$api->get('/', fn() => new Response(200, $dateHeaders(), ''));
 
-$api->get('/user/{id}', function ($request, $id) use ($jsonResponse) {
+$api->post('/user', fn() => new Response(200, $dateHeaders(), ''));
+
+$api->get('/user/{id}', function ($request, $id) use ($jsonResponse, $errorResponse) {
     $id = urldecode($id); // FastRoute matches the raw (encoded) path
     if (! preg_match('/\A[0-9]{8}\z/D', $id)) {
-        return new Response(400, [], '');
+        return $errorResponse(400);
     }
 
     return $jsonResponse(['id' => $id]);
 });
 
-$api->get('/serialization', function ($request) use ($seedFromQuery, $jsonResponse) {
+$api->get('/serialization', function ($request) use ($seedFromQuery, $jsonResponse, $errorResponse) {
     $seed = $seedFromQuery($request->queryString());
     if (null === $seed) {
-        return new Response(400, [], '');
+        return $errorResponse(400);
     }
 
     return $jsonResponse(array_fill(0, 100, ['seed' => $seed]));
 });
 
-$api->post('/deserialization', function ($request) use ($isJsonType, $jsonResponse) {
+$api->post('/deserialization', function ($request) use ($isJsonType, $jsonResponse, $errorResponse) {
     if (! $isJsonType((string) $request->header('content-type'))) {
-        return new Response(415, [], '');
+        return $errorResponse(415);
     }
     if ('' !== $request->queryString()) {
-        return new Response(400, [], '');
+        return $errorResponse(400);
     }
     try {
         $data = json_decode($request->rawBody(), false, 512, JSON_THROW_ON_ERROR);
     } catch (JsonException $e) {
-        return new Response(400, [], '');
+        return $errorResponse(400);
     }
     if (! is_object($data) || ! isset($data->items) || ! is_array($data->items) || count($data->items) !== 100) {
-        return new Response(400, [], '');
+        return $errorResponse(400);
     }
     $checksum = 0;
     foreach ($data->items as $item) {
         if (! is_object($item) || ! isset($item->id) || (! is_int($item->id) && ! is_float($item->id))
             || ! is_finite((float) $item->id) || $item->id < 0 || $item->id > 1000000
             || floor($item->id) !== (float) $item->id) {
-            return new Response(400, [], '');
+            return $errorResponse(400);
         }
         $checksum += (int) $item->id;
     }
@@ -150,23 +157,20 @@ $api->post('/deserialization', function ($request) use ($isJsonType, $jsonRespon
     return $jsonResponse(['count' => count($data->items), 'checksum' => $checksum]);
 });
 
-$api->post('/upload', function ($request) use ($boundaryFromType, $singleFilePart, $jsonResponse) {
+$api->post('/upload', function ($request) use ($boundaryFromType, $singleFilePart, $jsonResponse, $errorResponse) {
     $contentType = (string) $request->header('content-type');
     if ('multipart/form-data' !== strtolower(trim(explode(';', $contentType, 2)[0]))) {
-        return new Response(415, [], '');
-    }
-    if ('' !== $request->queryString()) {
-        return new Response(400, [], '');
+        return $errorResponse(415);
     }
     $boundary = $boundaryFromType($contentType);
     if (null === $boundary) {
-        return new Response(400, [], '');
+        return $errorResponse(400);
     }
     // The framework file API keeps only the last part of a repeated name, so the
     // raw body is checked to enforce exactly one selected file part
     $file = $singleFilePart($request->rawBody(), $boundary);
     if (null === $file) {
-        return new Response(400, [], '');
+        return $errorResponse(400);
     }
     $uploaded = $request->file('file');
     if (is_array($uploaded) && UPLOAD_ERR_OK === ($uploaded['error'] ?? UPLOAD_ERR_NO_FILE)
@@ -184,4 +188,5 @@ $api->post('/upload', function ($request) use ($boundaryFromType, $singleFilePar
     ]);
 });
 
+\Workerman\Worker::$logFile = '/dev/null';
 $api->start();

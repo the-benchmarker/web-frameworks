@@ -27,8 +27,14 @@ $loader = require __DIR__ . '/../vendor/autoload.php';
 
 $responseFactory = new ResponseFactory();
 
+function queryString(ServerRequestInterface $request): string
+{
+    $query = $request->getServerParams()['QUERY_STRING'] ?? '';
+    return $query !== '' ? $query : $request->getUri()->getQuery();
+}
+
 $app = new Application([
-    new ExceptionMiddleware($responseFactory, true),
+    new ExceptionMiddleware($responseFactory, false),
     new RouteMatcherMiddleware(new RouteMatcher(new RoutesByName([
         Route::get('/', 'home', new class ($responseFactory) implements RequestHandlerInterface {
             public function __construct(private ResponseFactoryInterface $responseFactory)
@@ -71,7 +77,7 @@ $app = new Application([
             public function handle(ServerRequestInterface $request): ResponseInterface
             {
                 $response = $this->responseFactory->createResponse();
-                $parts = explode('&', $request->getUri()->getQuery());
+                $parts = explode('&', queryString($request));
                 if (count($parts) !== 1) {
                     return $response->withStatus(400);
                 }
@@ -98,7 +104,7 @@ $app = new Application([
                     && !preg_match('/\A[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+\+json\z/D', $type)) {
                     return $response->withStatus(415);
                 }
-                if ($request->getUri()->getQuery() !== '') {
+                if (queryString($request) !== '') {
                     return $response->withStatus(400);
                 }
                 try {
@@ -146,12 +152,19 @@ $app = new Application([
                         break;
                     }
                 }
-                // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
-                if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+                // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space. bcharsnospace includes '='.
+                if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
                     return $response->withStatus(400);
                 }
-                if ($request->getUri()->getQuery() !== '') {
-                    return $response->withStatus(400);
+                // A query parameter named "file" cannot supply the file; unrelated parameters are allowed.
+                $query = queryString($request);
+                if ($query !== '') {
+                    foreach (explode('&', $query) as $param) {
+                        $pair = explode('=', $param, 2);
+                        if (urldecode($pair[0]) === 'file') {
+                            return $response->withStatus(400);
+                        }
+                    }
                 }
                 // PHP's multipart parser keeps only the last part of a repeated name and
                 // drops unselected parts, so the raw body is validated here instead.
@@ -180,14 +193,35 @@ $app = new Application([
                 while ($position !== false) {
                     $position += strlen($delimiter);
                     if (substr($body, $position, 2) === '--') {
+                        // Closing delimiter: only optional CRLF may follow, no trailing garbage.
+                        $rest = substr($body, $position + 2);
+                        if ($rest !== '' && $rest !== "\r\n") {
+                            return null;
+                        }
                         return $file;
                     }
                     if (substr($body, $position, 2) !== "\r\n") {
                         return null;
                     }
                     $headersEnd = strpos($body, "\r\n\r\n", $position);
-                    $next = strpos($body, $delimiter, $position);
-                    if ($headersEnd === false || $next === false || $next < $headersEnd) {
+                    if ($headersEnd === false) {
+                        return null;
+                    }
+                    // Find the next real delimiter, skipping delimiter-like bytes in content.
+                    $next = false;
+                    $searchPos = $position;
+                    while (($p = strpos($body, $delimiter, $searchPos)) !== false) {
+                        if ($p < $headersEnd) {
+                            return null;
+                        }
+                        $after = substr($body, $p + strlen($delimiter), 2);
+                        if ($after === "\r\n" || $after === '--') {
+                            $next = $p;
+                            break;
+                        }
+                        $searchPos = $p + 1;
+                    }
+                    if ($next === false) {
                         return null;
                     }
                     $headers = substr($body, $position + 2, $headersEnd - $position - 2);
@@ -226,6 +260,7 @@ $server->set([
     // Swoole consumes a multipart body while parsing it into post/files,
     // which leaves the PSR-7 body empty; /upload reads the raw body.
     'http_parse_post' => false,
+    'http_compression' => false,
     'log_file' => '/dev/null',
     'log_level' => SWOOLE_LOG_ERROR,
 ]);

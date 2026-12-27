@@ -23,6 +23,7 @@ return [
             // /user route must come before the optional-segment /user[/:id] route
             'user' => [
                 'type' => Literal::class,
+                'priority' => 10,
                 'options' => [
                     'route' => '/user',
                     'defaults' => [

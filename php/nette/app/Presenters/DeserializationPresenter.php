@@ -15,6 +15,9 @@ final class DeserializationPresenter implements IPresenter
 {
     public function run(Request $request): IResponse
     {
+        if (!$request->isMethod('POST')) {
+            return new ErrorResponse(404);
+        }
         $type = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '', 2)[0]));
         if (!in_array($type, ['application/json', 'application/jsonrequest', 'text/x-json'], true)
             && !preg_match('/\A[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+\+json\z/D', $type)) {

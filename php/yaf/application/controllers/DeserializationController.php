@@ -4,6 +4,10 @@ class DeserializationController extends Yaf_Controller_Abstract
 {
     public function indexAction()
     {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            http_response_code(404);
+            return;
+        }
         $type = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '', 2)[0]));
         if (!in_array($type, ['application/json', 'application/jsonrequest', 'text/x-json'], true)
             && !preg_match('/\A[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+\+json\z/D', $type)) {

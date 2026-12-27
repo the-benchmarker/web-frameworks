@@ -2,6 +2,10 @@ framework:
   github: gotzmann/comet
   version: 2.7
 
+  files:
+    - "**/*.php"
+    - composer.json
+
   build_deps:
     - libonig-dev
 

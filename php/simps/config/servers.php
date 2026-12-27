@@ -23,6 +23,7 @@ return [
             // Swoole consumes a multipart body while parsing it into post/files,
             // which leaves rawContent() empty; /upload reads the raw body.
             'http_parse_post' => false,
+            'http_compression' => false,
             'log_file' => '/dev/null',
             'log_level' => SWOOLE_LOG_ERROR,
         ],

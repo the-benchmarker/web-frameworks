@@ -4,6 +4,10 @@ class SerializationController extends Yaf_Controller_Abstract
 {
     public function indexAction()
     {
+        if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+            http_response_code(404);
+            return;
+        }
         $query = $_SERVER['QUERY_STRING'] ?? '';
         $parts = explode('&', $query);
         if (count($parts) !== 1) {

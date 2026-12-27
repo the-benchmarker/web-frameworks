@@ -304,5 +304,6 @@ return [
         // Swoole consumes a multipart body while parsing it into post/files,
         // which leaves the request content empty; /upload reads the raw body.
         'http_parse_post'    => false,
+        'http_compression'   => false,
     ],
 ];

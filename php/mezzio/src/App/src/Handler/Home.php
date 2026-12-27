@@ -19,6 +19,6 @@ class Home implements MiddlewareInterface
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        return new TextResponse('');
+        return (new TextResponse(''))->withHeader('Date', gmdate('D, d M Y H:i:s') . ' GMT');
     }
 }

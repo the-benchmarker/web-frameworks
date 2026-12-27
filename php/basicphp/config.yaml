@@ -13,7 +13,7 @@ framework:
   nginx_conf:
     - |
       location / {
-          try_files $uri $uri/ /index.php;
+          try_files $uri $uri/ /index.php?$query_string;
           fastcgi_pass unix:/run/php-fpm.sock;
           fastcgi_param   SCRIPT_FILENAME     $document_root/index.php;
           include fastcgi_params;

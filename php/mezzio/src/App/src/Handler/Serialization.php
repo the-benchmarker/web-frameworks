@@ -20,18 +20,19 @@ class Serialization implements MiddlewareInterface
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
+        $date = gmdate('D, d M Y H:i:s') . ' GMT';
         $query = $request->getUri()->getQuery();
         $parts = explode('&', $query);
         if (count($parts) !== 1) {
-            return new TextResponse('', 400);
+            return (new TextResponse('', 400))->withHeader('Date', $date);
         }
         $pair = explode('=', $parts[0], 2);
         $name = urldecode($pair[0]);
         $seed = isset($pair[1]) ? urldecode($pair[1]) : '';
         if ($name !== 'seed' || !preg_match('/\A[a-z]{8}\z/D', $seed)) {
-            return new TextResponse('', 400);
+            return (new TextResponse('', 400))->withHeader('Date', $date);
         }
 
-        return new JsonResponse(array_fill(0, 100, ['seed' => $seed]));
+        return (new JsonResponse(array_fill(0, 100, ['seed' => $seed])))->withHeader('Date', $date);
     }
 }

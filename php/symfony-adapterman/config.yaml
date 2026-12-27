@@ -1,5 +1,3 @@
-specs: v2
-
 framework:
   website: symfony.com
   version: 8.2
@@ -12,9 +10,12 @@ framework:
   bootstrap:
     - composer install --no-dev --prefer-dist --classmap-authoritative
     - composer dumpautoload -o
+    - sed -i 's/class_alias(Http::class/class_alias(\AdaptermanChunkedHttp::class/' vendor/joanhey/adapterman/src/Adapterman.php
     - mkdir -p var/log
     - mkdir -p var/cache
     #- php bin/console cache:warmup --no-debug
+    # PHP's multipart parser collapses repeated file fields; validate the raw body instead.
+    - echo 'enable_post_data_reading=0' > /usr/local/etc/php/conf.d/99-upload.ini
 
   engines:
     - adapterman

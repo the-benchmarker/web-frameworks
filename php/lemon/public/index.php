@@ -9,7 +9,12 @@ use Lemon\Route;
 
 require __DIR__.'/../vendor/autoload.php';
 
-Application::init(__DIR__);
+$app = Application::init(__DIR__);
+// Keep Lemon's logger off without creating its default storage directory.
+$app->add(\Lemon\Logging\Logger::class, new class extends \Psr\Log\NullLogger implements \Lemon\Contracts\Logging\Logger {});
+// The contract validates raw JSON and query strings; global trimming would alter
+// nested JSON values and turn malformed queries into server errors.
+$app->get(\Lemon\Routing\Router::class)->routes()->exclude(\Lemon\Http\Middlewares\TrimStrings::class);
 
 // The single selected file part named "file" of a multipart body, null when the
 // body is malformed, a text field supplies "file", or more than one file part is
@@ -59,23 +64,27 @@ $singleFilePart = function (string $body, string $boundary): ?array {
 };
 
 Route::get('/', function () {
+    header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
     return '';
 });
 
 Route::get('/user/{id}', function (Request $request, $id) {
+    header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
     $id = urldecode($id); // route parameters are not decoded
     if (! preg_match('/\A[0-9]{8}\z/D', $id)) {
         return new EmptyResponse('', 400);
     }
 
     return ['id' => $id]; // arrays are sent as a JSON response
-});
+})->patern('a-zA-Z_\\-0-9%');
 
 Route::post('/user', function () {
+    header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
     return '';
 })->exclude(Csrf::class); // Since Lemon by default checks csrf, we have to manualy disable it.
 
 Route::get('/serialization', function (Request $request) {
+    header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
     // Validate the raw query string to detect repeated or encoded parameter names
     $parts = explode('&', $request->query);
     if (1 !== count($parts)) {
@@ -92,6 +101,7 @@ Route::get('/serialization', function (Request $request) {
 });
 
 Route::post('/deserialization', function (Request $request) {
+    header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
     $type = strtolower(trim(explode(';', (string) $request->header('Content-Type'), 2)[0]));
     if (! in_array($type, ['application/json', 'application/jsonrequest', 'text/x-json'], true)
         && ! preg_match('/\A[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+\+json\z/D', $type)) {
@@ -122,12 +132,10 @@ Route::post('/deserialization', function (Request $request) {
 })->exclude(Csrf::class);
 
 Route::post('/upload', function (Request $request) use ($singleFilePart) {
+    header('Date: ' . gmdate('D, d M Y H:i:s') . ' GMT');
     $contentType = (string) $request->header('Content-Type');
     if ('multipart/form-data' !== strtolower(trim(explode(';', $contentType, 2)[0]))) {
         return new EmptyResponse('', 415);
-    }
-    if ('' !== $request->query) {
-        return new EmptyResponse('', 400);
     }
     // RFC 2046 boundary: 1-70 bchars, no trailing space
     $boundary = null;
@@ -141,7 +149,7 @@ Route::post('/upload', function (Request $request) use ($singleFilePart) {
             break;
         }
     }
-    if (null === $boundary || ! preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+    if (null === $boundary || ! preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
         return new EmptyResponse('', 400);
     }
     // PHP's own multipart parser drops unselected parts and keeps only the last

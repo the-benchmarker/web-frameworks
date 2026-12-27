@@ -146,10 +146,6 @@ class IndexController extends HttpController
             $this->response->setStatus(400);
             return $this->response;
         }
-        if ($this->request->getWorkermanRequest()->queryString() !== '') {
-            $this->response->setStatus(400);
-            return $this->response;
-        }
         // The framework keeps only the last part of a repeated name and drops unselected
         // parts, so the raw body is validated here instead of the uploaded files.
         $file = $this->singleFilePart($this->request->getBody()->getContents(), $boundary);
@@ -188,7 +184,7 @@ class IndexController extends HttpController
             }
         }
         // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
-        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
             return null;
         }
 
