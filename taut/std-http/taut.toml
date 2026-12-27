@@ -1,0 +1,4 @@
+[package]
+name = "taut_web_frameworks"
+version = "0.1.0"
+edition = "2026"

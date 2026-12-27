@@ -4,4 +4,5 @@ environment:
   sdk: "^3.14.0"
 
 dependencies:
-  stream: ^5.1.0
+  crypto: ^3.0.6
+  stream: ^5.2.2

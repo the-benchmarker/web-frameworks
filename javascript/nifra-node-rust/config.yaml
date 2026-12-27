@@ -1,6 +1,6 @@
 framework:
   website: nifra.dev
-  version: '5.20'
+  version: '5.22'
 
   engines:
     - node
