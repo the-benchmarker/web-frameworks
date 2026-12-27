@@ -1,17 +1,21 @@
 use rama::{
+    Layer,
     graceful::WeakScope,
     http::{
         BodyExtractExt, Request, StatusCode, header,
-        layer::error_handling::ErrorHandler,
+        headers::DateNow,
+        layer::{error_handling::ErrorHandlerLayer, set_header::SetResponseHeaderLayer},
+        mime,
         server::HttpServer,
         service::web::{
             Router,
-            extract::{Path, Query, multipart::Multipart},
+            extract::{FromRequest, Multipart, Path, Query},
             response::{IntoResponse, Json, Result},
         },
     },
+    layer::ArcLayer,
     utils::{
-        fmt::hex,
+        byte_set::{set_ascii_alphanum, set_each},
         str::{ends_with_ignore_ascii_case, smol_str::SmolStr},
     },
 };
@@ -20,11 +24,11 @@ use serde::{
     de::{MapAccess, Visitor, value::MapAccessDeserializer},
 };
 use sha2::{Digest, Sha256};
-use std::{fmt, marker::PhantomData, sync::Arc};
+use std::{fmt, marker::PhantomData};
 
 #[tokio::main]
 async fn main() -> Result<(), rama::error::BoxError> {
-    let app = Router::new()
+    let router = Router::new()
         .with_get("/", StatusCode::OK)
         .with_post("/user", StatusCode::OK)
         .with_get("/user/{id}", user)
@@ -32,8 +36,15 @@ async fn main() -> Result<(), rama::error::BoxError> {
         .with_post("/deserialization", deserialize)
         .with_post("/upload", upload);
 
+    let app = (
+        ArcLayer::new(),
+        SetResponseHeaderLayer::<DateNow>::overriding_default_typed(),
+        ErrorHandlerLayer::new(),
+    )
+        .into_layer(router);
+
     HttpServer::new_http1(WeakScope::detached())
-        .listen("0.0.0.0:3000", Arc::new(ErrorHandler::new(app)))
+        .listen("0.0.0.0:3000", app)
         .await
 }
 
@@ -133,14 +144,42 @@ async fn deserialize(req: Request) -> Result<Json<Summary>> {
     Ok(Json(Summary { count, checksum }))
 }
 
+struct StrictMultipart(Multipart);
+
+impl FromRequest for StrictMultipart {
+    type Rejection = StatusCode;
+
+    async fn from_request(req: Request) -> Result<Self, Self::Rejection> {
+        // RFC 2046 §5.1.1 narrows the printable ASCII accepted by Rama 0.5.
+        const BCHARS: [bool; 256] = set_each(set_ascii_alphanum([false; 256]), b"'()+_,-./:=? ");
+
+        let (parts, body) = req.into_parts();
+        let media =
+            header::content_type::parse_mime_type(parts.headers.get_all(header::CONTENT_TYPE))
+                .filter(|m| m.essence_str() == mime::MULTIPART_FORM_DATA.as_ref())
+                .ok_or(StatusCode::UNSUPPORTED_MEDIA_TYPE)?;
+        let boundary = media
+            .get_param(mime::BOUNDARY)
+            .ok_or(StatusCode::BAD_REQUEST)?;
+        if media.get_param("boundary*").is_some()
+            || !boundary.as_str().bytes().all(|b| BCHARS[b as usize])
+        {
+            return Err(StatusCode::BAD_REQUEST);
+        }
+
+        Ok(Self(Multipart::from_body(body, boundary.as_str())))
+    }
+}
+
 #[derive(Serialize)]
 struct Upload {
     first_byte: Option<u8>,
     last_byte: Option<u8>,
-    checksum: String,
+    #[serde(with = "rama::utils::bytes::serde_hex")]
+    checksum: [u8; 32],
 }
 
-async fn upload(mut form: Multipart) -> Result<Json<Upload>> {
+async fn upload(StrictMultipart(mut form): StrictMultipart) -> Result<Json<Upload>> {
     let mut result = None;
     while let Some(mut field) = form.next_field().await? {
         if field.name() != Some("file") || field.file_name() == Some("") {
@@ -163,7 +202,7 @@ async fn upload(mut form: Multipart) -> Result<Json<Upload>> {
         result = Some(Upload {
             first_byte,
             last_byte,
-            checksum: format!("{:x}", hex(&hash.finalize())),
+            checksum: hash.finalize().into(),
         });
     }
     result
