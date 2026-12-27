@@ -1,26 +1,45 @@
 Bundler.require :default
+require_relative 'contract'
 
 module Bench
-  class BaseAPI < Grape::API
-    get do
-      body false
-    end
-  end
-
-  class UserAPI < Grape::API
-    get "/user/:id" do
-      params[:id]
-    end
-    post "/user" do
-      body false
-    end
-  end
-
   class API < Grape::API
-    mount ::Bench::BaseAPI
-    mount ::Bench::UserAPI
+    helpers do
+      def contract(route, id = nil)
+        response_status, headers, response_body = Contract.call(request.env, route, id)
+        status response_status
+        headers.each { |key, value| header key, value }
+        body response_body.join
+      end
+    end
+
+    get '/' do
+      contract(:empty)
+    end
+
+    post '/user' do
+      contract(:empty)
+    end
+
+    get '/user/:id' do
+      raw_id = request.env['PATH_INFO'].to_s.match(%r{\A/user/([^/]+)\z})&.captures&.first
+      id = Rack::Utils.unescape_path(raw_id) if raw_id
+      contract(:user, id)
+    end
+
+    get '/serialization' do
+      contract(:serialize)
+    end
+
+    post '/deserialization' do
+      contract(:deserialize)
+    end
+
+    post '/upload' do
+      contract(:upload)
+    end
   end
 end
 
 Bench::API.compile!
+use Contract::RequestValidation
 run Bench::API

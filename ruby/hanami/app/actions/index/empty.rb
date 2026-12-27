@@ -3,7 +3,7 @@ module Benchmark
     module Index
       class Empty < Benchmark::Action
         def handle(request, response)
-          response.body = ""
+          contract(request, response, :empty)
         end
       end
     end
