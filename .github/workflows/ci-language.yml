@@ -84,6 +84,11 @@ jobs:
         env:
           DIRECTORY: ${{ matrix.directory }}
           ENGINE: ${{ matrix.engine }}
+      - name: Show last container logs
+        run: docker logs --tail 100 "$(tr -d '[:space:]' < "${DIRECTORY}/cid-${ENGINE}.txt")" || true
+        env:
+          DIRECTORY: ${{ matrix.directory }}
+          ENGINE: ${{ matrix.engine }}
       - name: Test
         run: bundle exec ruby .spec/run.rb
         env:
