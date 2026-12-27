@@ -107,7 +107,7 @@ def commands_for(language, framework, variant, provider = 'docker')
   # Engine API, so it builds and runs the image itself just like Docker does.
   if app_config.key?('binaries') && !provider.start_with?('docker', 'podman', 'kiri')
     commands << "docker build -f #{MANIFESTS[:container]}.#{variant} -t #{language}.#{framework} ."
-    commands << "docker run -td --log-driver=none #{language}.#{framework} > cid.txt"
+    commands << "docker run -td #{language}.#{framework} > cid.txt"
     app_config['binaries'].each do |out|
       if out.count(File::Separator).positive?
         FileUtils.mkdir_p(File.join(directory, File.dirname(out)))
@@ -156,7 +156,7 @@ def commands_for(language, framework, variant, provider = 'docker')
 
   hostname = File.join(directory, language, framework, "ip-#{variant}.txt")
   cid_file = File.join(directory, language, framework, "cid-#{variant}.txt")
-  container_cli = provider == 'kiri' ? 'kiri' : 'docker'
+  container_cli = %w[podman kiri].include?(provider) ? provider : 'docker'
   saturation_probe = File.join(File.dirname(__FILE__), 'saturation.rb')
   latency_probe = File.join(File.dirname(__FILE__), 'latency_rate.rb')
   zrk = "#{taskset}zrk --plain --closed -t #{threads}"

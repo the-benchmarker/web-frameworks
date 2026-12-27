@@ -85,46 +85,88 @@ class IndexController extends \Ice\Mvc\Controller
         if (0 !== count($this->queryParts())) {
             return $this->error(400);
         }
-        // RFC 2046 boundary: 1-70 characters from a restricted set
+        // RFC 2046 boundary: 1-70 bchars, no trailing space
         $boundary = null;
         foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
             $pair = explode('=', $parameter, 2);
             if (2 === count($pair) && 'boundary' === strtolower(trim($pair[0]))) {
                 $boundary = trim($pair[1]);
-                if (str_starts_with($boundary, '"')) {
+                if (strlen($boundary) >= 2 && '"' === $boundary[0] && str_ends_with($boundary, '"')) {
                     $boundary = substr($boundary, 1, -1);
                 }
                 break;
             }
         }
-        if (null === $boundary || ! preg_match('/\A[A-Za-z0-9\'()+_,.\/:=? -]{1,70}\z/D', $boundary)) {
+        if (null === $boundary || ! preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
             return $this->error(400);
         }
-        $file = $this->request->getFiles('file');
-        if (! is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
-            || ($file['name'] ?? '') === '' || ! is_uploaded_file($file['tmp_name'] ?? '')) {
+        // PHP's own multipart parser drops unselected parts and keeps only the last
+        // part of a repeated name, so enable_post_data_reading is off (see
+        // config.yaml) and the raw body is checked here instead.
+        $file = $this->singleFilePart((string) file_get_contents('php://input'), $boundary);
+        if (null === $file) {
             return $this->error(400);
         }
-        if (null !== $this->request->getPost('file')) { // a text field cannot supply the file
-            return $this->error(400);
-        }
-        $stream = fopen($file['tmp_name'], 'rb');
-        $hash = hash_init('sha256');
-        $first = null;
-        $last = null;
-        while (! feof($stream)) {
-            $chunk = fread($stream, 65536);
-            if ($chunk !== false && $chunk !== '') {
-                $first ??= ord($chunk[0]);
-                $last = ord($chunk[strlen($chunk) - 1]);
-                hash_update($hash, $chunk);
-            }
-        }
-        fclose($stream);
+        $contents = $file['contents'];
+        $size = strlen($contents);
         $this->response->setHeader('Content-Type', 'application/json');
-        $this->response->setContent(json_encode(['first_byte' => $first, 'last_byte' => $last, 'checksum' => hash_final($hash)]));
+        $this->response->setContent(json_encode([
+            'first_byte' => 0 === $size ? null : ord($contents[0]),
+            'last_byte' => 0 === $size ? null : ord($contents[$size - 1]),
+            'checksum' => hash('sha256', $contents),
+        ]));
 
         return $this->response;
+    }
+
+    /**
+     * The single selected file part named "file" of a multipart body, null when the
+     * body is malformed, a text field supplies "file", or more than one file part is
+     * selected. Parts with filename="" are unselected inputs and are ignored.
+     */
+    private function singleFilePart(string $body, string $boundary): ?array
+    {
+        $delimiter = "\r\n--".$boundary;
+        // The first delimiter opens the body, so it has no leading CRLF.
+        $position = str_starts_with($body, '--'.$boundary) ? -2 : strpos($body, $delimiter);
+        $file = null;
+
+        while ($position !== false) {
+            $position += strlen($delimiter);
+            if (substr($body, $position, 2) === '--') {
+                return $file;
+            }
+            if (substr($body, $position, 2) !== "\r\n") {
+                return null;
+            }
+            $headersEnd = strpos($body, "\r\n\r\n", $position);
+            $next = strpos($body, $delimiter, $position);
+            if ($headersEnd === false || $next === false || $next < $headersEnd) {
+                return null;
+            }
+            $headers = substr($body, $position + 2, $headersEnd - $position - 2);
+            if (!preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
+                return null;
+            }
+            // Other form fields are irrelevant, only parts named "file" are examined.
+            if (preg_match('/\bname="file"/i', $headers)) {
+                if (!preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
+                    return null; // a text field cannot supply the file
+                }
+                if ($match[1] !== '') {
+                    if ($file !== null) {
+                        return null; // a repeated selected file part
+                    }
+                    $file = [
+                        'filename' => $match[1],
+                        'contents' => substr($body, $headersEnd + 4, $next - $headersEnd - 4),
+                    ];
+                }
+            }
+            $position = $next;
+        }
+
+        return null; // missing or malformed closing delimiter
     }
 
     /**

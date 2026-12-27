@@ -6,7 +6,6 @@ use kuiper\web\attribute\Controller;
 use kuiper\web\controller\AbstractController;
 use kuiper\web\attribute\GetMapping;
 use kuiper\web\attribute\PostMapping;
-use Psr\Http\Message\UploadedFileInterface;
 
 #[Controller]
 class IndexController extends AbstractController
@@ -97,11 +96,11 @@ class IndexController extends AbstractController
         if ('multipart/form-data' !== strtolower(trim(explode(';', $contentType, 2)[0]))) {
             return $this->getResponse()->withStatus(415);
         }
-        if ('' !== $request->getUri()->getQuery()) {
-            return $this->getResponse()->withStatus(400);
-        }
         $boundary = $this->boundaryFromType($contentType);
         if (null === $boundary) {
+            return $this->getResponse()->withStatus(400);
+        }
+        if ('' !== $request->getUri()->getQuery()) {
             return $this->getResponse()->withStatus(400);
         }
         // The uploaded-file API keeps only the last part of a repeated name, so the
@@ -110,13 +109,7 @@ class IndexController extends AbstractController
         if (null === $file) {
             return $this->getResponse()->withStatus(400);
         }
-        $uploaded = $request->getUploadedFiles()['file'] ?? null;
-        if ($uploaded instanceof UploadedFileInterface && UPLOAD_ERR_OK === $uploaded->getError()
-            && '' !== $uploaded->getClientFilename()) {
-            $contents = (string) $uploaded->getStream();
-        } else {
-            $contents = $file['contents'];
-        }
+        $contents = $file['contents'];
         $size = strlen($contents);
         $response = $this->getResponse();
         $response->getBody()->write(json_encode([
@@ -129,73 +122,74 @@ class IndexController extends AbstractController
     }
 
     /**
-     * RFC 2046 boundary: 1-70 characters from a restricted set, null when missing or invalid
+     * RFC 2046 boundary: 1-70 bchars without a trailing space, null when missing or invalid
      */
     private function boundaryFromType(string $contentType): ?string
     {
+        $boundary = null;
         foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
             $pair = explode('=', $parameter, 2);
-            if (2 === count($pair) && 'boundary' === strtolower(trim($pair[0]))) {
+            if (count($pair) === 2 && strtolower(trim($pair[0])) === 'boundary') {
                 $boundary = trim($pair[1]);
-                if (str_starts_with($boundary, '"')) {
+                if (strlen($boundary) >= 2 && $boundary[0] === '"' && str_ends_with($boundary, '"')) {
                     $boundary = substr($boundary, 1, -1);
                 }
-
-                return preg_match('/\A[A-Za-z0-9\'()+_,.\/:=? -]{1,70}\z/D', $boundary) ? $boundary : null;
+                break;
             }
         }
+        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+            return null;
+        }
 
-        return null;
+        return $boundary;
     }
 
     /**
-     * The single selected file part named "file" of a multipart body, null when invalid.
-     * Parts with filename="" are unselected inputs and are ignored, a text field named
-     * "file" or a repeated selected file part make the body invalid.
+     * The only selected file part of the "file" field, null for a malformed body,
+     * a text "file" field, or anything but exactly one selected file.
      */
     private function singleFilePart(string $body, string $boundary): ?array
     {
-        $open = '--' . $boundary;
-        if (! str_starts_with($body, $open)) {
-            return null;
-        }
-        $body = substr($body, strlen($open));
-        if (str_starts_with($body, "\r\n")) {
-            $body = substr($body, 2);
-        }
-        $parts = explode("\r\n" . $open, $body);
-        $closing = array_pop($parts);
-        if ("--\r\n" !== $closing && '--' !== $closing) {
-            return null; // missing or malformed closing delimiter
-        }
+        $delimiter = "\r\n--".$boundary;
+        $position = str_starts_with($body, '--'.$boundary) ? -2 : strpos($body, $delimiter);
         $file = null;
-        $count = 0;
-        foreach ($parts as $part) {
-            if (str_starts_with($part, "\r\n")) {
-                $part = substr($part, 2);
+
+        while ($position !== false) {
+            $position += strlen($delimiter);
+            if (substr($body, $position, 2) === '--') {
+                return $file;
             }
-            $headerEnd = strpos($part, "\r\n\r\n");
-            if (false === $headerEnd) {
+            if (substr($body, $position, 2) !== "\r\n") {
                 return null;
             }
-            $headers = substr($part, 0, $headerEnd);
-            $content = substr($part, $headerEnd + 4);
-            if (! preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
+            $headersEnd = strpos($body, "\r\n\r\n", $position);
+            $next = strpos($body, $delimiter, $position);
+            if ($headersEnd === false || $next === false || $next < $headersEnd) {
                 return null;
             }
-            if (! preg_match('/\bname="file"/i', $headers)) {
-                continue; // other form fields are ignored
+            $headers = substr($body, $position + 2, $headersEnd - $position - 2);
+            if (!preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
+                return null;
             }
-            if (! preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
-                return null; // a text field cannot supply the file
+            // Other form fields are irrelevant, only parts named "file" are examined.
+            if (preg_match('/\bname="file"/i', $headers)) {
+                if (!preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
+                    return null; // a text field cannot supply the file
+                }
+                if ($match[1] !== '') {
+                    if ($file !== null) {
+                        return null; // a repeated selected file part
+                    }
+                    $file = [
+                        'filename' => $match[1],
+                        'contents' => substr($body, $headersEnd + 4, $next - $headersEnd - 4),
+                    ];
+                }
             }
-            if ('' === $match[1]) {
-                continue; // unselected file input
-            }
-            $count++;
-            $file = ['filename' => $match[1], 'contents' => $content];
+            $position = $next;
         }
 
-        return 1 === $count && null !== $file ? $file : null;
+        return null; // missing or malformed closing delimiter
     }
 }

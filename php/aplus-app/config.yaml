@@ -28,6 +28,11 @@ framework:
     - pie-extensions/redis
     - pecl/yaml
 
+  bootstrap:
+    # PHP's multipart parser keeps only the last part of a repeated name and
+    # accepts truncated bodies, so /upload reads the raw body instead.
+    - echo 'enable_post_data_reading=0' > /usr/local/etc/php/conf.d/99-upload.ini
+
 language:
   # igbinary 3.2.17RC1 does not compile with PHP 8.6.
   version: "8.5"

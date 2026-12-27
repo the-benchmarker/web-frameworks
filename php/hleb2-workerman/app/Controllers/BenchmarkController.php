@@ -87,53 +87,38 @@ class BenchmarkController extends Controller
         if ($type !== 'multipart/form-data') {
             return new SystemResponse('', 415);
         }
-        if (preg_match('/;\s*boundary\s*=\s*"([^"]*)"/i', $contentType, $matches)) {
-            $boundary = $matches[1];
-        } elseif (preg_match('/;\s*boundary\s*=\s*([^;\s]*)/i', $contentType, $matches)) {
-            $boundary = $matches[1];
-        } else {
-            $boundary = null;
+        $boundary = null;
+        foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
+            $pair = explode('=', $parameter, 2);
+            if (count($pair) === 2 && strtolower(trim($pair[0])) === 'boundary') {
+                $boundary = trim($pair[1]);
+                if (strlen($boundary) >= 2 && $boundary[0] === '"' && str_ends_with($boundary, '"')) {
+                    $boundary = substr($boundary, 1, -1);
+                }
+                break;
+            }
         }
-        if ($boundary === null || $boundary === '' || strlen($boundary) > 70
-            || !preg_match('/\A[0-9A-Za-z\'()+_,\/.=:? -]+\z/D', $boundary) || str_ends_with($boundary, ' ')) {
+        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
             return new SystemResponse('', 400);
         }
         if (Request::getUri()->getQuery() !== '') {
             return new SystemResponse('', 400);
         }
-
-        $file = Request::getFiles('file');
-        $tmpPath = null;
-        if (is_array($file) && isset($file['tmp_name']) && is_string($file['tmp_name']) && $file['tmp_name'] !== '') {
-            $tmpPath = $file['tmp_name'];
-        }
-
-        $valid = false;
-        $first = null;
-        $last = null;
-        $checksum = null;
-        if (is_object($file) && method_exists($file, 'getStream')) {
-            // PSR-7 uploaded file, as provided by the RoadRunner engine.
-            $valid = $file->getError() === UPLOAD_ERR_OK && $file->getClientFilename() !== '';
-            if ($valid) {
-                [$first, $last, $checksum] = $this->hashStream($file->getStream());
-            }
-        } elseif (is_array($file) && $tmpPath !== null) {
-            // Classic $_FILES structure, as provided by the PHP-FPM, Swoole and Workerman engines.
-            $valid = ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && ($file['name'] ?? '') !== '';
-            if ($valid) {
-                [$first, $last, $checksum] = $this->hashFile($tmpPath);
-            }
-        }
-        if ($tmpPath !== null) {
-            // Clean up the temporary upload file.
-            @unlink($tmpPath);
-        }
-        if (!$valid || array_key_exists('file', Request::allPost())) {
+        // The framework keeps only the last part of a repeated name and drops unselected
+        // parts, so the raw body is validated here instead of the uploaded files.
+        $file = $this->singleFilePart(Request::getRawBody(), $boundary);
+        if ($file === null) {
             return new SystemResponse('', 400);
         }
+        $contents = $file['contents'];
+        $size = strlen($contents);
 
-        return $this->json(['first_byte' => $first, 'last_byte' => $last, 'checksum' => $checksum]);
+        return $this->json([
+            'first_byte' => $size === 0 ? null : ord($contents[0]),
+            'last_byte' => $size === 0 ? null : ord($contents[$size - 1]),
+            'checksum' => hash('sha256', $contents),
+        ]);
     }
 
     private function json(array $data): SystemResponse
@@ -141,41 +126,49 @@ class BenchmarkController extends Controller
         return new SystemResponse(json_encode($data, JSON_THROW_ON_ERROR), 200, ['Content-Type' => 'application/json']);
     }
 
-    private function hashFile(string $path): array
+    // The only selected file part of the "file" field, null for a malformed body,
+    // a text "file" field, or anything but exactly one selected file.
+    private function singleFilePart(string $body, string $boundary): ?array
     {
-        $stream = fopen($path, 'rb');
-        $result = $this->hashStream($stream);
-        fclose($stream);
+        $delimiter = "\r\n--".$boundary;
+        $position = str_starts_with($body, '--'.$boundary) ? -2 : strpos($body, $delimiter);
+        $file = null;
 
-        return $result;
-    }
-
-    private function hashStream($stream): array
-    {
-        $hash = hash_init('sha256');
-        $first = null;
-        $last = null;
-        if (is_resource($stream)) {
-            while (!feof($stream)) {
-                $chunk = fread($stream, 65536);
-                if ($chunk === false || $chunk === '') {
-                    break;
-                }
-                $first ??= ord($chunk[0]);
-                $last = ord($chunk[strlen($chunk) - 1]);
-                hash_update($hash, $chunk);
+        while ($position !== false) {
+            $position += strlen($delimiter);
+            if (substr($body, $position, 2) === '--') {
+                return $file;
             }
-        } else {
-            while (!$stream->eof()) {
-                $chunk = $stream->read(65536);
-                if ($chunk !== '') {
-                    $first ??= ord($chunk[0]);
-                    $last = ord($chunk[strlen($chunk) - 1]);
-                    hash_update($hash, $chunk);
+            if (substr($body, $position, 2) !== "\r\n") {
+                return null;
+            }
+            $headersEnd = strpos($body, "\r\n\r\n", $position);
+            $next = strpos($body, $delimiter, $position);
+            if ($headersEnd === false || $next === false || $next < $headersEnd) {
+                return null;
+            }
+            $headers = substr($body, $position + 2, $headersEnd - $position - 2);
+            if (!preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
+                return null;
+            }
+            // Other form fields are irrelevant, only parts named "file" are examined.
+            if (preg_match('/\bname="file"/i', $headers)) {
+                if (!preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
+                    return null; // a text field cannot supply the file
+                }
+                if ($match[1] !== '') {
+                    if ($file !== null) {
+                        return null; // a repeated selected file part
+                    }
+                    $file = [
+                        'filename' => $match[1],
+                        'contents' => substr($body, $headersEnd + 4, $next - $headersEnd - 4),
+                    ];
                 }
             }
+            $position = $next;
         }
 
-        return [$first, $last, hash_final($hash)];
+        return null; // missing or malformed closing delimiter
     }
 }

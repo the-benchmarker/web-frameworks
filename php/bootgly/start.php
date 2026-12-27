@@ -20,6 +20,55 @@ $media = static function (null|string $type): string {
    return strtolower(trim(explode(';', (string) $type, 2)[0]));
 };
 
+/**
+ * The single selected file part named "file" of a multipart body, null when the
+ * body is malformed, a text field supplies "file", or more than one file part is
+ * selected. Parts with filename="" are unselected inputs and are ignored.
+ */
+$singleFilePart = static function (string $body, string $boundary): ?array {
+   $delimiter = "\r\n--" . $boundary;
+   // The first delimiter opens the body, so it has no leading CRLF
+   $position = str_starts_with($body, '--' . $boundary) ? -2 : strpos($body, $delimiter);
+   $file = null;
+
+   while ($position !== false) {
+      $position += strlen($delimiter);
+      if (substr($body, $position, 2) === '--') {
+         return $file;
+      }
+      if (substr($body, $position, 2) !== "\r\n") {
+         return null;
+      }
+      $headersEnd = strpos($body, "\r\n\r\n", $position);
+      $next = strpos($body, $delimiter, $position);
+      if ($headersEnd === false || $next === false || $next < $headersEnd) {
+         return null;
+      }
+      $headers = substr($body, $position + 2, $headersEnd - $position - 2);
+      if (! preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
+         return null;
+      }
+      // Other form fields are irrelevant, only parts named "file" are examined
+      if (preg_match('/\bname="file"/i', $headers)) {
+         if (! preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
+            return null; // a text field cannot supply the file
+         }
+         if ($match[1] !== '') {
+            if ($file !== null) {
+               return null; // a repeated selected file part
+            }
+            $file = [
+               'filename' => $match[1],
+               'contents' => substr($body, $headersEnd + 4, $next - $headersEnd - 4),
+            ];
+         }
+      }
+      $position = $next;
+   }
+
+   return null; // missing or malformed closing delimiter
+};
+
 $Router = static function (Request $Request, Response $Response, Router $Router) use ($media): Generator {
    // # Static route
    yield $Router->route('/', function (Request $Request, Response $Response) {
@@ -96,27 +145,40 @@ $Router = static function (Request $Request, Response $Response, Router $Router)
    }, POST);
 
    // # Multipart upload: exactly one uploaded `file` part
-   yield $Router->route('/upload', function (Request $Request, Response $Response) use ($media) {
+   yield $Router->route('/upload', function (Request $Request, Response $Response) use ($media, $singleFilePart) {
+      $contentType = (string) $Request->Header->get('Content-Type');
       // ? Media type first, before the body is parsed
-      if ($media($Request->Header->get('Content-Type')) !== 'multipart/form-data') {
+      if ($media($contentType) !== 'multipart/form-data') {
          return $Response(code: 415);
       }
       if ($Request->query !== '') {
          return $Response(code: 400);
       }
 
-      $File = $Request->files['file'] ?? null;
-      // ? Exactly one `file` part, and it must be an uploaded file (a text field cannot stand in)
-      if (
-         isset($Request->fields['file'])
-         || ! is_array($File)
-         || ! is_string($File['tmp_name'] ?? null)
-         || ($File['error'] ?? 1) !== 0
-      ) {
+      $boundary = null;
+      foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
+         $pair = explode('=', $parameter, 2);
+         if (count($pair) === 2 && strtolower(trim($pair[0])) === 'boundary') {
+            $boundary = trim($pair[1]);
+            if (strlen($boundary) >= 2 && $boundary[0] === '"' && str_ends_with($boundary, '"')) {
+               $boundary = substr($boundary, 1, -1);
+            }
+            break;
+         }
+      }
+      // ? RFC 2046 section 5.1.1: 1-70 bchars, no trailing space
+      if ($boundary === null || ! preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
          return $Response(code: 400);
       }
 
-      $contents = (string) file_get_contents($File['tmp_name']);
+      // ? The server does not parse multipart bodies, so the raw body is checked directly
+      $File = $singleFilePart((string) $Request->input, $boundary);
+      // ? Exactly one `file` part, and it must be an uploaded file (a text field cannot stand in)
+      if ($File === null) {
+         return $Response(code: 400);
+      }
+
+      $contents = $File['contents'];
       $size = strlen($contents);
 
       return $Response->JSON->send(json_encode([

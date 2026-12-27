@@ -2,6 +2,53 @@
 
 require_once __DIR__ . '/../Basic.php'; // BasicPHP class library
 
+// The single selected file part named "file" of a multipart body, null when the
+// body is malformed, a text field supplies "file", or more than one file part is
+// selected. Parts with filename="" are unselected inputs and are ignored.
+$singleFilePart = function (string $body, string $boundary): ?array {
+    $delimiter = "\r\n--" . $boundary;
+    // The first delimiter opens the body, so it has no leading CRLF.
+    $position = str_starts_with($body, '--' . $boundary) ? -2 : strpos($body, $delimiter);
+    $file = null;
+
+    while ($position !== false) {
+        $position += strlen($delimiter);
+        if (substr($body, $position, 2) === '--') {
+            return $file;
+        }
+        if (substr($body, $position, 2) !== "\r\n") {
+            return null;
+        }
+        $headersEnd = strpos($body, "\r\n\r\n", $position);
+        $next = strpos($body, $delimiter, $position);
+        if ($headersEnd === false || $next === false || $next < $headersEnd) {
+            return null;
+        }
+        $headers = substr($body, $position + 2, $headersEnd - $position - 2);
+        if (! preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
+            return null;
+        }
+        // Other form fields are irrelevant, only parts named "file" are examined.
+        if (preg_match('/\bname="file"/i', $headers)) {
+            if (! preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
+                return null; // a text field cannot supply the file
+            }
+            if ($match[1] !== '') {
+                if ($file !== null) {
+                    return null; // a repeated selected file part
+                }
+                $file = [
+                    'filename' => $match[1],
+                    'contents' => substr($body, $headersEnd + 4, $next - $headersEnd - 4),
+                ];
+            }
+        }
+        $position = $next;
+    }
+
+    return null; // missing or malformed closing delimiter
+};
+
 /*
 |--------------------------------------------------------------------------
 | Routing
@@ -63,7 +110,7 @@ Basic::route('POST', '/deserialization', function () {
     }
     Basic::apiResponse(200, ['count' => count($data->items), 'checksum' => $checksum], 'application/json');
 });
-Basic::route('POST', '/upload', function () {
+Basic::route('POST', '/upload', function () use ($singleFilePart) {
     $content_type = $_SERVER['CONTENT_TYPE'] ?? '';
     if ('multipart/form-data' !== strtolower(trim(explode(';', $content_type, 2)[0]))) {
         Basic::apiResponse(415);
@@ -71,43 +118,34 @@ Basic::route('POST', '/upload', function () {
     if (($_SERVER['QUERY_STRING'] ?? '') !== '') {
         Basic::apiResponse(400);
     }
-    // RFC 2046 boundary: 1-70 characters from a restricted set
     $boundary = null;
     foreach (array_slice(explode(';', $content_type), 1) as $parameter) {
         $pair = explode('=', $parameter, 2);
         if (2 === count($pair) && 'boundary' === strtolower(trim($pair[0]))) {
             $boundary = trim($pair[1]);
-            if (str_starts_with($boundary, '"')) {
+            if (strlen($boundary) >= 2 && $boundary[0] === '"' && str_ends_with($boundary, '"')) {
                 $boundary = substr($boundary, 1, -1);
             }
             break;
         }
     }
-    if (null === $boundary || ! preg_match('/\A[A-Za-z0-9\'()+_,.\/:=? -]{1,70}\z/D', $boundary)) {
+    // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
+    if (null === $boundary || ! preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
         Basic::apiResponse(400);
     }
-    $file = $_FILES['file'] ?? null;
-    if (! is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
-        || ($file['name'] ?? '') === '' || ! is_uploaded_file($file['tmp_name'] ?? '')) {
+    // PHP's multipart parser keeps only the last part of a repeated name and
+    // accepts truncated bodies, so /upload reads the raw body instead.
+    $file = $singleFilePart((string) file_get_contents('php://input'), $boundary);
+    if (null === $file) {
         Basic::apiResponse(400);
     }
-    if (isset($_POST['file'])) { // a text field cannot supply the file
-        Basic::apiResponse(400);
-    }
-    $stream = fopen($file['tmp_name'], 'rb');
-    $hash = hash_init('sha256');
-    $first = null;
-    $last = null;
-    while (! feof($stream)) {
-        $chunk = fread($stream, 65536);
-        if ($chunk !== false && $chunk !== '') {
-            $first ??= ord($chunk[0]);
-            $last = ord($chunk[strlen($chunk) - 1]);
-            hash_update($hash, $chunk);
-        }
-    }
-    fclose($stream);
-    Basic::apiResponse(200, ['first_byte' => $first, 'last_byte' => $last, 'checksum' => hash_final($hash)], 'application/json');
+    $contents = $file['contents'];
+    $size = strlen($contents);
+    Basic::apiResponse(200, [
+        'first_byte' => 0 === $size ? null : ord($contents[0]),
+        'last_byte' => 0 === $size ? null : ord($contents[$size - 1]),
+        'checksum' => hash('sha256', $contents),
+    ], 'application/json');
 });
 
 Basic::apiResponse(404); // Error 404

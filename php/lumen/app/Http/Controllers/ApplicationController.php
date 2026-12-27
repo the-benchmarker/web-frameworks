@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Laravel\Lumen\Routing\Controller;
-use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 class ApplicationController extends Controller
 {
@@ -84,24 +83,14 @@ class ApplicationController extends Controller
         if ($request->server->get('QUERY_STRING', '') !== '') {
             return response('', 400);
         }
-        // A text field named "file" cannot supply the file.
-        if ($request->request->has('file')) {
+        // PHP's own multipart parser drops unselected parts and keeps only the last
+        // part of a repeated name, so enable_post_data_reading is off (see
+        // config.yaml) and the raw body is checked here instead.
+        $file = $this->singleFilePart($request->getContent(), $boundary);
+        if ($file === null) {
             return response('', 400);
         }
-        $file = $request->file('file');
-        if (is_array($file)) {
-            $files = array_values(array_filter($file, fn ($f) => $f instanceof UploadedFile
-                && $f->getError() === UPLOAD_ERR_OK && $f->getClientOriginalName() !== ''));
-            if (count($files) !== 1) {
-                return response('', 400);
-            }
-            $file = $files[0];
-        }
-        // Parts with filename="" (UPLOAD_ERR_NO_FILE) are unselected inputs.
-        if (!$file instanceof UploadedFile || $file->getError() !== UPLOAD_ERR_OK || $file->getClientOriginalName() === '') {
-            return response('', 400);
-        }
-        $contents = $file->getContent();
+        $contents = $file['contents'];
         $size = strlen($contents);
 
         return response()->json([
@@ -109,5 +98,53 @@ class ApplicationController extends Controller
             'last_byte' => $size === 0 ? null : ord($contents[$size - 1]),
             'checksum' => hash('sha256', $contents),
         ]);
+    }
+
+    // The single selected file part named "file" of a multipart body, null when the
+    // body is malformed, a text field supplies "file", or more than one file part is
+    // selected. Parts with filename="" are unselected inputs and are ignored.
+    private function singleFilePart(string $body, string $boundary): ?array
+    {
+        $delimiter = "\r\n--".$boundary;
+        // The first delimiter opens the body, so it has no leading CRLF.
+        $position = str_starts_with($body, '--'.$boundary) ? -2 : strpos($body, $delimiter);
+        $file = null;
+
+        while ($position !== false) {
+            $position += strlen($delimiter);
+            if (substr($body, $position, 2) === '--') {
+                return $file;
+            }
+            if (substr($body, $position, 2) !== "\r\n") {
+                return null;
+            }
+            $headersEnd = strpos($body, "\r\n\r\n", $position);
+            $next = strpos($body, $delimiter, $position);
+            if ($headersEnd === false || $next === false || $next < $headersEnd) {
+                return null;
+            }
+            $headers = substr($body, $position + 2, $headersEnd - $position - 2);
+            if (!preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
+                return null;
+            }
+            // Other form fields are irrelevant, only parts named "file" are examined.
+            if (preg_match('/\bname="file"/i', $headers)) {
+                if (!preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
+                    return null; // a text field cannot supply the file
+                }
+                if ($match[1] !== '') {
+                    if ($file !== null) {
+                        return null; // a repeated selected file part
+                    }
+                    $file = [
+                        'filename' => $match[1],
+                        'contents' => substr($body, $headersEnd + 4, $next - $headersEnd - 4),
+                    ];
+                }
+            }
+            $position = $next;
+        }
+
+        return null; // missing or malformed closing delimiter
     }
 }

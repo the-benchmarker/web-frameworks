@@ -132,63 +132,87 @@ $router->addRoute('POST', '/upload', new class($json, $readBody) implements Requ
     public function handleRequest(Request $request): Response
     {
         $contentType = $request->getHeader('content-type') ?? '';
-        $type = strtolower(trim(explode(';', $contentType, 2)[0]));
-        if ($type !== 'multipart/form-data') {
+        if (strtolower(trim(explode(';', $contentType, 2)[0])) !== 'multipart/form-data') {
             return new Response(status: 415);
+        }
+        $boundary = null;
+        foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
+            $pair = explode('=', $parameter, 2);
+            if (count($pair) === 2 && strtolower(trim($pair[0])) === 'boundary') {
+                $boundary = trim($pair[1]);
+                if (strlen($boundary) >= 2 && $boundary[0] === '"' && str_ends_with($boundary, '"')) {
+                    $boundary = substr($boundary, 1, -1);
+                }
+                break;
+            }
+        }
+        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+            return new Response(status: 400);
         }
         if ($request->getUri()->getQuery() !== '') {
             return new Response(status: 400);
         }
-        if (!preg_match('/boundary=([^;]+)/i', $contentType, $matches)) {
+        // PHP's own multipart parser keeps only the last part of a repeated name
+        // and accepts truncated bodies, so the raw body is checked here instead.
+        $file = $this->singleFilePart(($this->readBody)($request), $boundary);
+        if ($file === null) {
             return new Response(status: 400);
         }
-        $boundary = trim($matches[1], '"');
-        $body = ($this->readBody)($request);
-        $delimiter = '--' . $boundary;
-        $parts = explode($delimiter, $body);
-        $fileContent = null;
-        $fileCount = 0;
-        foreach ($parts as $part) {
-            $part = trim($part, "\r\n");
-            if ($part === '' || $part === '--') {
-                continue;
-            }
-            $headerEnd = strpos($part, "\r\n\r\n");
-            $separatorLength = 4;
-            if ($headerEnd === false) {
-                $headerEnd = strpos($part, "\n\n");
-                $separatorLength = 2;
-            }
-            if ($headerEnd === false) {
-                continue;
-            }
-            $headers = substr($part, 0, $headerEnd);
-            $content = substr($part, $headerEnd + $separatorLength);
-            if (preg_match('/Content-Disposition:.*name="file".*filename="([^"]*)"/i', $headers, $fm)) {
-                if ($fm[1] === '') {
-                    continue; // unselected file input
-                }
-                $fileCount++;
-                $fileContent = preg_replace('/\r\n$/', '', $content);
-            }
-        }
-        if ($fileCount !== 1 || $fileContent === null) {
-            return new Response(status: 400);
-        }
-        $hash = hash_init('sha256');
-        $first = null;
-        $last = null;
-        $length = strlen($fileContent);
-        if ($length > 0) {
-            $first = ord($fileContent[0]);
-            $last = ord($fileContent[$length - 1]);
-        }
-        hash_update($hash, $fileContent);
+        $contents = $file['contents'];
+        $size = strlen($contents);
         return ($this->json)([
-            'first_byte' => $first,
-            'last_byte' => $last,
-            'checksum' => hash_final($hash),
+            'first_byte' => $size === 0 ? null : ord($contents[0]),
+            'last_byte' => $size === 0 ? null : ord($contents[$size - 1]),
+            'checksum' => hash('sha256', $contents),
         ]);
+    }
+
+    // The only selected file part of the "file" field, null for a malformed body,
+    // a text "file" field, or anything but exactly one selected file.
+    private function singleFilePart(string $body, string $boundary): ?array
+    {
+        $delimiter = "\r\n--" . $boundary;
+        // The first delimiter opens the body, so it has no leading CRLF.
+        $position = str_starts_with($body, '--' . $boundary) ? -2 : strpos($body, $delimiter);
+        $file = null;
+
+        while ($position !== false) {
+            $position += strlen($delimiter);
+            if (substr($body, $position, 2) === '--') {
+                return $file;
+            }
+            if (substr($body, $position, 2) !== "\r\n") {
+                return null;
+            }
+            $headersEnd = strpos($body, "\r\n\r\n", $position);
+            $next = strpos($body, $delimiter, $position);
+            if ($headersEnd === false || $next === false || $next < $headersEnd) {
+                return null;
+            }
+            $headers = substr($body, $position + 2, $headersEnd - $position - 2);
+            if (!preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
+                return null;
+            }
+            // Other form fields are irrelevant, only parts named "file" are examined.
+            if (preg_match('/\bname="file"/i', $headers)) {
+                if (!preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
+                    return null; // a text field cannot supply the file
+                }
+                if ($match[1] !== '') {
+                    if ($file !== null) {
+                        return null; // a repeated selected file part
+                    }
+                    $file = [
+                        'filename' => $match[1],
+                        'contents' => substr($body, $headersEnd + 4, $next - $headersEnd - 4),
+                    ];
+                }
+            }
+            $position = $next;
+        }
+
+        return null; // missing or malformed closing delimiter
     }
 });
 

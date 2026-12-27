@@ -2,7 +2,6 @@
 
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
-use Psr\Http\Message\UploadedFileInterface;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
@@ -18,6 +17,53 @@ $app = AppFactory::create();
 $json = static function (Response $response, mixed $value): Response {
     $response->getBody()->write(json_encode($value, JSON_THROW_ON_ERROR));
     return $response->withHeader('Content-Type', 'application/json');
+};
+
+// The single selected file part named "file" of a multipart body, null when the
+// body is malformed, a text field supplies "file", or more than one file part is
+// selected. Parts with filename="" are unselected inputs and are ignored.
+$singleFilePart = static function (string $body, string $boundary): ?array {
+    $delimiter = "\r\n--".$boundary;
+    // The first delimiter opens the body, so it has no leading CRLF.
+    $position = str_starts_with($body, '--'.$boundary) ? -2 : strpos($body, $delimiter);
+    $file = null;
+
+    while ($position !== false) {
+        $position += strlen($delimiter);
+        if (substr($body, $position, 2) === '--') {
+            return $file;
+        }
+        if (substr($body, $position, 2) !== "\r\n") {
+            return null;
+        }
+        $headersEnd = strpos($body, "\r\n\r\n", $position);
+        $next = strpos($body, $delimiter, $position);
+        if ($headersEnd === false || $next === false || $next < $headersEnd) {
+            return null;
+        }
+        $headers = substr($body, $position + 2, $headersEnd - $position - 2);
+        if (!preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
+            return null;
+        }
+        // Other form fields are irrelevant, only parts named "file" are examined.
+        if (preg_match('/\bname="file"/i', $headers)) {
+            if (!preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
+                return null; // a text field cannot supply the file
+            }
+            if ($match[1] !== '') {
+                if ($file !== null) {
+                    return null; // a repeated selected file part
+                }
+                $file = [
+                    'filename' => $match[1],
+                    'contents' => substr($body, $headersEnd + 4, $next - $headersEnd - 4),
+                ];
+            }
+        }
+        $position = $next;
+    }
+
+    return null; // missing or malformed closing delimiter
 };
 
 $app->get('/', static fn (Request $request, Response $response): Response => $response);
@@ -78,33 +124,44 @@ $app->post('/deserialization', static function (Request $request, Response $resp
     return $json($response, ['count' => count($data->items), 'checksum' => $checksum]);
 });
 
-$app->post('/upload', static function (Request $request, Response $response) use ($json): Response {
-    $type = strtolower(trim(explode(';', $request->getHeaderLine('Content-Type'), 2)[0]));
+$app->post('/upload', static function (Request $request, Response $response) use ($json, $singleFilePart): Response {
+    $contentType = $request->getHeaderLine('Content-Type');
+    $type = strtolower(trim(explode(';', $contentType, 2)[0]));
     if ($type !== 'multipart/form-data') {
         return $response->withStatus(415);
+    }
+    $boundary = null;
+    foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
+        $pair = explode('=', $parameter, 2);
+        if (count($pair) === 2 && strtolower(trim($pair[0])) === 'boundary') {
+            $boundary = trim($pair[1]);
+            if (strlen($boundary) >= 2 && $boundary[0] === '"' && str_ends_with($boundary, '"')) {
+                $boundary = substr($boundary, 1, -1);
+            }
+            break;
+        }
+    }
+    // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
+    if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+        return $response->withStatus(400);
     }
     if ($request->getUri()->getQuery() !== '') {
         return $response->withStatus(400);
     }
-    $file = $request->getUploadedFiles()['file'] ?? null;
-    if (!$file instanceof UploadedFileInterface || $file->getError() !== UPLOAD_ERR_OK
-        || $file->getClientFilename() === '') {
+    // RoadRunner's uploaded files map keeps only the last part of a repeated
+    // name and drops unselected parts, so the raw body is checked here.
+    $file = $singleFilePart((string) $request->getBody(), $boundary);
+    if ($file === null) {
         return $response->withStatus(400);
     }
-    $stream = $file->getStream();
-    $hash = hash_init('sha256');
-    $first = null;
-    $last = null;
-    while (!$stream->eof()) {
-        $chunk = $stream->read(65536);
-        if ($chunk !== '') {
-            $first ??= ord($chunk[0]);
-            $last = ord($chunk[strlen($chunk) - 1]);
-            hash_update($hash, $chunk);
-        }
-    }
+    $contents = $file['contents'];
+    $size = strlen($contents);
 
-    return $json($response, ['first_byte' => $first, 'last_byte' => $last, 'checksum' => hash_final($hash)]);
+    return $json($response, [
+        'first_byte' => $size === 0 ? null : ord($contents[0]),
+        'last_byte' => $size === 0 ? null : ord($contents[$size - 1]),
+        'checksum' => hash('sha256', $contents),
+    ]);
 });
 
 $worker = new PSR7Worker(

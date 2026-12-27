@@ -4,7 +4,6 @@ namespace app\controller;
 
 use support\Request;
 use support\Response;
-use Webman\Http\UploadFile;
 
 class User
 {
@@ -85,37 +84,27 @@ class User
         if ($type !== 'multipart/form-data') {
             return $this->respond(415);
         }
-        if (!$this->validBoundary($contentType)) {
+        $boundary = $this->boundaryFromType($contentType);
+        if ($boundary === null) {
             return $this->respond(400);
         }
         if ($request->queryString() !== '') {
             return $this->respond(400);
         }
-        $file = $request->file('file');
-        $post = (array)$request->post();
-        if (!$file instanceof UploadFile || !$file->isValid() || $file->getUploadName() === ''
-            || array_key_exists('file', $post)) {
+        // Workerman's multipart parser keeps only the last part of a repeated name and
+        // drops unselected parts, so the raw body is validated here instead.
+        $file = $this->singleFilePart($request->rawBody(), $boundary);
+        if ($file === null) {
             return $this->respond(400);
         }
-        $path = $file->getPathname();
-        $hash = hash_init('sha256');
-        $first = null;
-        $last = null;
-        $stream = fopen($path, 'rb');
-        while (!feof($stream)) {
-            $chunk = fread($stream, 65536);
-            if ($chunk === false || $chunk === '') {
-                break;
-            }
-            $first ??= ord($chunk[0]);
-            $last = ord($chunk[strlen($chunk) - 1]);
-            hash_update($hash, $chunk);
-        }
-        fclose($stream);
-        // Clean up the temporary upload file.
-        @unlink($path);
+        $contents = $file['contents'];
+        $size = strlen($contents);
 
-        return $this->json(['first_byte' => $first, 'last_byte' => $last, 'checksum' => hash_final($hash)]);
+        return $this->json([
+            'first_byte' => $size === 0 ? null : ord($contents[0]),
+            'last_byte' => $size === 0 ? null : ord($contents[$size - 1]),
+            'checksum' => hash('sha256', $contents),
+        ]);
     }
 
     /**
@@ -135,20 +124,75 @@ class User
     }
 
     /**
-     * Validates the boundary parameter of a multipart Content-Type header.
+     * The boundary parameter of a multipart Content-Type header, null when it is
+     * missing or not a valid RFC 2046 boundary.
      */
-    private function validBoundary(string $contentType): bool
+    private function boundaryFromType(string $contentType): ?string
     {
-        if (preg_match('/;\s*boundary\s*=\s*"([^"]*)"/i', $contentType, $matches)) {
-            $boundary = $matches[1];
-        } elseif (preg_match('/;\s*boundary\s*=\s*([^;\s]*)/i', $contentType, $matches)) {
-            $boundary = $matches[1];
-        } else {
-            return false;
+        $boundary = null;
+        foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
+            $pair = explode('=', $parameter, 2);
+            if (count($pair) === 2 && strtolower(trim($pair[0])) === 'boundary') {
+                $boundary = trim($pair[1]);
+                if (strlen($boundary) >= 2 && $boundary[0] === '"' && str_ends_with($boundary, '"')) {
+                    $boundary = substr($boundary, 1, -1);
+                }
+                break;
+            }
+        }
+        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+            return null;
         }
 
-        return $boundary !== '' && strlen($boundary) <= 70
-            && preg_match('/\A[0-9A-Za-z\'()+_,\/.=:? -]+\z/D', $boundary) === 1
-            && !str_ends_with($boundary, ' ');
+        return $boundary;
+    }
+
+    /**
+     * The only selected file part of the "file" field, null for a malformed body,
+     * a text "file" field, or anything but exactly one selected file.
+     */
+    private function singleFilePart(string $body, string $boundary): ?array
+    {
+        $delimiter = "\r\n--".$boundary;
+        $position = str_starts_with($body, '--'.$boundary) ? -2 : strpos($body, $delimiter);
+        $file = null;
+
+        while ($position !== false) {
+            $position += strlen($delimiter);
+            if (substr($body, $position, 2) === '--') {
+                return $file;
+            }
+            if (substr($body, $position, 2) !== "\r\n") {
+                return null;
+            }
+            $headersEnd = strpos($body, "\r\n\r\n", $position);
+            $next = strpos($body, $delimiter, $position);
+            if ($headersEnd === false || $next === false || $next < $headersEnd) {
+                return null;
+            }
+            $headers = substr($body, $position + 2, $headersEnd - $position - 2);
+            if (!preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
+                return null;
+            }
+            // Other form fields are irrelevant, only parts named "file" are examined.
+            if (preg_match('/\bname="file"/i', $headers)) {
+                if (!preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
+                    return null; // a text field cannot supply the file
+                }
+                if ($match[1] !== '') {
+                    if ($file !== null) {
+                        return null; // a repeated selected file part
+                    }
+                    $file = [
+                        'filename' => $match[1],
+                        'contents' => substr($body, $headersEnd + 4, $next - $headersEnd - 4),
+                    ];
+                }
+            }
+            $position = $next;
+        }
+
+        return null; // missing or malformed closing delimiter
     }
 }

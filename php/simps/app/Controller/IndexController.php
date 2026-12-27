@@ -119,58 +119,98 @@ class IndexController
 
             return;
         }
+        $boundary = null;
+        foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
+            $pair = explode('=', $parameter, 2);
+            if (count($pair) === 2 && strtolower(trim($pair[0])) === 'boundary') {
+                $boundary = trim($pair[1]);
+                if (strlen($boundary) >= 2 && $boundary[0] === '"' && str_ends_with($boundary, '"')) {
+                    $boundary = substr($boundary, 1, -1);
+                }
+                break;
+            }
+        }
+        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
+        if ($boundary === null
+            || ! preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+            $response->status(400);
+            $response->end('');
+
+            return;
+        }
         if (($request->server['query_string'] ?? '') !== '') {
             $response->status(400);
             $response->end('');
 
             return;
         }
-        if (! $this->isValidBoundary($contentType)) {
+        // Swoole parses multipart bodies into post and files maps that keep only the
+        // last part of a repeated name, so the raw body is checked here.
+        $file = $this->singleFilePart((string) $request->rawContent(), $boundary);
+        if ($file === null) {
             $response->status(400);
             $response->end('');
 
             return;
         }
-        $file = $request->files['file'] ?? null;
-        // A text field named "file" must not stand in for the uploaded file.
-        if (! is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
-            || ($file['name'] ?? '') === '' || isset($request->post['file'])) {
-            $response->status(400);
-            $response->end('');
-
-            return;
-        }
-        $stream = fopen($file['tmp_name'], 'rb');
-        $hash = hash_init('sha256');
-        $first = null;
-        $last = null;
-        while (! feof($stream)) {
-            $chunk = fread($stream, 65536);
-            if ($chunk !== false && $chunk !== '') {
-                $first ??= ord($chunk[0]);
-                $last = ord($chunk[strlen($chunk) - 1]);
-                hash_update($hash, $chunk);
-            }
-        }
-        fclose($stream);
+        $contents = $file['contents'];
+        $size = strlen($contents);
 
         $response->header('Content-Type', 'application/json');
-        $response->end(json_encode(['first_byte' => $first, 'last_byte' => $last, 'checksum' => hash_final($hash)]));
+        $response->end(json_encode([
+            'first_byte' => $size === 0 ? null : ord($contents[0]),
+            'last_byte' => $size === 0 ? null : ord($contents[$size - 1]),
+            'checksum' => hash('sha256', $contents),
+        ]));
     }
 
     /**
-     * Validate the multipart boundary parameter against RFC 2046 bchars.
+     * The single selected file part named "file" of a multipart body, null when the
+     * body is malformed, a text field supplies "file", or more than one file part is
+     * selected. Parts with filename="" are unselected inputs and are ignored.
      */
-    private function isValidBoundary(string $contentType): bool
+    private function singleFilePart(string $body, string $boundary): ?array
     {
-        if (! preg_match('/;\s*boundary\s*=\s*(?:"([^"]*)"|([^;]*))/i', $contentType, $matches)) {
-            return false;
-        }
-        $boundary = $matches[1] !== '' ? $matches[1] : trim($matches[2] ?? '');
-        if ($boundary === '' || str_ends_with($boundary, ' ')) {
-            return false;
+        $delimiter = "\r\n--".$boundary;
+        // The first delimiter opens the body, so it has no leading CRLF.
+        $position = str_starts_with($body, '--'.$boundary) ? -2 : strpos($body, $delimiter);
+        $file = null;
+
+        while ($position !== false) {
+            $position += strlen($delimiter);
+            if (substr($body, $position, 2) === '--') {
+                return $file;
+            }
+            if (substr($body, $position, 2) !== "\r\n") {
+                return null;
+            }
+            $headersEnd = strpos($body, "\r\n\r\n", $position);
+            $next = strpos($body, $delimiter, $position);
+            if ($headersEnd === false || $next === false || $next < $headersEnd) {
+                return null;
+            }
+            $headers = substr($body, $position + 2, $headersEnd - $position - 2);
+            if (! preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
+                return null;
+            }
+            // Other form fields are irrelevant, only parts named "file" are examined.
+            if (preg_match('/\bname="file"/i', $headers)) {
+                if (! preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
+                    return null; // a text field cannot supply the file
+                }
+                if ($match[1] !== '') {
+                    if ($file !== null) {
+                        return null; // a repeated selected file part
+                    }
+                    $file = [
+                        'filename' => $match[1],
+                        'contents' => substr($body, $headersEnd + 4, $next - $headersEnd - 4),
+                    ];
+                }
+            }
+            $position = $next;
         }
 
-        return (bool) preg_match('/\A[0-9A-Za-z\'()+_,.\/:=? -]+\z/D', $boundary);
+        return null; // missing or malformed closing delimiter
     }
 }

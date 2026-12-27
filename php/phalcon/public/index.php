@@ -134,11 +134,59 @@ $app->post(
     }
 );
 
+// The single selected file part named "file" of a multipart body, null when the
+// body is malformed, a text field supplies "file", or more than one file part is
+// selected. Parts with filename="" are unselected inputs and are ignored.
+$singleFilePart = function (string $body, string $boundary): ?array {
+    $delimiter = "\r\n--".$boundary;
+    // The first delimiter opens the body, so it has no leading CRLF.
+    $position = str_starts_with($body, '--'.$boundary) ? -2 : strpos($body, $delimiter);
+    $file = null;
+
+    while ($position !== false) {
+        $position += strlen($delimiter);
+        if (substr($body, $position, 2) === '--') {
+            return $file;
+        }
+        if (substr($body, $position, 2) !== "\r\n") {
+            return null;
+        }
+        $headersEnd = strpos($body, "\r\n\r\n", $position);
+        $next = strpos($body, $delimiter, $position);
+        if ($headersEnd === false || $next === false || $next < $headersEnd) {
+            return null;
+        }
+        $headers = substr($body, $position + 2, $headersEnd - $position - 2);
+        if (!preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
+            return null;
+        }
+        // Other form fields are irrelevant, only parts named "file" are examined.
+        if (preg_match('/\bname="file"/i', $headers)) {
+            if (!preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
+                return null; // a text field cannot supply the file
+            }
+            if ($match[1] !== '') {
+                if ($file !== null) {
+                    return null; // a repeated selected file part
+                }
+                $file = [
+                    'filename' => $match[1],
+                    'contents' => substr($body, $headersEnd + 4, $next - $headersEnd - 4),
+                ];
+            }
+        }
+        $position = $next;
+    }
+
+    return null; // missing or malformed closing delimiter
+};
+
 $app->post(
     '/upload',
-    function () use ($app) {
+    function () use ($app, $singleFilePart) {
         $request = $app->request;
-        $type = strtolower(trim(explode(";", $request->getContentType() ?? "", 2)[0]));
+        $contentType = $request->getContentType() ?? "";
+        $type = strtolower(trim(explode(";", $contentType, 2)[0]));
         if ($type !== "multipart/form-data") {
             $response = $app->response;
             $response->setStatusCode(415, "Unsupported Media Type");
@@ -153,8 +201,29 @@ $app->post(
 
             return $response;
         }
-        $files = $request->getUploadedFiles();
-        $file = $files["file"] ?? null;
+        $boundary = null;
+        foreach (array_slice(explode(";", $contentType), 1) as $parameter) {
+            $pair = explode("=", $parameter, 2);
+            if (count($pair) === 2 && strtolower(trim($pair[0])) === "boundary") {
+                $boundary = trim($pair[1]);
+                if (strlen($boundary) >= 2 && $boundary[0] === '"' && str_ends_with($boundary, '"')) {
+                    $boundary = substr($boundary, 1, -1);
+                }
+                break;
+            }
+        }
+        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
+            $response = $app->response;
+            $response->setStatusCode(400, "Bad Request");
+            $response->setContent("");
+
+            return $response;
+        }
+        // PHP's own multipart parser drops unselected parts and keeps only the last
+        // part of a repeated name, so enable_post_data_reading is off (see
+        // config.yaml) and the raw body is checked here instead.
+        $file = $singleFilePart((string) $request->getRawBody(), $boundary);
         if ($file === null) {
             $response = $app->response;
             $response->setStatusCode(400, "Bad Request");
@@ -162,34 +231,16 @@ $app->post(
 
             return $response;
         }
-        // Phalcon 5 returns uploaded files as Phalcon\Http\Request\File objects
-        $filename = is_object($file) && method_exists($file, "getName") ? $file->getName() : (is_array($file) ? ($file["name"] ?? "") : "");
-        $error = is_object($file) && method_exists($file, "getError") ? $file->getError() : (is_array($file) ? ($file["error"] ?? UPLOAD_ERR_NO_FILE) : UPLOAD_ERR_NO_FILE);
-        $tempName = is_object($file) && method_exists($file, "getTempName") ? $file->getTempName() : (is_array($file) ? ($file["tmp_name"] ?? "") : "");
-        if ($error !== UPLOAD_ERR_OK || $filename === "" || $tempName === "") {
-            $response = $app->response;
-            $response->setStatusCode(400, "Bad Request");
-            $response->setContent("");
-
-            return $response;
-        }
-        $stream = fopen($tempName, "rb");
-        $hash = hash_init("sha256");
-        $first = null;
-        $last = null;
-        while (!feof($stream)) {
-            $chunk = fread($stream, 65536);
-            if ($chunk !== false && $chunk !== "") {
-                $first ??= ord($chunk[0]);
-                $last = ord($chunk[strlen($chunk) - 1]);
-                hash_update($hash, $chunk);
-            }
-        }
-        fclose($stream);
+        $contents = $file["contents"];
+        $size = strlen($contents);
 
         $response = $app->response;
         $response->setStatusCode(200, "OK");
-        $response->setJsonContent(["first_byte" => $first, "last_byte" => $last, "checksum" => hash_final($hash)]);
+        $response->setJsonContent([
+            "first_byte" => $size === 0 ? null : ord($contents[0]),
+            "last_byte" => $size === 0 ? null : ord($contents[$size - 1]),
+            "checksum" => hash("sha256", $contents),
+        ]);
 
         return $response;
     }

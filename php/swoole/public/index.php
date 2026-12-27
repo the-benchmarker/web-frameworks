@@ -12,6 +12,9 @@ $server->set([
     'enable_reuse_port' => true,
     'http_compression'  => false,
     'enable_coroutine'  => false,
+    // Swoole consumes a multipart body while parsing it into post/files,
+    // which leaves rawContent() empty; /upload reads the raw body.
+    'http_parse_post'   => false,
 ]);
 
 /**
@@ -30,21 +33,53 @@ function errorResponse(Response $response, int $status): void
 }
 
 /**
- * Validates the boundary parameter of a multipart Content-Type header.
+ * The single selected file part named "file" of a multipart body, null when the
+ * body is malformed, a text field supplies "file", or more than one file part is
+ * selected. Parts with filename="" are unselected inputs and are ignored.
  */
-function validBoundary(string $contentType): bool
+function singleFilePart(string $body, string $boundary): ?array
 {
-    if (preg_match('/;\s*boundary\s*=\s*"([^"]*)"/i', $contentType, $matches)) {
-        $boundary = $matches[1];
-    } elseif (preg_match('/;\s*boundary\s*=\s*([^;\s]*)/i', $contentType, $matches)) {
-        $boundary = $matches[1];
-    } else {
-        return false;
+    $delimiter = "\r\n--" . $boundary;
+    // The first delimiter opens the body, so it has no leading CRLF.
+    $position = str_starts_with($body, '--' . $boundary) ? -2 : strpos($body, $delimiter);
+    $file = null;
+
+    while ($position !== false) {
+        $position += strlen($delimiter);
+        if (substr($body, $position, 2) === '--') {
+            return $file;
+        }
+        if (substr($body, $position, 2) !== "\r\n") {
+            return null;
+        }
+        $headersEnd = strpos($body, "\r\n\r\n", $position);
+        $next = strpos($body, $delimiter, $position);
+        if ($headersEnd === false || $next === false || $next < $headersEnd) {
+            return null;
+        }
+        $headers = substr($body, $position + 2, $headersEnd - $position - 2);
+        if (!preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
+            return null;
+        }
+        // Other form fields are irrelevant, only parts named "file" are examined.
+        if (preg_match('/\bname="file"/i', $headers)) {
+            if (!preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
+                return null; // a text field cannot supply the file
+            }
+            if ($match[1] !== '') {
+                if ($file !== null) {
+                    return null; // a repeated selected file part
+                }
+                $file = [
+                    'filename' => $match[1],
+                    'contents' => substr($body, $headersEnd + 4, $next - $headersEnd - 4),
+                ];
+            }
+        }
+        $position = $next;
     }
 
-    return $boundary !== '' && strlen($boundary) <= 70
-        && preg_match('/\A[0-9A-Za-z\'()+_,\/.=:? -]+\z/D', $boundary) === 1
-        && !str_ends_with($boundary, ' ');
+    return null; // missing or malformed closing delimiter
 }
 
 $server->on('request', function (Request $request, Response $response) {
@@ -129,7 +164,19 @@ $server->on('request', function (Request $request, Response $response) {
             errorResponse($response, 415);
             return;
         }
-        if (!validBoundary($contentType)) {
+        $boundary = null;
+        foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
+            $pair = explode('=', $parameter, 2);
+            if (count($pair) === 2 && strtolower(trim($pair[0])) === 'boundary') {
+                $boundary = trim($pair[1]);
+                if (strlen($boundary) >= 2 && $boundary[0] === '"' && str_ends_with($boundary, '"')) {
+                    $boundary = substr($boundary, 1, -1);
+                }
+                break;
+            }
+        }
+        // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
+        if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?-](?:[0-9A-Za-z'()+_,.\/:? -]{0,68}[0-9A-Za-z'()+_,.\/:?-])?\z/", $boundary)) {
             errorResponse($response, 400);
             return;
         }
@@ -137,34 +184,20 @@ $server->on('request', function (Request $request, Response $response) {
             errorResponse($response, 400);
             return;
         }
-        $file = $request->files['file'] ?? null;
-        $post = (array)($request->post ?? []);
-        if (!is_array($file) || !isset($file['tmp_name']) || !is_string($file['tmp_name']) || $file['tmp_name'] === ''
-            || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || ($file['name'] ?? '') === ''
-            || array_key_exists('file', $post)) {
-            if (is_array($file) && isset($file['tmp_name']) && is_string($file['tmp_name']) && $file['tmp_name'] !== '') {
-                @unlink($file['tmp_name']);
-            }
+        // The framework file API keeps only the last part of a repeated name and drops
+        // unselected parts, so the raw body is checked here.
+        $file = singleFilePart((string)$request->rawContent(), $boundary);
+        if ($file === null) {
             errorResponse($response, 400);
             return;
         }
-        $hash = hash_init('sha256');
-        $first = null;
-        $last = null;
-        $stream = fopen($file['tmp_name'], 'rb');
-        while (!feof($stream)) {
-            $chunk = fread($stream, 65536);
-            if ($chunk === false || $chunk === '') {
-                break;
-            }
-            $first ??= ord($chunk[0]);
-            $last = ord($chunk[strlen($chunk) - 1]);
-            hash_update($hash, $chunk);
-        }
-        fclose($stream);
-        // Clean up the temporary upload file.
-        @unlink($file['tmp_name']);
-        jsonResponse($response, ['first_byte' => $first, 'last_byte' => $last, 'checksum' => hash_final($hash)]);
+        $contents = $file['contents'];
+        $size = strlen($contents);
+        jsonResponse($response, [
+            'first_byte' => $size === 0 ? null : ord($contents[0]),
+            'last_byte' => $size === 0 ? null : ord($contents[$size - 1]),
+            'checksum' => hash('sha256', $contents),
+        ]);
         return;
     }
     errorResponse($response, 404);
