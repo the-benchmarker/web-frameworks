@@ -9,26 +9,22 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
  * the-benchmarker/web-frameworks v2 scenario
+ * Date header is added by Symfony Response
  */
 class BenchmarkController extends Controller
 {
     public function index(): Response
     {
-        \header('Date: ' . \gmdate('D, d M Y H:i:s') . ' GMT');
-
         return new Response();
     }
 
     public function createUser(): Response
     {
-        \header('Date: ' . \gmdate('D, d M Y H:i:s') . ' GMT');
-
         return new Response();
     }
 
     public function user(string $id): Response|JsonResponse
     {
-        \header('Date: ' . \gmdate('D, d M Y H:i:s') . ' GMT');
         // the router decodes the path parameter before it reaches the controller
         if (1 !== \preg_match('/\A[0-9]{8}\z/', $id)) {
             return new Response('', 400);
@@ -39,7 +35,6 @@ class BenchmarkController extends Controller
 
     public function serialization(Request $request): Response|JsonResponse
     {
-        \header('Date: ' . \gmdate('D, d M Y H:i:s') . ' GMT');
         $queryString = (string)$request->server->get('QUERY_STRING', '');
         $pair = \explode('=', $queryString, 2);
 
@@ -59,7 +54,6 @@ class BenchmarkController extends Controller
 
     public function deserialization(Request $request): Response|JsonResponse
     {
-        \header('Date: ' . \gmdate('D, d M Y H:i:s') . ' GMT');
         if (!$this->isJsonMediaType((string)$request->headers->get('Content-Type'))) {
             return new Response('', 415);
         }
@@ -98,7 +92,6 @@ class BenchmarkController extends Controller
 
     public function upload(Request $request): Response|JsonResponse
     {
-        \header('Date: ' . \gmdate('D, d M Y H:i:s') . ' GMT');
         $boundary = $this->multipartBoundary((string)$request->headers->get('Content-Type'));
 
         if (null === $boundary) {
