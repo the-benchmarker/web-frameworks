@@ -22,7 +22,6 @@ class Users::Show < Lucky::Action
     raw_json body, status: response.status_code
   end
 end
-require "./benchmark_v2"
 
 
 class SerializationAction < Lucky::Action

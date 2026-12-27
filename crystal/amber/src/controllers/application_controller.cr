@@ -1,5 +1,3 @@
-require "./benchmark_v2"
-
 class ApplicationController < Amber::Controller::Base
   def index
   end

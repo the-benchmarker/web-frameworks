@@ -1,5 +1,3 @@
-require "./benchmark_v2"
-
 class User < Application
   base "/user"
 

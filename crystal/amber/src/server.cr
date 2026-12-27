@@ -1,4 +1,3 @@
-require "http/server"
 require "digest/sha256"
 require "json"
 require "mime/multipart"
@@ -114,3 +113,7 @@ module BenchmarkV2
   end
 end
 
+require "../config/application"
+
+Fiber::ExecutionContext.default.resize(maximum: System.cpu_count)
+Amber::Server.start

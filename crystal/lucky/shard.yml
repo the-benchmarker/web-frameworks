@@ -8,7 +8,7 @@ license: MIT
 
 targets:
   server:
-    main: src/lucky.cr
+    main: src/server.cr
 
 dependencies:
   lucky:
