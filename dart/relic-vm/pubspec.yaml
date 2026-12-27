@@ -4,6 +4,6 @@ environment:
   sdk: ">=3.14.0 <3.15.0"
 
 dependencies:
-  relic: 2.1.1
-  relic_native: 2.1.1
-  crypto: 3.0.8
+  relic: ">=2.1.1 <2.2.0"
+  relic_native: ">=2.1.1 <2.2.0"
+  crypto: any
