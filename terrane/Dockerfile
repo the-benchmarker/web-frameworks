@@ -1,4 +1,4 @@
-FROM ghcr.io/bradwestness/terrane:0.13.0 AS build
+FROM ghcr.io/bradwestness/terrane:0.15.0 AS build
 
 WORKDIR /app
 
@@ -11,7 +11,7 @@ WORKDIR /app
 {{/files}}
 
 RUN terrane verify core.trn.v.md \
- && terrane build . --native --no-verify -o /app/server
+ && terrane build . --native -o /app/server
 
 FROM debian:bookworm-slim
 
