@@ -1,30 +1,15 @@
-secret_key_base: VuYrJ2n2SFsZ6QFa56a1LNQQYdLcaHjMzfhFgjCChvQ
-port: 3000
-name: amber
+name: Amber
+
+server:
+  host: 0.0.0.0
+  port: 3000
+  port_reuse: true
+  process_count: 1
+  gc_initial_heap_mib: 8
+
 logging:
   severity: none
-  colorize: true
-  filter:
-    - password
-    - confirm_password
-  context:
-    - request
-    - session
-    - headers
-    - cookies
-    - params
 
-host: 0.0.0.0
-port_reuse: true
-process_count: 1
-# ssl_key_file:
-# ssl_cert_file:
-redis_url: "redis://localhost:6379"
-database_url: postgres://postgres:@localhost:5432/amber_development
-session:
-  key: amber.session
-  store: signed_cookie
-  expires: 0
-
-secrets:
-  description: Store your development secrets credentials and settings here.
+params:
+  # The upload action reads the multipart stream directly.
+  max_multipart_restore_bytes: 0
