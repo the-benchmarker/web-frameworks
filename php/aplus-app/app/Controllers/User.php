@@ -6,13 +6,17 @@ use Framework\MVC\Controller;
 
 final class User extends Controller
 {
-    public function show(int $id) : int
+    public function show(string $id)
     {
-        return $id;
+        if (!preg_match('/\A[0-9]{8}\z/D', $id)) {
+            return $this->response->setStatus(400)->setBody('');
+        }
+
+        return $this->response->setJson(['id' => $id]);
     }
 
-    public function create() : string
+    public function create()
     {
-        return '';
+        return $this->response->setBody('');
     }
 }

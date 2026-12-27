@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Handler\Deserialization;
 use App\Handler\Home;
+use App\Handler\Serialization;
+use App\Handler\Upload;
 use App\Handler\User;
 use App\Handler\UserId;
 use Fidry\CpuCoreCounter\CpuCoreCounter;
@@ -19,6 +22,9 @@ return [
         Home::class => Home::class,
         User::class => User::class,
         UserId::class => UserId::class,
+        Serialization::class => Serialization::class,
+        Deserialization::class => Deserialization::class,
+        Upload::class => Upload::class,
     ],
     'debug' => false,
     'config_cache_enabled' => true,

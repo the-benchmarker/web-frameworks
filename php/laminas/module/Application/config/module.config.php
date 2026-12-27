@@ -19,6 +19,18 @@ return [
                     ],
                 ],
             ],
+            // Laminas route matching ignores the HTTP method, so the literal
+            // /user route must come before the optional-segment /user[/:id] route
+            'user' => [
+                'type' => Literal::class,
+                'options' => [
+                    'route' => '/user',
+                    'defaults' => [
+                        'controller' => Controller\IndexController::class,
+                        'action' => 'user'
+                    ]
+                ]
+            ],
             'user_id' => [
                 'type'    => Segment::class,
                 'options' => [
@@ -29,13 +41,33 @@ return [
                     ],
                 ],
             ],
-            'user' => [
+            'serialization' => [
                 'type' => Literal::class,
                 'options' => [
-                    'route' => '/user',
+                    'route' => '/serialization',
                     'defaults' => [
                         'controller' => Controller\IndexController::class,
-                        'action' => 'user'
+                        'action' => 'serialization'
+                    ]
+                ]
+            ],
+            'deserialization' => [
+                'type' => Literal::class,
+                'options' => [
+                    'route' => '/deserialization',
+                    'defaults' => [
+                        'controller' => Controller\IndexController::class,
+                        'action' => 'deserialization'
+                    ]
+                ]
+            ],
+            'upload' => [
+                'type' => Literal::class,
+                'options' => [
+                    'route' => '/upload',
+                    'defaults' => [
+                        'controller' => Controller\IndexController::class,
+                        'action' => 'upload'
                     ]
                 ]
             ]

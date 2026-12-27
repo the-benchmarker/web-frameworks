@@ -1,5 +1,3 @@
-specs: v1
-
 framework:
   github: aplus-framework/one
   version: 25.1

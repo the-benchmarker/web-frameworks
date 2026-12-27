@@ -15,6 +15,9 @@ final class RouterFactory
     {
         $router = new RouteList();
         $router->addRoute('user[/<id>]', 'User:default');
+        $router->addRoute('serialization', 'Serialization:default');
+        $router->addRoute('deserialization', 'Deserialization:default');
+        $router->addRoute('upload', 'Upload:default');
         $router->addRoute('<presenter>/<action>[/<id>]', 'Homepage:default');
         return $router;
     }

@@ -31,7 +31,7 @@ $config = [
     ],
     'system' => [
         'classes.autoload' => true,
-        'classes.preload' => false,
+        'classes.preload' => true,
         'events.used' => false,
         'async.clear.state' => false,
     ],

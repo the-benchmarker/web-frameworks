@@ -6,8 +6,8 @@ use Framework\MVC\Controller;
 
 final class Home extends Controller
 {
-    public function index() : string
+    public function index()
     {
-        return '';
+        return $this->response->setBody('');
     }
 }

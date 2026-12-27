@@ -134,9 +134,51 @@ return array (
           0 => '',
           1 => '',
           2 => '',
-          3 => '\\w+',
+          3 => '.+',
           4 => 0,
         ),
+      ),
+      3 => 
+      array (
+      ),
+    ),
+    'a_serialization' => 
+    array (
+      0 => 1,
+      1 => 
+      array (
+        0 => 1,
+      ),
+      2 => 
+      array (
+      ),
+      3 => 
+      array (
+      ),
+    ),
+    'a_deserialization' => 
+    array (
+      0 => 1,
+      1 => 
+      array (
+        0 => 0,
+      ),
+      2 => 
+      array (
+      ),
+      3 => 
+      array (
+      ),
+    ),
+    'a_upload' => 
+    array (
+      0 => 1,
+      1 => 
+      array (
+        0 => 0,
+      ),
+      2 => 
+      array (
       ),
       3 => 
       array (
