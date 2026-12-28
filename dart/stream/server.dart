@@ -38,12 +38,7 @@ Future<void> deserialize(HttpConnect connect) async {
   }
   if (connect.request.uri.query.isNotEmpty) throw Http400.fromConnect(connect);
 
-  try {
-    final data = await _jsonUtf8.decoder.bind(connect.request).single;
-    _json(connect, benchmark.deserialize(data));
-  } on FormatException {
-    throw Http400.fromConnect(connect);
-  }
+  _json(connect, await benchmark.deserializeStream(connect.request));
 }
 
 Future<void> upload(HttpConnect connect) async {
@@ -75,11 +70,11 @@ ContentType? _contentType(HttpConnect connect) {
   }
 }
 
-final _jsonUtf8 = json.fuse(utf8);
+final _jsonEncoder = JsonUtf8Encoder();
 
 void _json(HttpConnect connect, Object? data) {
   if (data == null) throw Http400.fromConnect(connect);
-  final bytes = _jsonUtf8.encode(data);
+  final bytes = _jsonEncoder.convert(data);
   connect.response
     ..headers.contentType = ContentType.json
     ..contentLength = bytes.length

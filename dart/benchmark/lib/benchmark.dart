@@ -1,6 +1,9 @@
 /// Shared v2 payloads. Each framework maps invalid input (null) to HTTP 400.
 library;
 
+import 'dart:convert';
+import 'dart:typed_data';
+
 export 'multipart.dart';
 export 'upload.dart';
 
@@ -33,6 +36,19 @@ bool isJson(String? mimeType) =>
     mimeType == 'text/x-json' ||
     mimeType == 'application/jsonrequest' ||
     (mimeType != null && mimeType.endsWith('+json'));
+
+final _jsonUtf8 = json.fuse(utf8);
+
+Future<Map<String, int>?> deserializeStream(Stream<List<int>> body) async {
+  // A syntax error must not cancel a chunked request before its final chunk.
+  final bytes = BytesBuilder(copy: false);
+  await body.forEach(bytes.add);
+  try {
+    return deserialize(_jsonUtf8.decode(bytes.takeBytes()));
+  } on FormatException {
+    return null;
+  }
+}
 
 Map<String, int>? deserialize(Object? data) {
   final items = data is Map ? data['items'] : null;

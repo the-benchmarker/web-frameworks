@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:angel3_framework/angel3_framework.dart';
@@ -47,12 +46,7 @@ Future<void> deserialize(RequestContext req, ResponseContext res) async {
     return;
   }
 
-  try {
-    final data = await json.fuse(utf8).decoder.bind(req.body!).single;
-    await _json(res, benchmark.deserialize(data));
-  } on FormatException {
-    res.statusCode = HttpStatus.badRequest;
-  }
+  await _json(res, await benchmark.deserializeStream(req.body!));
 }
 
 Future<void> upload(RequestContext req, ResponseContext res) async {
