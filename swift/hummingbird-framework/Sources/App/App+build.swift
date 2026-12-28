@@ -40,7 +40,7 @@ struct JSONSerializationOutput {
 struct JSONDeserializationInput {
     @CommonDeserializable
     struct Item {
-        let id: Int
+        let id: UInt
     }
     let items: [Item]
 }
@@ -48,7 +48,7 @@ struct JSONDeserializationInput {
 @CommonSerializable
 struct JSONDeserializationOutput {
     let count: Int
-    let checksum: Int
+    let checksum: UInt
 }
 
 @CommonSerializable
@@ -86,15 +86,22 @@ func buildRouter() throws -> Router<AppRequestContext> {
     }
     // 5. JSON Deserialization
     router.post("/deserialization") { request, _ in
-        guard let mediaType = request.headers[.contentType].flatMap({ MediaType(from: $0) }) else {
+        // Temporary code until we fix issue with media type parsing
+        guard let contentType = request.headers[.contentType] else { throw HTTPError(.unsupportedMediaType) }
+        guard let slash = contentType.firstIndex(of: "/") else { throw HTTPError(.unsupportedMediaType) }
+        guard contentType[..<slash] == "application" else { throw HTTPError(.unsupportedMediaType) }
+        guard contentType[slash...].contains("json") else { throw HTTPError(.unsupportedMediaType) }
+        /*guard let mediaType = request.headers[.contentType].flatMap({ MediaType(from: $0) }) else {
             throw HTTPError(.unsupportedMediaType)
         }
-        guard mediaType.subType.contains("json") else { throw HTTPError(.unsupportedMediaType) }
+        guard mediaType.subType.contains("json") else { throw HTTPError(.unsupportedMediaType) }*/
         guard request.uri.query == nil else { throw HTTPError(.badRequest) }
         let body = try await request.body.collect(upTo: .max)
         do {
             let items = try JSONDeserializer().deserialize(JSONDeserializationInput.self, from: body.readableBytesSpan)
-            let output = JSONDeserializationOutput(count: items.items.count, checksum: items.items.reduce(0){ $0 + $1.id })
+            guard items.items.count == 100 else { throw HTTPError(.badRequest) }
+            guard items.items.first(where: { $0.id > 1000000 }) == nil else { throw HTTPError(.badRequest) }
+            let output = JSONDeserializationOutput(count: items.items.count, checksum: items.items.reduce(UInt(0)){ $0 + $1.id })
             return try JSONSerializer().serializeResponse(output)
         } catch {
             throw HTTPError(.badRequest)
