@@ -1,9 +1,9 @@
 import 'dart:io';
 
+import 'benchmark.dart' as benchmark;
+import 'cluster.dart';
 import 'package:angel3_framework/angel3_framework.dart';
 import 'package:angel3_framework/http.dart';
-import 'package:benchmark/benchmark.dart' as benchmark;
-import 'package:benchmark/cluster.dart';
 import 'package:logging/logging.dart';
 
 Future<void> main() => runWorkers(startServer);

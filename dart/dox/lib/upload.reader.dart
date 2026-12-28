@@ -1,4 +1,4 @@
-import 'package:benchmark/benchmark.dart' as benchmark;
+import 'package:dox_app/benchmark.dart' as benchmark;
 import 'package:dox_core/dox_core.dart';
 
 @Inject()

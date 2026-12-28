@@ -6,6 +6,6 @@ environment:
 
 dependencies:
   angel3_framework: ">=10.6.0 <10.7.0"
-  benchmark:
-    path: ../benchmark
+  crypto: ^3.0.8
   logging: ^1.3.0
+  mime: ^2.1.0

@@ -1,6 +1,6 @@
 import 'dart:io' show HttpStatus;
 
-import 'package:benchmark/benchmark.dart' as benchmark;
+import 'package:dox_app/benchmark.dart' as benchmark;
 import 'package:dox_core/dox_core.dart';
 
 class ContentTypeMiddleware implements IDoxMiddleware {
