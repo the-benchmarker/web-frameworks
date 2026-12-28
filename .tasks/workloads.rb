@@ -20,7 +20,6 @@ module BenchmarkWorkloads
 
   # Lua script => routes it generates.
   ROUTES_BY_SCRIPT = {
-    'default.lua' => [['GET', '/'], ['GET', '/user/00000042']],
     'user_post.lua' => [['POST', '/user']],
     'user_id.lua' => [['GET', %r{\A/user/[^/]+\z}]],
     'deep_capture.lua' => [['GET', CAPTURE_PATTERN]],
@@ -54,11 +53,14 @@ module BenchmarkWorkloads
     misses ? '.routing-results' : '.results'
   end
 
-  def self.request(method, uri, root: Dir.pwd)
+  def self.request(method, uri, root: Dir.pwd, specs: 'v2')
     path = uri.split('?', 2).first
     script = ROUTES_BY_SCRIPT.find do |_, routes|
       routes.any? { |route_method, route_path| method == route_method && route_path === path }
     end&.first || 'default.lua'
+
+    # The legacy ID workload sends the fixed path as given.
+    script = 'default.lua' if specs == 'v1' && script == 'user_id.lua'
 
     options = ['--method', method, '--script', File.join(root, '.load_scripts', script)]
     { options: options, arguments: [root] }

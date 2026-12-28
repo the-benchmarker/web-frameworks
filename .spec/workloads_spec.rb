@@ -40,6 +40,11 @@ RSpec.describe BenchmarkWorkloads do
     expect(scripts).to eq(%w[default.lua user_id.lua default.lua deep_capture.lua default.lua default.lua default.lua])
   end
 
+  it 'keeps the legacy ID fixed' do
+    request = described_class.request('GET', '/user/00000042', specs: 'v1')
+    expect(File.basename(request[:options].last)).to eq('default.lua')
+  end
+
   it 'rejects an unknown contract' do
     expect { described_class.routes(specs: 'v3') }.to raise_error(ArgumentError)
   end

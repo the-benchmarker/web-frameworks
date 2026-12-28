@@ -164,7 +164,7 @@ def commands_for(language, framework, variant, provider = 'docker')
 
   # Warm up with the same request scripts and closed-loop load as collection.
   routes.each do |method, uri|
-    request = BenchmarkWorkloads.request(method, uri, root: directory)
+    request = BenchmarkWorkloads.request(method, uri, root: directory, specs: specs)
     args = ['--connections', '50', '--duration', '5s', *request[:options]].shelljoin
     url = "http://`cat #{Shellwords.escape(hostname)}`:3000#{Shellwords.escape(uri)}"
     commands[:warmup] << "#{zrk} #{args} #{url} #{request[:arguments].shelljoin}".rstrip
@@ -183,7 +183,7 @@ def commands_for(language, framework, variant, provider = 'docker')
     zrk_cmds = []
     routes.each do |method, uri|
       output = File.join(results_dir, "#{uri.tr('/', '_')}.json")
-      request = BenchmarkWorkloads.request(method, uri, root: directory)
+      request = BenchmarkWorkloads.request(method, uri, root: directory, specs: specs)
       args = ['--connections', concurrency, '--duration', duration, '--timeout', '8s', '--format', 'json', *request[:options]].shelljoin
       url = "http://`cat #{Shellwords.escape(hostname)}`:3000#{Shellwords.escape(uri)}"
       script_arguments = request[:arguments].shelljoin
