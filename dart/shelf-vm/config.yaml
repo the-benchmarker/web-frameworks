@@ -1,4 +1,6 @@
-
 framework:
   github: dart-lang/shelf
   version: 1.4
+  source: shelf
+  engines:
+    - vm

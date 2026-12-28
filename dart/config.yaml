@@ -1,14 +1,14 @@
 language:
   version: 3.14
+  build_context: language
   engines:
     aot:
       command: /app/bin/server
     vm:
-      command: dart run /app/server.dart
+      vm: true
+      command: dart run server.dart
 
 framework:
-  files:
-    - "**/*.dart"
+  files: []
   engines:
     - aot
-    - vm
