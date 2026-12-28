@@ -2,7 +2,7 @@ language:
   engines:
     dox:
       command: /app/bin/server
-      libgcc_s: true
+      tmp: true
 
 framework:
   github: dartondox/dox
