@@ -11,7 +11,7 @@
     "php": "^8.2",
     "macropay-solutions/php-crufd-wizard": "^1.0.0",
     "macropay-solutions/php-crufd-wizard-decorator": "^1.0.0",
-    "macropay-solutions/php-kernel": "^1.9.3"
+    "macropay-solutions/php-kernel": "~1.11.0"
   },
   "suggest": {
     "php": "8.2-8.5",

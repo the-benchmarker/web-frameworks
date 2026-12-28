@@ -6,8 +6,8 @@ language:
 
 framework:
   website: macropay-solutions.com
-  github: macropay-solutions/php-framework
-  version: 1.1
+  # kernel version not template version which is committed hardcoded already
+  version: 1.11
 
   files:
     - run
