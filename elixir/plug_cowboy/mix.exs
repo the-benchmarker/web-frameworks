@@ -16,7 +16,7 @@ defmodule Server.MixProject do
 
   defp deps do
     [
-      {:plug, "~> 1.20.3"},
+      {:plug, "~> 1.21.0"},
       {:jason, "~> 1.4"},
       {:plug_cowboy, "~> 2.9.0"}
     ]
