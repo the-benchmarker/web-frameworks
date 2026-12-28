@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "4.0.10"
+          ruby-version: "4.1.0"
           bundler-cache: true
       - name: Test repository helpers and contract selection
         run: bundle exec rspec .spec
@@ -48,7 +48,7 @@ jobs:
       - name: Setup Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: "4.0.10"
+          ruby-version: "4.1.0"
           bundler-cache: true
       - name: Install deps
         run: bundle install --jobs 4 --retry 3
@@ -57,6 +57,61 @@ jobs:
         run: echo "languages=$(bundle exec rake ci:languages)" >> "$GITHUB_OUTPUT"
         env:
           FILES: ${{ steps.file_changes.outputs.files }}
+
+  source-checks:
+    name: Source checks (${{ matrix.language }})
+    needs: changes
+    if: ${{ fromJson(needs.changes.outputs.source_checks)[0] != null }}
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ${{ fromJson(needs.changes.outputs.source_checks) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Check the PR merge commit against its base parent.
+          fetch-depth: 2
+      - uses: actions/setup-go@v6
+        if: matrix.language == 'go'
+        with:
+          go-version: "1.27.x"
+          cache: false
+      - uses: actions/setup-node@v6
+        if: matrix.language == 'javascript'
+        with:
+          node-version: "26"
+          package-manager-cache: false
+      - name: Install JavaScript source check tools
+        if: matrix.language == 'javascript'
+        run: npm install --prefix .spec/javascript --no-package-lock --ignore-scripts
+      - uses: actions/setup-python@v6
+        if: matrix.language == 'python'
+        with:
+          python-version: "3.15"
+      - name: Install Python source check tools
+        if: matrix.language == 'python'
+        run: pip install -r .spec/python/requirements.txt
+      - uses: ruby/setup-ruby@v1
+        if: matrix.language == 'ruby'
+        with:
+          ruby-version: "4.1.0"
+          bundler-cache: true
+      - name: Install rustfmt
+        if: matrix.language == 'rust'
+        env:
+          RUST_TOOLCHAIN: "1.100.0"
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt
+          echo "RUSTUP_TOOLCHAIN=$RUST_TOOLCHAIN" >> "$GITHUB_ENV"
+      - name: Check changed source files
+        env:
+          LANGUAGE: ${{ matrix.language }}
+        run: |
+          set -euo pipefail
+          base_sha=$(git rev-parse HEAD^1)
+          bash .spec/source_checks.sh "$base_sha" "$LANGUAGE"
 
   frameworks:
     needs: changes
