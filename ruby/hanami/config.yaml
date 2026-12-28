@@ -1,8 +1,9 @@
-specs: v1
-
 framework:
   website: hanamirb.org
-  version: 3.0
+  version: 3.1
 
   build_deps:
     - libyaml-dev
+
+  environment:
+    HANAMI_ENV: production
