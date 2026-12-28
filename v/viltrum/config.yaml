@@ -1,15 +1,19 @@
-specs: v1
-
 reviewers:
   - Tuntii
 
 framework:
   github: Tuntii/viltrum
-  version: 2.2
+  version: '2.20'
 
-  # Installed as the `viltrum` module (import viltrum).
+  build_deps:
+    - ca-certificates curl unzip
+
+  # viltrum needs V 0.5.3, which the vanilla entries do not build with yet, so
+  # its release replaces the image's V in this build only. viltrum itself is
+  # installed as the `viltrum` module (import viltrum).
   download:
-    - mkdir -p $HOME/.vmodules && git clone --depth 1 --branch v2.2.1 https://github.com/Tuntii/viltrum $HOME/.vmodules/viltrum
+    - rm -rf /opt/vlang && curl -fsSL -o /tmp/v.zip https://github.com/vlang/v/releases/download/0.5.3/v_linux.zip && unzip -q /tmp/v.zip -d /tmp && mv /tmp/v /opt/vlang
+    - mkdir -p $HOME/.vmodules && git clone --depth 1 --branch v2.20.3 https://github.com/Tuntii/viltrum $HOME/.vmodules/viltrum
 
   build_flags:
     - -prod
