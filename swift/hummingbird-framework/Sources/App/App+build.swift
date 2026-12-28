@@ -136,7 +136,7 @@ func buildRouter() throws -> Router<AppRequestContext> {
                     guard let contentDisposition = try? headers[.contentDisposition].map({ try ContentDisposition(from: $0) }) else {
                         throw HTTPError(.badRequest)
                     }
-                    if contentDisposition.name == "file" {
+                    if contentDisposition.name == "file", contentDisposition.filename != nil {
                         var firstByte: UInt8?
                         var lastByte: UInt8?
                         var sha256 = SHA256()
