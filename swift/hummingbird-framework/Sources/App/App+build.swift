@@ -129,32 +129,36 @@ func buildRouter() throws -> Router<AppRequestContext> {
         var firstByte: UInt8? = nil
         var lastByte: UInt8? = nil
 
-        while let part = try await multipartIterator.next() {
-            switch part {
-            case .headerFields(let headers):
-                guard let contentDisposition = try? headers[.contentDisposition].map({ try ContentDisposition(from: $0) }) else {
-                    throw HTTPError(.badRequest)
-                }
-                if contentDisposition.name == "file", contentDisposition.dispositionType == .formData {
-                    readingFile = true
-                }
-            case .bodyChunk(let chunk):
-                if readingFile == true {
-                    if firstByte == nil {
-                        firstByte = chunk.first
+        do {
+            while let part = try await multipartIterator.next() {
+                switch part {
+                case .headerFields(let headers):
+                    guard let contentDisposition = try? headers[.contentDisposition].map({ try ContentDisposition(from: $0) }) else {
+                        throw HTTPError(.badRequest)
                     }
-                    if let last = chunk.last {
-                        lastByte = last
+                    if contentDisposition.name == "file", contentDisposition.dispositionType == .formData {
+                        readingFile = true
                     }
-                    chunk.withBytes { bytes in
-                        sha256.update(bytes: bytes)
+                case .bodyChunk(let chunk):
+                    if readingFile == true {
+                        if firstByte == nil {
+                            firstByte = chunk.first
+                        }
+                        if let last = chunk.last {
+                            lastByte = last
+                        }
+                        chunk.withBytes { bytes in
+                            sha256.update(bytes: bytes)
+                        }
                     }
-                }
-            case .boundary(let end):
-                if end {
-                    readingFile = false
+                case .boundary(let end):
+                    if end {
+                        readingFile = false
+                    }
                 }
             }
+        } catch {
+            throw HTTPError(.badRequest)
         }
         if let firstByte, let lastByte {
             let checksum = sha256.finalize().withBytes { bytes in
