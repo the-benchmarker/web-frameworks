@@ -71,8 +71,7 @@ func buildRouter() throws -> Router<AppRequestContext> {
         let id = try context.parameters.require("id")
         guard id.count == 8 else { throw HTTPError(.badRequest)}
         guard id.first(where: {!$0.isNumber}) == nil else { throw HTTPError(.badRequest)}
-        let buffer = try JSONSerializer().serializeToByteBuffer(DynamicRouteOutput(id: id))
-        return Response(status: .ok, body: .init(byteBuffer: buffer))
+        return try JSONSerializer().serializeResponse(DynamicRouteOutput(id: id))
     }
     // 3. Method dispatch
     router.post("/") { _, _ in
@@ -83,8 +82,7 @@ func buildRouter() throws -> Router<AppRequestContext> {
         let seeds = request.uri.queryParameters.getAll("seed")
         guard seeds.count == 1 else { throw HTTPError(.badRequest) }
         let array = Array(repeating: JSONSerializationOutput(seed: seeds.first!), count: 100)
-        let buffer = try JSONSerializer().serializeToByteBuffer(array)
-        return Response(status: .ok, body: .init(byteBuffer: buffer))
+        return try JSONSerializer().serializeResponse(array)
     }
     // 5. JSON Deserialization
     router.post("/deserialization") { request, _ in
@@ -97,8 +95,7 @@ func buildRouter() throws -> Router<AppRequestContext> {
         do {
             let items = try JSONDeserializer().deserialize(JSONDeserializationInput.self, from: body.readableBytesSpan)
             let output = JSONDeserializationOutput(count: items.items.count, checksum: items.items.reduce(0){ $0 + $1.id })
-            let buffer = try JSONSerializer().serializeToByteBuffer(output)
-            return Response(status: .ok, body: .init(byteBuffer: buffer)) 
+            return try JSONSerializer().serializeResponse(output)
         } catch {
             throw HTTPError(.badRequest)
         }
@@ -149,23 +146,26 @@ func buildRouter() throws -> Router<AppRequestContext> {
         }
         if let firstByte, let lastByte {
             let output = MultipartUploadOutput(firstByte: firstByte, lastByte: lastByte, checksum: sha256.finalize().description)
-            let buffer = try JSONSerializer().serializeToByteBuffer(output)
-            return Response(status: .ok, body: .init(byteBuffer: buffer))
+            return try JSONSerializer().serializeResponse(output)
         } else {
             let output = MultipartUploadOutput(firstByte: nil, lastByte: nil, checksum: "")
-            let buffer = try JSONSerializer().serializeToByteBuffer(output)
-            return Response(status: .ok, body: .init(byteBuffer: buffer))
+            return try JSONSerializer().serializeResponse(output)
         }
     }
     return router
 }
 
 extension JSONSerializer {
-    func serializeToByteBuffer<Object: CommonSerializable>(_ object: Object) throws -> ByteBuffer {
-        try JSONSerializer().serialize(object) { span in
+    func serializeResponse<Object: CommonSerializable>(_ object: Object) throws -> Response {
+        let buffer = try JSONSerializer().serialize(object) { span in
             var buffer = ByteBuffer()
             buffer.writeBytes(span)
             return buffer
         }
+        return Response(
+            status: .ok, 
+            headers: [.contentType: "application/json", .contentLength: String(describing: buffer.readableBytes)], 
+            body: .init(byteBuffer: buffer)
+        )
     }
 }
