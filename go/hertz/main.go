@@ -11,16 +11,14 @@ import (
 
 func main() {
 	hlog.SetOutput(io.Discard)
-	r := server.New(
-		server.WithHostPorts(":3000"),
-		server.WithDisableHeaderNamesNormalizing(true),
-		server.WithDisablePrintRoute(true),
-	)
-
-	r.GET("/", func(_ context.Context, ctx *app.RequestContext) {})
-	r.GET("/user/:name", func(_ context.Context, ctx *app.RequestContext) {
-		ctx.Response.SetBodyString(ctx.Param("name"))
-	})
-	r.POST("/user", func(_ context.Context, ctx *app.RequestContext) {})
+	r := server.New(server.WithHostPorts(":3000"), server.WithDisableHeaderNamesNormalizing(true), server.WithDisablePrintRoute(true))
+	r.GET("/", empty)
+	r.POST("/user", empty)
+	r.GET("/user/:id", user)
+	r.GET("/serialization", serialization)
+	r.POST("/deserialization", deserialization)
+	r.POST("/upload", upload)
 	r.Spin()
 }
+
+func empty(context.Context, *app.RequestContext) {}

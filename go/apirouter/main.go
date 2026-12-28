@@ -1,27 +1,30 @@
 package main
 
 import (
-	"github.com/cnotch/apirouter"
 	"net/http"
-	"io"
+
+	"github.com/cnotch/apirouter"
 )
 
-
 func main() {
-	r := apirouter.New(
-		apirouter.API("GET", "/", func(w http.ResponseWriter, r *http.Request, ps apirouter.Params) {
-			io.WriteString(w, "")
-
-		}),
-		apirouter.API("GET", "/user/:id", func(w http.ResponseWriter, r *http.Request, ps apirouter.Params) {
-			id := ps.ByName("id")
-			io.WriteString(w, id)
-		}),
-		apirouter.API("POST", "/user", func(w http.ResponseWriter, r *http.Request, ps apirouter.Params) {
-			io.WriteString(w, "")
-
-		}),
+	router := apirouter.New(
+		apirouter.API("GET", "/", empty),
+		apirouter.API("POST", "/user", empty),
+		apirouter.API("GET", "/user/:id", user),
+		apirouter.API("GET", "/serialization", serialization),
+		apirouter.API("POST", "/deserialization", deserialization),
+		apirouter.API("POST", "/upload", upload),
 	)
+	_ = http.ListenAndServe(":3000", router)
+}
 
-	http.ListenAndServe(":3000", r)
+func empty(http.ResponseWriter, *http.Request, apirouter.Params) {}
+
+func user(w http.ResponseWriter, r *http.Request, params apirouter.Params) {
+	id, err := pathParameter(r, params.ByName("id"))
+	if err != nil || !digits(id) {
+		badRequest(w)
+		return
+	}
+	writeJSON(w, map[string]string{"id": id})
 }

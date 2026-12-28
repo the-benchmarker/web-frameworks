@@ -1,20 +1,26 @@
 package main
 
 import (
-	"github.com/jwilner/rte"
+	"io"
 	"log"
 	"net/http"
-	"os"
+
+	"github.com/jwilner/rte"
 )
 
 func main() {
-	log.Fatal(http.ListenAndServe(os.Getenv("SERVER_ADDRESS"), rte.Must(rte.Routes(
-		"GET /", func(w http.ResponseWriter, r *http.Request) {},
+	handler := rte.Must(rte.Routes(
+		"GET /", empty,
 		"/user", rte.Routes(
-			"POST", func(w http.ResponseWriter, r *http.Request) {},
-			"GET /:id", func(w http.ResponseWriter, r *http.Request, id string) {
-				_, _ = w.Write([]byte(id))
-			},
+			"POST", empty,
+			"GET /:id", func(w http.ResponseWriter, r *http.Request, id string) { serveUser(w, r, id) },
 		),
-	))))
+		"GET /serialization", serialization,
+		"POST /deserialization", deserialization,
+		"POST /upload", upload,
+	))
+	server := &http.Server{Addr: ":3000", Handler: handler, ErrorLog: log.New(io.Discard, "", 0)}
+	_ = server.ListenAndServe()
 }
+
+func empty(http.ResponseWriter, *http.Request) {}
