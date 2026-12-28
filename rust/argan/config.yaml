@@ -1,5 +1,3 @@
-specs: v1
-
 framework:
   github: argan-rs/argan
   version: 0.1

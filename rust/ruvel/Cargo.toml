@@ -11,6 +11,10 @@ path = "main.rs"
 [dependencies]
 ruvel = "0.22"
 tokio = { version = "1.54.1", features = ["full"] }
+serde_json = "1"
+sha2 = "0.10"
+multer = "3"
+futures-util = "0.3"
 
 [lints.clippy]
 async_fn_in_trait = "allow"

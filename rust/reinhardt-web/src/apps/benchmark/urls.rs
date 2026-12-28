@@ -9,4 +9,7 @@ pub fn server_url_patterns() -> ServerRouter {
         .endpoint(views::index)
         .endpoint(views::user_detail)
         .endpoint(views::user_create)
+        .endpoint(views::serialization)
+        .endpoint(views::deserialization)
+        .endpoint(views::upload)
 }

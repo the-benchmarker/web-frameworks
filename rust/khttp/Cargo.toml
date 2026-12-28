@@ -3,5 +3,15 @@ name = "server"
 version = "0.0.0"
 edition = "2024"
 
-[dependencies]
+# The `epoll` feature requires Linux on a 64-bit target (the benchmark
+# environment); khttp 0.2's date module also calls `clock_gettime`, so the
+# crate currently only links on Unix targets.
+[target.'cfg(all(target_os = "linux", target_pointer_width = "64"))'.dependencies]
 khttp = { version = "0.2", features = ["epoll"] }
+
+[target.'cfg(not(all(target_os = "linux", target_pointer_width = "64")))'.dependencies]
+khttp = "0.2"
+
+[dependencies]
+serde_json = "1"
+sha2 = "0.10"

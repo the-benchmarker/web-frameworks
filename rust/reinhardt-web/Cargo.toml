@@ -22,4 +22,8 @@ reinhardt = { version = "0.3.0", package = "reinhardt-web", default-features = f
 reinhardt-commands = { version = "0.3.0", default-features = false, features = ["server"], optional = true }
 ctor = "1.0"
 serde = { version = "1.0", features = ["derive"], optional = true }
+serde_json = "1"
+sha2 = "0.10"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+multer = "3"
+futures-util = "0.3"

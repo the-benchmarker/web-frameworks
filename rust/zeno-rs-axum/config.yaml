@@ -1,5 +1,3 @@
-specs: v1
-
 framework:
   github: nextcore/zeno-rs
   version: 0.2

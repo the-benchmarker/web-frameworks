@@ -8,3 +8,5 @@ publish = false
 [dependencies]
 iron = "0.6"
 router = "0.6"
+serde_json = "1"
+sha2 = "0.10"

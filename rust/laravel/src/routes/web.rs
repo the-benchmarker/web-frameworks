@@ -60,7 +60,12 @@ fn percent_decode(input: &str) -> Option<String> {
 }
 
 fn is_json_media_type(ct: &str) -> bool {
-    let essence = ct.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    let essence = ct
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
     essence == "application/json"
         || essence == "text/x-json"
         || essence == "application/jsonrequest"
@@ -68,8 +73,35 @@ fn is_json_media_type(ct: &str) -> bool {
 }
 
 fn is_multipart_media_type(ct: &str) -> bool {
-    let essence = ct.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    let essence = ct
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
     essence == "multipart/form-data"
+}
+
+fn validate_multipart_content_type(ct: &str) -> Result<(), StatusCode> {
+    if !is_multipart_media_type(ct) {
+        return Err(StatusCode::UNSUPPORTED_MEDIA_TYPE);
+    }
+    let content_type = ct
+        .parse::<mime::Mime>()
+        .map_err(|_| StatusCode::BAD_REQUEST)?;
+    let boundary = content_type
+        .get_param(mime::BOUNDARY)
+        .ok_or(StatusCode::BAD_REQUEST)?
+        .as_str();
+    let allowed = |byte: u8| byte.is_ascii_alphanumeric() || b"'()+_,-./:=? ".contains(&byte);
+    if boundary.is_empty()
+        || boundary.len() > 70
+        || boundary.ends_with(' ')
+        || !boundary.bytes().all(allowed)
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    Ok(())
 }
 
 fn parse_integral_id(val: &Value) -> Option<u64> {
@@ -183,11 +215,13 @@ async fn upload(headers: HeaderMap, req: axum::extract::Request) -> Response {
     else {
         return StatusCode::UNSUPPORTED_MEDIA_TYPE.into_response();
     };
-    if !is_multipart_media_type(ct) {
-        return StatusCode::UNSUPPORTED_MEDIA_TYPE.into_response();
+    if let Err(status) = validate_multipart_content_type(ct) {
+        return status.into_response();
     }
 
-    let Ok(mut multipart) = <axum::extract::Multipart as axum::extract::FromRequest<()>>::from_request(req, &()).await else {
+    let Ok(mut multipart) =
+        <axum::extract::Multipart as axum::extract::FromRequest<()>>::from_request(req, &()).await
+    else {
         return StatusCode::BAD_REQUEST.into_response();
     };
 
@@ -205,7 +239,13 @@ async fn upload(headers: HeaderMap, req: axum::extract::Request) -> Response {
                 match field.file_name() {
                     None => return StatusCode::BAD_REQUEST.into_response(),
                     Some("") => {
-                        while let Ok(Some(_)) = field.chunk().await {}
+                        loop {
+                            match field.chunk().await {
+                                Ok(Some(_)) => {}
+                                Ok(None) => break,
+                                Err(_) => return StatusCode::BAD_REQUEST.into_response(),
+                            }
+                        }
                         continue;
                     }
                     Some(_) => {}

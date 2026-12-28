@@ -5,5 +5,5 @@ edition = "2024"
 publish = false
 
 [dependencies]
-ohkami = { version = "0.24", features = ["rt_nio"] }
+ohkami = { version = "0.24", features = ["rt_nio", "internal-log-tracing"] }
 nio    = "0.1"

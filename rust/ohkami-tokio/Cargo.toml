@@ -5,5 +5,5 @@ edition = "2024"
 publish = false
 
 [dependencies]
-ohkami = { version = "0.24", features = ["rt_tokio"] }
+ohkami = { version = "0.24", features = ["rt_tokio", "internal-log-tracing"] }
 tokio  = { version = "1.47", features = ["full"] }

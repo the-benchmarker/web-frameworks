@@ -161,8 +161,12 @@ impl FromRequest for StrictMultipart {
         let boundary = media
             .get_param(mime::BOUNDARY)
             .ok_or(StatusCode::BAD_REQUEST)?;
+        let b = boundary.as_str();
         if media.get_param("boundary*").is_some()
-            || !boundary.as_str().bytes().all(|b| BCHARS[b as usize])
+            || b.is_empty()
+            || b.len() > 70
+            || b.ends_with(' ')
+            || !b.bytes().all(|c| BCHARS[c as usize])
         {
             return Err(StatusCode::BAD_REQUEST);
         }

@@ -10,20 +10,28 @@ fn code(status: u16) -> HttpResponse {
     r
 }
 
-/// ultraspeed 模式响应不带默认头，JSON 响应需显式补 Content-Type
-fn json(mut r: HttpResponse) -> HttpResponse {
-    r.add_header("Content-Type".into(), "application/json".into());
+/// Adds the Date header required by SCENARIO.md on every successful response.
+/// Ultraspeed mode disables default headers, so we set it explicitly.
+fn with_date(mut r: HttpResponse) -> HttpResponse {
+    let date = httpdate::fmt_http_date(std::time::SystemTime::now());
+    r.add_header("Date".into(), date.into());
     r
 }
 
+/// ultraspeed 模式响应不带默认头，JSON 响应需显式补 Content-Type
+fn json(mut r: HttpResponse) -> HttpResponse {
+    r.add_header("Content-Type".into(), "application/json".into());
+    with_date(r)
+}
+
 #[potato::http_get("/")]
-const fn index() -> HttpResponse {
-    HttpResponse::const_empty()
+fn index() -> HttpResponse {
+    with_date(HttpResponse::empty())
 }
 
 #[potato::http_post("/user")]
-const fn create_user() -> HttpResponse {
-    HttpResponse::const_empty()
+fn create_user() -> HttpResponse {
+    with_date(HttpResponse::empty())
 }
 
 #[potato::http_get("/user/{id}")]
@@ -39,7 +47,9 @@ fn get_user(id: String) -> HttpResponse {
 /// 值为解码后恰好八个小写 ASCII 字母
 #[potato::http_get("/serialization")]
 fn serialization(req: &mut HttpRequest) -> HttpResponse {
-    let Some(q) = req.raw_query() else { return code(400) };
+    let Some(q) = req.raw_query() else {
+        return code(400);
+    };
     let mut parts = q.split('&');
     let Some((name, value)) = parts.next().and_then(|s| s.split_once('=')) else {
         return code(400);
@@ -139,16 +149,24 @@ fn upload(req: &mut HttpRequest) -> HttpResponse {
     }
     // filename="" 未选中输入不计入重复，可忽略；其余与 file 同名文本部件
     // 或重复上传均判 400
-    let unselected = req.body_unselected_files.iter().any(|n| n.as_str() == "file");
+    let unselected = req
+        .body_unselected_files
+        .iter()
+        .any(|n| n.as_str() == "file");
     if req.body_malformed_multipart
         || !req.body_dup_files.is_empty()
         || (req.body_pairs.contains_key("file") && !unselected)
     {
         return code(400);
     }
-    let Some(file) = req.body_files.get("file") else { return code(400) };
+    let Some(file) = req.body_files.get("file") else {
+        return code(400);
+    };
     let data = &file.data[..];
-    let hex: String = Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect();
+    let hex: String = Sha256::digest(data)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     json(HttpResponse::json(format!(
         r#"{{"first_byte":{},"last_byte":{},"checksum":"{hex}"}}"#,
         data.first().map_or("null".to_owned(), |b| b.to_string()),

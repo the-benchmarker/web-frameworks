@@ -5,5 +5,5 @@ edition = "2024"
 publish = false
 
 [dependencies]
-ohkami = { version = "0.24", features = ["rt_smol"] }
+ohkami = { version = "0.24", features = ["rt_smol", "internal-log-tracing"] }
 smol   = { version = "2.0" }
