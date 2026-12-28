@@ -21,6 +21,25 @@ RSpec.describe BenchmarkWorkloads do
     expect(described_class.routes(specs: 'v1')).to eq([['GET', '/'], ['GET', '/user/42']])
   end
 
+  it 'keeps the routing comparison separate from ranked results' do
+    ENV['ROUTES'] = 'v2-routing'
+    routes = described_class.routes(deep_routing: true)
+    expect(described_class.results_directory(routes)).to eq('.routing-results')
+  end
+
+  it 'keeps the shared workloads for implementations without deep routes' do
+    ENV['ROUTES'] = 'v2-routing'
+    expect(described_class.routes).to eq(described_class::SHARED_ROUTES)
+  end
+
+  it 'varies only the successful capture paths under routing load' do
+    ENV['ROUTES'] = 'v2-routing'
+    scripts = described_class.routes(deep_routing: true).map do |method, path|
+      File.basename(described_class.request(method, path)[:options].last)
+    end
+    expect(scripts).to eq(%w[default.lua user_id.lua default.lua deep_capture.lua default.lua default.lua default.lua])
+  end
+
   it 'rejects an unknown contract' do
     expect { described_class.routes(specs: 'v3') }.to raise_error(ArgumentError)
   end

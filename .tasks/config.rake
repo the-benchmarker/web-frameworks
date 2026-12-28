@@ -88,7 +88,7 @@ def commands_for(language, framework, variant, provider = 'docker')
   # implementation is measured on the same routes (see workloads.rb), which
   # ROUTES may replace.
   specs = framework_config.fetch('specs', 'v2')
-  routes = BenchmarkWorkloads.routes(specs: specs)
+  routes = BenchmarkWorkloads.routes(specs: specs, deep_routing: framework_config['deep_routing'])
 
   # Pin the server and load generator independently when CPU sets are supplied.
   server_cpus = ENV.fetch('SERVER_CPUS', nil)
@@ -175,12 +175,14 @@ def commands_for(language, framework, variant, provider = 'docker')
     target = :"collect-#{concurrency}"
     commands[target] = [] unless commands.key?(target)
 
-    results_dir = File.join(directory, language, framework, '.results', concurrency)
+    # zrk reports expected 404s as errors. Keep the whole comparison out of ranked results.
+    folder = BenchmarkWorkloads.results_directory(routes)
+    results_dir = File.join(directory, language, framework, folder, concurrency)
     saturation_out = File.join(results_dir, 'saturation.json')
     saturation_state = File.join(results_dir, '.saturation-state.json')
     zrk_cmds = []
     routes.each do |method, uri|
-      output = File.join(directory, language, framework, '.results', concurrency, "#{uri.tr('/', '_')}.json")
+      output = File.join(results_dir, "#{uri.tr('/', '_')}.json")
       request = BenchmarkWorkloads.request(method, uri, root: directory)
       args = ['--connections', concurrency, '--duration', duration, '--timeout', '8s', '--format', 'json', *request[:options]].shelljoin
       url = "http://`cat #{Shellwords.escape(hostname)}`:3000#{Shellwords.escape(uri)}"

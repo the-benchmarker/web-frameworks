@@ -41,6 +41,8 @@ func main() {
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {})
 	mux.HandleFunc("POST /user", func(w http.ResponseWriter, _ *http.Request) {})
 	mux.HandleFunc("GET /user/{id}", user)
+	mux.HandleFunc("GET /api/v2/organizations/current/projects/active/releases/latest/builds/summary", func(w http.ResponseWriter, _ *http.Request) {})
+	mux.HandleFunc("GET /api/v2/organizations/{org}/projects/active/releases/{release}/builds/summary", buildSummary)
 	mux.HandleFunc("GET /serialization", serialization)
 	mux.HandleFunc("POST /deserialization", deserialization)
 	mux.HandleFunc("POST /upload", upload)
@@ -60,6 +62,15 @@ func user(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]string{"id": id})
+}
+
+func buildSummary(w http.ResponseWriter, r *http.Request) {
+	org, release := r.PathValue("org"), r.PathValue("release")
+	if !asciiRange(org, '0', '9') || !asciiRange(release, '0', '9') {
+		badRequest(w)
+		return
+	}
+	writeJSON(w, map[string]string{"org": org, "release": release})
 }
 
 func serialization(w http.ResponseWriter, r *http.Request) {

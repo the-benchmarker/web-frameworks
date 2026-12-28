@@ -69,3 +69,12 @@ Feature: V2 routing
     Then the JSON response has only the ID "00000000"
     When I send GET "/user/00000042"
     Then the JSON response has only the ID "00000042"
+
+  Scenario Outline: Unregistered paths return 404
+    When I send GET "<path>"
+    Then the response status is 404
+
+    Examples:
+      | path                 |
+      | /missing             |
+      | /user/00000042/extra |
