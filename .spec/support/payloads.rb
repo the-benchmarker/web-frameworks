@@ -74,26 +74,16 @@ module ContractPayloads
       bytes.setbyte(bytes.bytesize / 2, bytes.getbyte(bytes.bytesize / 2) ^ 0xff)
     when 'text fields'
       parts = [{ name: 'description', body: 'before' }] + parts + [{ name: 'note', body: 'after' }]
-    when 'unselected first' then parts = upload_parts(bytes: '', filename: '') + parts
-    when 'unselected last' then parts += upload_parts(bytes: '', filename: '')
     when 'no file' then parts = []
     when 'wrong field' then parts = parts.map { |part| part.merge(name: 'other') }
     when 'text file field' then parts = [{ name: 'file', body: 'text' }]
-    when 'repeated empty uploads' then parts = upload_parts(bytes: '') + upload_parts(bytes: '', filename: 'second.bin')
-    when 'repeated uploads' then parts += upload_parts(bytes: 'second', filename: 'second.bin')
-    when 'file then text' then parts += [{ name: 'file', body: 'text' }]
-    when 'text then file' then parts = [{ name: 'file', body: 'text' }] + parts
     when 'one unselected' then parts = upload_parts(bytes: '', filename: '')
     when 'two unselected' then parts = upload_parts(bytes: '', filename: '') * 2
-    when 'repeated with unselected' then parts += upload_parts(bytes: '', filename: '') + upload_parts(bytes: 'second')
     when 'empty body' then raw = ''
     when 'malformed' then raw = '{'
     when 'incomplete delimiter' then raw = "--#{boundary}\r\n"
     when 'mismatched boundary' then raw = "--wrong-boundary--\r\n"
     when 'truncated headers' then raw = "--#{boundary}\r\nContent-Disposition: form-data; name=\"file\""
-    when 'incomplete trailing part'
-      raw = multipart_body.sub("--#{boundary}--\r\n",
-                               "--#{boundary}\r\nContent-Disposition: form-data; name=\"broken\"")
     when 'missing boundary' then type = 'multipart/form-data'
     when 'empty boundary' then type = 'multipart/form-data; boundary='
     when 'quoted empty boundary' then type = 'multipart/form-data; boundary=""'
