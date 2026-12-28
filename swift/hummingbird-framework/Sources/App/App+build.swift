@@ -1,5 +1,6 @@
 import Configuration
 import Crypto
+import Foundation
 import Hummingbird
 import Logging
 import MultipartKit
@@ -69,9 +70,10 @@ func buildRouter() throws -> Router<AppRequestContext> {
     // 2. Dynamic routing
     router.get("/user/{id}") { request, context in
         let id = try context.parameters.require("id")
-        guard id.count == 8 else { throw HTTPError(.badRequest)}
-        guard id.first(where: {!$0.isNumber}) == nil else { throw HTTPError(.badRequest)}
-        return try JSONSerializer().serializeResponse(DynamicRouteOutput(id: id))
+        guard let percentDecodedID = id.removingPercentEncoding else { throw HTTPError(.badRequest)}
+        guard percentDecodedID.count == 8 else { throw HTTPError(.badRequest)}
+        guard percentDecodedID.first(where: {!$0.isNumber}) == nil else { throw HTTPError(.badRequest)}
+        return try JSONSerializer().serializeResponse(DynamicRouteOutput(id: percentDecodedID))
     }
     // 3. Method dispatch
     router.post("/") { _, _ in
@@ -81,7 +83,10 @@ func buildRouter() throws -> Router<AppRequestContext> {
     router.get("/serialization") { request, _ in
         let seeds = request.uri.queryParameters.getAll("seed")
         guard seeds.count == 1 else { throw HTTPError(.badRequest) }
-        let array = Array(repeating: JSONSerializationOutput(seed: seeds.first!), count: 100)
+        let seed = seeds.first!
+        guard seed.count == 8 else { throw HTTPError(.badRequest) }
+        guard seed.first(where: {!$0.isLetter}) == nil else { throw HTTPError(.badRequest)}
+        let array = Array(repeating: JSONSerializationOutput(seed: seed), count: 100)
         return try JSONSerializer().serializeResponse(array)
     }
     // 5. JSON Deserialization
@@ -152,7 +157,12 @@ func buildRouter() throws -> Router<AppRequestContext> {
             }
         }
         if let firstByte, let lastByte {
-            let output = MultipartUploadOutput(firstByte: firstByte, lastByte: lastByte, checksum: sha256.finalize().description)
+            let checksum = sha256.finalize().withBytes { bytes in
+                bytes.withUnsafeBytes { bytes in
+                    bytes.hexDigest()
+                }
+            }
+            let output = MultipartUploadOutput(firstByte: firstByte, lastByte: lastByte, checksum: checksum)
             return try JSONSerializer().serializeResponse(output)
         } else {
             let output = MultipartUploadOutput(firstByte: nil, lastByte: nil, checksum: "")
