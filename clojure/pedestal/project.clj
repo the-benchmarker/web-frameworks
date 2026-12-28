@@ -7,7 +7,7 @@
                  [io.pedestal/pedestal.service "0.8.5"]
                  [io.pedestal/pedestal.jetty "0.8.5"]
                  [ring/ring-core "1.15.6"]
-                 [com.fasterxml.jackson.core/jackson-databind "2.21.3"]]
+                 [com.fasterxml.jackson.core/jackson-databind "2.23.1"]]
   :min-lein-version "2.0.0"
   :resource-paths []
   :profiles {:uberjar {:aot [the-benchmarker-pedestal.server]}}
