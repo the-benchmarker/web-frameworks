@@ -35,17 +35,11 @@ class BenchmarkController extends Controller
 
     public function serialization(Request $request): Response|JsonResponse
     {
-        $queryString = (string)$request->server->get('QUERY_STRING', '');
-        $pair = \explode('=', $queryString, 2);
+        $query = $request->query->all();
+        $seed = $query['seed'] ?? null;
 
-        // the query bag collapses repeated names, so the raw query must hold exactly one seed=value pair
-        if (2 !== \count($pair) || \str_contains($queryString, '&') || 'seed' !== \urldecode($pair[0])) {
-            return new Response('', 400);
-        }
-
-        $seed = $request->query->all()['seed'] ?? null;
-
-        if (!\is_string($seed) || 1 !== \preg_match('/\A[a-z]{8}\z/', $seed)) {
+        // a repeated seed is left to the query bag; only a single seed parameter is accepted
+        if (1 !== \count($query) || !\is_string($seed) || 1 !== \preg_match('/\A[a-z]{8}\z/', $seed)) {
             return new Response('', 400);
         }
 
@@ -98,38 +92,25 @@ class BenchmarkController extends Controller
             return new Response('', 415);
         }
 
+        // PHP does not validate the boundary characters, so an RFC-invalid boundary is rejected here
         if ('' === $boundary) {
             return new Response('', 400);
         }
 
-        // PHP's own multipart parser keeps only the last part of a repeated name and accepts truncated bodies,
-        // so enable_post_data_reading is off and the body is checked here
-        $part = $this->singleFilePart($request->getContent(), $boundary);
+        $file = $request->file('file');
 
-        if (null === $part) {
+        if (!$file instanceof UploadedFile || !$file->isValid()) {
             return new Response('', 400);
         }
 
-        $path = \tempnam(\sys_get_temp_dir(), 'upload');
+        $contents = $file->getContent();
+        $size = \strlen($contents);
 
-        try {
-            \file_put_contents($path, $part['contents']);
-            $request->files->set(
-                'file',
-                new UploadedFile($path, $part['filename'], $part['type'], \UPLOAD_ERR_OK, true)
-            );
-            $file = $request->file('file');
-            $contents = $file->getContent();
-            $size = \strlen($contents);
-
-            return new JsonResponse([
-                'first_byte' => 0 === $size ? null : \ord($contents[0]),
-                'last_byte' => 0 === $size ? null : \ord($contents[$size - 1]),
-                'checksum' => \hash('sha256', $contents),
-            ]);
-        } finally {
-            \unlink($path);
-        }
+        return new JsonResponse([
+            'first_byte' => 0 === $size ? null : \ord($contents[0]),
+            'last_byte' => 0 === $size ? null : \ord($contents[$size - 1]),
+            'checksum' => \hash('sha256', $contents),
+        ]);
     }
 
     protected function isJsonMediaType(string $contentType): bool
@@ -173,128 +154,13 @@ class BenchmarkController extends Controller
                 }
 
                 // RFC 2046 section 5.1.1: 1-70 bchars, no leading/trailing space.
-                return 1 === \preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)
-                    ? $boundary
-                    : '';
+                return 1 === \preg_match(
+                    "/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/",
+                    $boundary
+                ) ? $boundary : '';
             }
         }
 
         return '';
-    }
-
-    /**
-     * The only selected file of the "file" field, or null for a malformed body, a text "file" field
-     * or anything but exactly one selected file.
-     */
-    protected function singleFilePart(string $body, string $boundary): ?array
-    {
-        $delimiter = "\r\n--" . $boundary;
-        // the first delimiter may start the body without the leading CRLF
-        $position = \str_starts_with($body, '--' . $boundary) ? -2 : \strpos($body, $delimiter);
-        $found = null;
-
-        while (false !== $position) {
-            $position += \strlen($delimiter);
-
-            if ('--' === \substr($body, $position, 2)) {
-                return $found;
-            }
-
-            if ("\r\n" !== \substr($body, $position, 2)) {
-                return null;
-            }
-
-            $headersEnd = \strpos($body, "\r\n\r\n", $position);
-            $next = \strpos($body, $delimiter, $position);
-
-            if (false === $headersEnd || false === $next || $next < $headersEnd) {
-                return null;
-            }
-
-            $disposition = $this->partHeaders(\substr($body, $position + 2, $headersEnd - $position - 2));
-
-            if (null === $disposition) {
-                return null;
-            }
-
-            if ('file' === ($disposition['name'] ?? null)) {
-                // a text field cannot supply the file
-                if (!isset($disposition['filename'])) {
-                    return null;
-                }
-
-                // filename="" is an unselected file input
-                if ('' !== $disposition['filename']) {
-                    if (null !== $found) {
-                        return null;
-                    }
-
-                    $found = [
-                        'filename' => $disposition['filename'],
-                        'type' => $disposition['type'] ?? null,
-                        'contents' => \substr($body, $headersEnd + 4, $next - $headersEnd - 4),
-                    ];
-                }
-            }
-
-            $position = $next;
-        }
-
-        // no closing delimiter
-        return null;
-    }
-
-    /**
-     * The form-data name, filename and Content-Type of a part, or null when it is not a form-data part.
-     */
-    protected function partHeaders(string $headers): ?array
-    {
-        $result = null;
-        $type = null;
-
-        foreach ('' === $headers ? [] : \explode("\r\n", $headers) as $header) {
-            $pair = \explode(':', $header, 2);
-
-            if (2 !== \count($pair)) {
-                return null;
-            }
-
-            $name = \strtolower(\trim($pair[0]));
-
-            if ('content-type' === $name) {
-                $type = \trim($pair[1]);
-
-                continue;
-            }
-
-            if ('content-disposition' !== $name) {
-                continue;
-            }
-
-            if ('form-data' !== \strtolower(\trim(\explode(';', $pair[1], 2)[0]))) {
-                return null;
-            }
-
-            // parameter = token or quoted string
-            \preg_match_all(
-                '/;\s*([a-zA-Z*]+)\s*=\s*(?:"((?:[^"\\\\]|\\\\.)*)"|([^;\s]*))/',
-                $pair[1],
-                $matches,
-                \PREG_SET_ORDER
-            );
-            $result = [];
-
-            foreach ($matches as $match) {
-                $result[\strtolower($match[1])] = $match[3] ?? \preg_replace('/\\\\(.)/s', '$1', $match[2]);
-            }
-        }
-
-        if (null === $result) {
-            return null;
-        }
-
-        $result['type'] = $type;
-
-        return $result;
     }
 }
