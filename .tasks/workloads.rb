@@ -2,7 +2,7 @@ module BenchmarkWorkloads
   V1_ROUTES = [['GET', '/'], ['GET', '/user/00000042'], ['POST', '/user']].freeze
   DEEP_STATIC = '/api/v2/organizations/current/projects/active/releases/latest/builds/summary'.freeze
   DEEP_CAPTURE = '/api/v2/organizations/00000042/projects/active/releases/00000007/builds/summary'.freeze
-  CAPTURE_PATTERN = %r{\A/api/v2/organizations/[0-9]{8}/projects/active/releases/[0-9]{8}/builds/summary\z}
+  CAPTURE_PATTERN = %r{\A/api/v2/organizations/[0-9]{8}/projects/active/releases/[0-9]{8}/builds/(summary|history)\z}
   MISSES = ['/missing', DEEP_STATIC.sub('/summary', '/history'), DEEP_CAPTURE.sub('/summary', '/history')].freeze
   ROUTING_ROUTES = ['/', '/user/00000042', DEEP_STATIC, DEEP_CAPTURE, *MISSES].map { |path| ['GET', path] }.freeze
 
@@ -49,20 +49,26 @@ module BenchmarkWorkloads
   end
 
   def self.results_directory(routes)
-    misses = routes.any? { |method, path| method == 'GET' && MISSES.include?(path) }
+    misses = routes.any? do |method, path|
+      method == 'GET' && (MISSES.include?(path) || (CAPTURE_PATTERN.match?(path) && path.end_with?('/history')))
+    end
     misses ? '.routing-results' : '.results'
   end
 
   def self.request(method, uri, root: Dir.pwd, specs: 'v2')
     path = uri.split('?', 2).first
     script = ROUTES_BY_SCRIPT.find do |_, routes|
-      routes.any? { |route_method, route_path| method == route_method && route_path === path }
+      routes.any? do |route_method, route_path|
+        method == route_method && (route_path.is_a?(Regexp) ? route_path.match?(path) : route_path == path)
+      end
     end&.first || 'default.lua'
 
     # The legacy ID workload sends the fixed path as given.
     script = 'default.lua' if specs == 'v1' && script == 'user_id.lua'
 
     options = ['--method', method, '--script', File.join(root, '.load_scripts', script)]
-    { options: options, arguments: [root] }
+    arguments = [root]
+    arguments << File.basename(path) if script == 'deep_capture.lua'
+    { options: options, arguments: arguments }
   end
 end

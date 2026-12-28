@@ -105,7 +105,9 @@ Generate commands with `ROUTES=v2-routing bundle exec rake config`. For v2
 frameworks with `deep_routing: true` (initially `go/nethttp`), this selects
 seven separate GET measurements. Compare the root and shallow ID with the
 deep static and two-capture paths, then compare an early miss (`/missing`)
-with a final-segment miss on each deep path. The fixed paths use `default.lua`.
+with a final-segment miss on each deep path. The two-capture hit and miss
+replay the same sequence of organizations and releases, changing only the last
+segment from `summary` to `history`. The fixed paths use `default.lua`.
 Other implementations keep the two shared measurements.
 
 Run the correctness suite first to verify the expected 404s. The routing
