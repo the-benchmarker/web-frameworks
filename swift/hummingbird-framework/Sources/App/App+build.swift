@@ -124,9 +124,9 @@ func buildRouter() throws -> Router<AppRequestContext> {
             throw HTTPError(.unsupportedMediaType)
         }
         guard mediaType.isType(.multipartForm) else { throw HTTPError(.unsupportedMediaType) }
-        guard let parameter = mediaType.parameter else { throw HTTPError(.unsupportedMediaType) }
-        guard parameter.name == "boundary" else { throw HTTPError(.unsupportedMediaType) }
-        guard parameter.value.isValidBoundary else { throw HTTPError(.unsupportedMediaType) }
+        guard let parameter = mediaType.parameter else { throw HTTPError(.badRequest) }
+        guard parameter.name == "boundary" else { throw HTTPError(.badRequest) }
+        guard parameter.value.count > 0, parameter.value.isValidBoundary else { throw HTTPError(.badRequest) }
         let multipart = StreamingMultipartParserAsyncSequence(boundary: parameter.value, buffer: request.body.map { $0.readableBytesView })
         var multipartIterator = multipart.makeAsyncIterator()
 
