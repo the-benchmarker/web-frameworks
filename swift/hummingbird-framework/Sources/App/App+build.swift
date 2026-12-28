@@ -72,7 +72,7 @@ func buildRouter() throws -> Router<AppRequestContext> {
         let id = try context.parameters.require("id")
         guard let percentDecodedID = id.removingPercentEncoding else { throw HTTPError(.badRequest)}
         guard percentDecodedID.count == 8 else { throw HTTPError(.badRequest)}
-        guard percentDecodedID.first(where: {!$0.isNumber}) == nil else { throw HTTPError(.badRequest)}
+        guard percentDecodedID.first(where: {$0 < "0" || $0 > "9"}) == nil else { throw HTTPError(.badRequest)}
         return try JSONSerializer().serializeResponse(DynamicRouteOutput(id: percentDecodedID))
     }
     // 3. Method dispatch
@@ -95,7 +95,7 @@ func buildRouter() throws -> Router<AppRequestContext> {
         guard let contentType = request.headers[.contentType] else { throw HTTPError(.unsupportedMediaType) }
         guard let slash = contentType.firstIndex(of: "/") else { throw HTTPError(.unsupportedMediaType) }
         let afterSlash = contentType.index(after: slash)
-        guard contentType[afterSlash...] == "/json" || 
+        guard contentType[afterSlash...] == "json" || 
             contentType[afterSlash...].hasSuffix("+json") || 
             contentType == "text/x-json" || 
             contentType[afterSlash...] == "jsonrequest" else { 
@@ -125,7 +125,7 @@ func buildRouter() throws -> Router<AppRequestContext> {
         guard mediaType.isType(.multipartForm) else { throw HTTPError(.unsupportedMediaType) }
         guard let parameter = mediaType.parameter else { throw HTTPError(.unsupportedMediaType) }
         guard parameter.name == "boundary" else { throw HTTPError(.unsupportedMediaType) }
-
+        guard parameter.value.isValidBoundary else { throw HTTPError(.unsupportedMediaType) }
         let multipart = StreamingMultipartParserAsyncSequence(boundary: parameter.value, buffer: request.body.map { $0.readableBytesView })
         var multipartIterator = multipart.makeAsyncIterator()
 
@@ -155,6 +155,9 @@ func buildRouter() throws -> Router<AppRequestContext> {
                             }
                         }
 
+                        let part = try await multipartIterator.next()
+                        guard case .boundary = part else { throw HTTPError(.badRequest) }
+                        
                         let checksum = sha256.finalize().withUnsafeBytes { bytes in
                             bytes.hexDigest()
                         }
@@ -183,5 +186,29 @@ extension JSONSerializer {
             headers: [.contentType: "application/json", .contentLength: String(describing: buffer.readableBytes)], 
             body: .init(byteBuffer: buffer)
         )
+    }
+}
+
+extension String {
+    var isValidBoundary: Bool {
+        self.utf8.first { !$0.isValidBoundaryCharacter } == nil
+    }
+}
+extension UInt8 {
+    var isValidBoundaryCharacter: Bool {
+        switch self {
+        case UInt8(ascii: "A")...UInt8(ascii: "Z"):
+            true
+        case UInt8(ascii: "a")...UInt8(ascii: "z"):
+            true
+        case UInt8(ascii: "0")...UInt8(ascii: "9"):
+            true
+        case UInt8(ascii: "'"), UInt8(ascii: "("), UInt8(ascii: ")"), UInt8(ascii: "+"), UInt8(ascii: "_"), UInt8(ascii: "'"):
+            true
+        case UInt8(ascii: "-"), UInt8(ascii: "."), UInt8(ascii: "/"), UInt8(ascii: ":"), UInt8(ascii: "="), UInt8(ascii: "?"):
+            true
+        default:
+            false
+        }
     }
 }
