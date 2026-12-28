@@ -94,11 +94,12 @@ func buildRouter() throws -> Router<AppRequestContext> {
         // Temporary code until we fix issue with media type parsing
         guard let contentType = request.headers[.contentType] else { throw HTTPError(.unsupportedMediaType) }
         guard let slash = contentType.firstIndex(of: "/") else { throw HTTPError(.unsupportedMediaType) }
-        let afterSlash = contentType.index(after: slash)
-        guard contentType[afterSlash...] == "json" || 
-            contentType[afterSlash...].hasSuffix("+json") || 
+        let subTypeStart = contentType.index(after: slash)
+        let subTypeEnd = contentType[subTypeStart...].firstIndex(of: ";") ?? contentType.endIndex
+        guard contentType[subTypeStart..<subTypeEnd] == "json" || 
+            contentType[subTypeStart..<subTypeEnd].hasSuffix("+json") || 
             contentType == "text/x-json" || 
-            contentType[afterSlash...] == "jsonrequest" else { 
+            contentType[subTypeStart..<subTypeEnd] == "jsonrequest" else { 
                 throw HTTPError(.unsupportedMediaType) 
             }
         /*guard let mediaType = request.headers[.contentType].flatMap({ MediaType(from: $0) }) else {
@@ -118,7 +119,7 @@ func buildRouter() throws -> Router<AppRequestContext> {
         }
     }
     // 6. Multipart upload
-    router.post("/upload") { request, _ in
+    router.post("/upload") { request, context in
         guard let mediaType = request.headers[.contentType].flatMap({ MediaType(from: $0) }) else {
             throw HTTPError(.unsupportedMediaType)
         }
@@ -140,7 +141,8 @@ func buildRouter() throws -> Router<AppRequestContext> {
                         var lastByte: UInt8?
                         var sha256 = SHA256()
                         while let part = try await multipartIterator.next() {
-                            if case .bodyChunk(let chunk) = part {
+                            switch part {
+                            case .bodyChunk(let chunk):
                                 if firstByte == nil {
                                     firstByte = chunk.first
                                 }
@@ -150,19 +152,18 @@ func buildRouter() throws -> Router<AppRequestContext> {
                                 chunk.withBytes { bytes in
                                     sha256.update(bytes: bytes)
                                 }
-                            } else {
-                                break
+                            case .boundary:
+                                let checksum = sha256.finalize().withUnsafeBytes { bytes in
+                                    bytes.hexDigest()
+                                }
+                                let output = MultipartUploadOutput(firstByte: firstByte, lastByte: lastByte, checksum: checksum)
+                                return try JSONSerializer().serializeResponse(output)
+
+                            case .headerFields:
+                                throw HTTPError(.badRequest)
                             }
                         }
-
-                        let part = try await multipartIterator.next()
-                        guard case .boundary = part else { throw HTTPError(.badRequest) }
-                        
-                        let checksum = sha256.finalize().withUnsafeBytes { bytes in
-                            bytes.hexDigest()
-                        }
-                        let output = MultipartUploadOutput(firstByte: firstByte, lastByte: lastByte, checksum: checksum)
-                        return try JSONSerializer().serializeResponse(output)
+                        throw HTTPError(.badRequest)
                     }
                 }
             }
@@ -194,6 +195,7 @@ extension String {
         self.utf8.first { !$0.isValidBoundaryCharacter } == nil
     }
 }
+
 extension UInt8 {
     var isValidBoundaryCharacter: Bool {
         switch self {
