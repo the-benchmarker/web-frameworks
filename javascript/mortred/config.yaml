@@ -1,0 +1,8 @@
+specs: v2
+
+framework:
+  github: eyszu/mortred
+  version: 1.0
+
+  engines:
+    - bun
