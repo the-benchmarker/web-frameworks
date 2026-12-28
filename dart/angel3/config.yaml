@@ -1,4 +1,4 @@
 framework:
   github: dart-backend/angel
   website: angel3-framework.web.app
-  version: 10.5
+  version: 10.6

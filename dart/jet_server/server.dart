@@ -2,19 +2,17 @@ import 'dart:convert';
 import 'dart:io' show ContentType, HttpDate, HttpException, Platform;
 import 'dart:typed_data';
 
-import 'routing.dart' as benchmark;
-import 'cluster.dart';
-
+import 'package:benchmark/benchmark.dart' as benchmark;
+import 'package:benchmark/cluster.dart';
 import 'package:jet_server/jet_server.dart';
 
-import 'io_server.dart' show serveDartIo;
 import 'multipart.dart';
 
-Future<void> main() => runWorkers(startServer);
+Future<void> main() =>
+    Platform.isLinux ? runWorkers(startServer) : startServer();
 
-Future<void> startServer() => Platform.isLinux
-    ? JetServer(handler: handleRequest, port: 3000, reusePort: true).serve()
-    : serveDartIo(handleRequest);
+Future<void> startServer() =>
+    JetServer(handler: handleRequest, port: 3000).serve();
 
 Uint8List handleRequest(HttpRequest request) {
   final response = request.response;
@@ -24,9 +22,7 @@ Uint8List handleRequest(HttpRequest request) {
     return switch ((method, uri.pathSegments)) {
       ('GET', []) || ('POST', ['user']) => response.ok,
       ('GET', ['user', final id]) => response.json(benchmark.user(id)),
-      ('GET', ['serialization']) => response.json(
-        benchmark.serialize(uri.queryParametersAll),
-      ),
+      ('GET', ['serialization']) => response.json(benchmark.serialize(uri)),
       ('POST', ['deserialization']) => deserialize(request, uri),
       ('POST', ['upload']) => upload(request),
       _ => response.notFound,
@@ -60,7 +56,7 @@ Uint8List upload(HttpRequest request) {
 
   final file = uploadedFile(request.body, boundary!, 'file');
   if (file == null) return request.response.badRequest;
-  return request.response.json(benchmark.uploadBytes(file));
+  return request.response.json(benchmark.Upload.fromBytes(file));
 }
 
 extension on HttpRequest {

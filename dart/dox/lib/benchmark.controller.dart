@@ -17,8 +17,8 @@ class BenchmarkController {
   String createUser(DoxRequest req) => '';
 
   List<SeedView> serialization(DoxRequest req, SerializationQuery query) {
-    // the DTO also takes a repeated `seed`, `seed[]` and other parameters
-    Map<String, List<String>> all = req.uri.queryParametersAll;
+    // The DTO validates the value. Check for extra or repeated keys as well.
+    final all = req.uri.queryParametersAll;
     if (all.length != 1 || all['seed']?.length != 1) {
       throw BadRequestException();
     }
@@ -30,7 +30,6 @@ class BenchmarkController {
     return _service.sumIds(body.items);
   }
 
-  Future<UploadView> upload(DoxRequest req) {
-    return _service.inspect(_uploads.read(req));
-  }
+  Future<UploadView> upload(DoxRequest req) =>
+      _service.inspect(_uploads.read(req));
 }

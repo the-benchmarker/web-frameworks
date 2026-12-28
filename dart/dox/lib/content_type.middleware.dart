@@ -1,34 +1,31 @@
+import 'dart:io' show HttpStatus;
+
+import 'package:benchmark/benchmark.dart' as benchmark;
 import 'package:dox_core/dox_core.dart';
 
-/// Answers 415 when the media type of the body does not match.
 class ContentTypeMiddleware implements IDoxMiddleware {
-  ContentTypeMiddleware.json() : _allowed = _json;
-
+  ContentTypeMiddleware.json() : _accepts = benchmark.isJson;
   ContentTypeMiddleware.multipart()
-    : _allowed = RegExp(r'^multipart/form-data$');
+    : _accepts = ((type) => type == 'multipart/form-data');
 
-  static final RegExp _json = RegExp(
-    r'^(application/json|text/x-json|application/jsonrequest|[^/]+/.+\+json)$',
-  );
-
-  final RegExp _allowed;
-
-  /// Dox reads a multipart body before the middleware. A malformed one on a
-  /// JSON route must be a 415 too, not a 400.
-  static DoxResponse? renderNotJson(Object error, DoxRequest req) {
-    if (error is! BadRequestException ||
-        _json.hasMatch(req.contentType?.mimeType ?? '')) {
-      return null;
-    }
-    return DoxResponse(UnsupportedMediaTypeException().toResponse())
-        .statusCode(415);
-  }
+  final bool Function(String?) _accepts;
 
   @override
-  dynamic handle(covariant DoxRequest req) {
-    if (!_allowed.hasMatch(req.contentType?.mimeType ?? '')) {
+  DoxRequest handle(covariant DoxRequest req) {
+    if (!_accepts(req.contentType?.mimeType)) {
       throw UnsupportedMediaTypeException();
     }
     return req;
+  }
+
+  // Dox parses multipart before middleware runs. The JSON route must still
+  // answer 415 if that parser rejects a malformed multipart request.
+  static DoxResponse? renderNotJson(Object error, DoxRequest req) {
+    if (error is! BadRequestException ||
+        benchmark.isJson(req.contentType?.mimeType)) {
+      return null;
+    }
+    return DoxResponse(UnsupportedMediaTypeException().toResponse())
+        .statusCode(HttpStatus.unsupportedMediaType);
   }
 }

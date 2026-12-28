@@ -1,8 +1,11 @@
 name: stream_app
+publish_to: none
 
 environment:
-  sdk: "^3.14.0"
+  sdk: ^3.14.0
 
 dependencies:
-  crypto: ^3.0.6
-  stream: ^5.2.2
+  benchmark:
+    path: ../benchmark
+  mime: ^2.1.0
+  stream: ">=5.2.2 <5.3.0"

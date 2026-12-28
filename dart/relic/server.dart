@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'routing.dart' as benchmark;
-import 'cluster.dart';
+import 'package:benchmark/benchmark.dart' as benchmark;
+import 'package:benchmark/cluster.dart';
 import 'package:relic/relic.dart';
 import 'package:relic_native/relic_native.dart';
 
@@ -11,9 +11,9 @@ Future<void> main() => runWorkers(startServer);
 
 Future<void> startServer() async {
   final app = RelicApp()
-    ..get('/', index)
+    ..get('/', (_) => Response.ok())
     ..get('/user/:id', getUser)
-    ..post('/user', createUser)
+    ..post('/user', (_) => Response.ok())
     ..get('/serialization', serialize)
     ..post('/deserialization', deserialize)
     ..post('/upload', upload);
@@ -32,15 +32,11 @@ Future<void> startServer() async {
   );
 }
 
-Response index(Request _) => Response.ok();
-
 Response getUser(Request request) =>
     _json(benchmark.user(request.rawPathParameters[#id]!));
 
-Response createUser(Request _) => Response.ok();
-
 Response serialize(Request request) =>
-    _json(benchmark.serialize(request.target.queryParametersAll));
+    _json(benchmark.serializeQuery(request.target.queryParametersAll));
 
 Future<Response> deserialize(Request request) async {
   final type = request.headers.contentType?.mimeType;
@@ -66,13 +62,13 @@ Future<Response> upload(Request request) async {
     return Response.badRequest();
   }
 
-  Map<String, Object?>? result;
+  benchmark.Upload? result;
   try {
     await for (final part in request.multipart()) {
       switch (part) {
         case MultipartFilePart(name: 'file', hasEmptyFilename: false):
           if (result != null) return Response.badRequest();
-          result = await benchmark.upload(part.body.read());
+          result = await benchmark.Upload.fromStream(part.body.read());
         case MultipartFieldPart(name: 'file') || MultipartOtherPart():
           return Response.badRequest();
         default:

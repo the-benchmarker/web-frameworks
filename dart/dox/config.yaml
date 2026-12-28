@@ -10,3 +10,5 @@ framework:
   version: 3.3
   engines:
     - dox
+  bootstrap:
+    - dart run build_runner build

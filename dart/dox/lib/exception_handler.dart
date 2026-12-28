@@ -2,8 +2,7 @@ import 'dart:io';
 
 import 'package:dox_core/dox_core.dart';
 
-/// The contract wants 400 for input that is not valid. Dox sends 422 for a
-/// DTO, and 500 for a `Content-Type` header that can not be parsed.
+/// Map DTO validation and malformed Content-Type errors to HTTP 400.
 class AppExceptionHandler extends ExceptionHandler {
   const AppExceptionHandler();
 

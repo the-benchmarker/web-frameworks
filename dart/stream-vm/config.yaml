@@ -1,3 +1,6 @@
 framework:
   github: rikulo/stream
   version: 5.2
+  source: stream
+  engines:
+    - vm

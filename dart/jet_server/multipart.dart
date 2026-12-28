@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
-import 'routing.dart' as benchmark;
-
+import 'package:benchmark/benchmark.dart' as benchmark;
 import 'package:jet_server/jet_server.dart' show findHeadersEnd;
 
 final _fold = RegExp(r'\r\n(?=[ \t])');

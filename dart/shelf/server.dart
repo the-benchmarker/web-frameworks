@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'routing.dart' as benchmark;
-import 'cluster.dart';
+import 'package:benchmark/benchmark.dart' as benchmark;
+import 'package:benchmark/cluster.dart';
 import 'package:mime/mime.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
@@ -13,32 +13,34 @@ Future<void> main() => runWorkers(startServer);
 
 Future<void> startServer() async {
   final app = Router()
-    ..get('/', index)
+    ..get('/', (_) => Response.ok(null))
     ..get('/user/<id>', getUser)
-    ..post('/user', createUser)
+    ..post('/user', (_) => Response.ok(null))
     ..get('/serialization', serialize)
     ..post('/deserialization', deserialize)
     ..post('/upload', upload);
 
-  await shelf_io.serve(app, '0.0.0.0', 3000, shared: true);
+  await shelf_io.serve(
+    app,
+    '0.0.0.0',
+    3000,
+    shared: true,
+    poweredByHeader: null,
+  );
 }
-
-Response index(Request _) => Response.ok('');
 
 Response getUser(Request _, String id) => _json(benchmark.user(id));
 
-Response createUser(Request _) => Response.ok('');
-
 Response serialize(Request request) =>
-    _json(benchmark.serialize(request.requestedUri.queryParametersAll));
+    _json(benchmark.serialize(request.requestedUri));
 
 Future<Response> deserialize(Request request) async {
-  if (!benchmark.isJson(request.mimeType)) {
-    return Response(HttpStatus.unsupportedMediaType);
-  }
-  if (request.requestedUri.query.isNotEmpty) return Response.badRequest();
-
   try {
+    if (!benchmark.isJson(request.mimeType)) {
+      return Response(HttpStatus.unsupportedMediaType);
+    }
+    if (request.requestedUri.query.isNotEmpty) return Response.badRequest();
+
     final data = jsonDecode(await request.readAsString());
     return _json(benchmark.deserialize(data));
   } on FormatException {
@@ -56,7 +58,7 @@ Future<Response> upload(Request request) async {
       return Response.badRequest();
     }
 
-    // formData filters out invalid dispositions. Validate every part instead.
+    // form.formData filters out invalid dispositions before validation.
     return _json(await benchmark.uploadForm(form.parts));
   } on MimeMultipartException {
     return Response.badRequest();

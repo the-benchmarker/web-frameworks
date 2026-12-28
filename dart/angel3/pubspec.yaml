@@ -1,10 +1,11 @@
 name: angel3_app
+publish_to: none
 
 environment:
-  sdk: ">=3.14.0 <3.15.0"
+  sdk: ^3.14.0
 
 dependencies:
-  mime: any
-  crypto: any
-  angel3_framework: ">=10.5.0 <10.6.0"
-  logging: any
+  angel3_framework: ">=10.6.0 <10.7.0"
+  benchmark:
+    path: ../benchmark
+  logging: ^1.3.0

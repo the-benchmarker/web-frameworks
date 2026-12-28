@@ -1,3 +1,4 @@
+import 'package:benchmark/benchmark.dart' as benchmark;
 import 'package:dox_core/dox_core.dart';
 
 part 'benchmark.dto.g.dart';
@@ -16,8 +17,8 @@ class SerializationQuery {
 /// The body of `POST /deserialization`.
 @Dto()
 class ItemList {
-  @MinItems(100)
-  @MaxItems(100)
+  @MinItems(benchmark.itemCount)
+  @MaxItems(benchmark.itemCount)
   final List<Item> items;
 
   const ItemList({required this.items});
@@ -28,7 +29,7 @@ class ItemList {
 @Dto()
 class Item {
   @Min(0)
-  @Max(1000000)
+  @Max(benchmark.maxItemId)
   final int id;
 
   const Item({required this.id});

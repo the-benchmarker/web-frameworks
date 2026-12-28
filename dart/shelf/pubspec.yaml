@@ -1,11 +1,13 @@
 name: shelf_app
+publish_to: none
 
 environment:
-  sdk: ">=3.14.0 <3.15.0"
+  sdk: ^3.14.0
 
 dependencies:
-  crypto: any
-  mime: any
+  benchmark:
+    path: ../benchmark
+  mime: ^2.1.0
   shelf: ">=1.4.3 <1.5.0"
-  shelf_multipart: ">=2.0.2 <2.1.0"
-  shelf_router: ">=1.1.5 <1.2.0"
+  shelf_multipart: ^2.0.2
+  shelf_router: ^1.1.5

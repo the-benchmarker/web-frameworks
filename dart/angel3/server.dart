@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:angel3_framework/angel3_framework.dart';
 import 'package:angel3_framework/http.dart';
-import 'routing.dart' as benchmark;
-import 'cluster.dart';
+import 'package:benchmark/benchmark.dart' as benchmark;
+import 'package:benchmark/cluster.dart';
 import 'package:logging/logging.dart';
-import 'contract.dart';
 
 Future<void> main() => runWorkers(startServer);
 
@@ -15,9 +15,9 @@ Future<void> startServer() async {
     logger: Logger.detached('angel'),
   );
   app
-    ..get('/', index)
+    ..get('/', empty)
     ..get('/user/:id', getUser)
-    ..post('/user', createUser)
+    ..post('/user', empty)
     ..get('/serialization', serialize)
     ..post('/deserialization', deserialize)
     ..post('/upload', upload);
@@ -29,15 +29,13 @@ Future<void> startServer() async {
   ).startServer(InternetAddress.anyIPv4, 3000);
 }
 
-void index(RequestContext req, ResponseContext res) {}
+void empty(RequestContext _, ResponseContext _) {}
 
 Future<void> getUser(RequestContext req, ResponseContext res) =>
     _json(res, benchmark.user(req.params['id']));
 
-void createUser(RequestContext req, ResponseContext res) {}
-
 Future<void> serialize(RequestContext req, ResponseContext res) =>
-    _json(res, benchmark.serialize(req.uri!.queryParametersAll));
+    _json(res, benchmark.serialize(req.uri!));
 
 Future<void> deserialize(RequestContext req, ResponseContext res) async {
   if (!benchmark.isJson(req.headers?.contentType?.mimeType)) {
@@ -50,7 +48,7 @@ Future<void> deserialize(RequestContext req, ResponseContext res) async {
   }
 
   try {
-    final data = jsonDecode(await utf8.decoder.bind(req.body!).join());
+    final data = await json.fuse(utf8).decoder.bind(req.body!).single;
     await _json(res, benchmark.deserialize(data));
   } on FormatException {
     res.statusCode = HttpStatus.badRequest;
@@ -69,21 +67,18 @@ Future<void> upload(RequestContext req, ResponseContext res) async {
   }
 
   await req.parseBody();
-  final files = req.uploadedFiles!;
-  final file = files
+  final file = req.uploadedFiles!
       .where((part) => part.name == 'file' && part.filename != '')
       .singleOrNull;
   if (file == null ||
       file.filename == null ||
-      req.bodyFieldsAll.containsKey('file') ||
-      files.any(
-        (part) => !benchmark.validDisposition(part.formData.contentDisposition),
-      )) {
+      req.bodyFieldsAll.containsKey('file')) {
     res.statusCode = HttpStatus.badRequest;
     return;
   }
 
-  await res.json(await benchmark.upload(file.data));
+  final upload = await benchmark.Upload.fromStream(file.data);
+  await res.json(upload.toJson());
 }
 
 Future<void> _json(ResponseContext res, Object? data) async {
