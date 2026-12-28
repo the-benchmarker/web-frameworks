@@ -76,16 +76,16 @@ func buildRouter() throws -> Router<AppRequestContext> {
         return try JSONSerializer().serializeResponse(DynamicRouteOutput(id: percentDecodedID))
     }
     // 3. Method dispatch
-    router.post("/") { _, _ in
+    router.post("/user") { _, _ in
         return Response(status: .ok)
     }
     // 4. JSON Serialization
     router.get("/serialization") { request, _ in
-        let seeds = request.uri.queryParameters.getAll("seed")
-        guard seeds.count == 1 else { throw HTTPError(.badRequest) }
-        let seed = seeds.first!
+        let queryParameters = request.uri.queryParameters
+        guard queryParameters.count == 1 else { throw HTTPError(.badRequest) }
+        let seed = try queryParameters.require("seed")
         guard seed.count == 8 else { throw HTTPError(.badRequest) }
-        guard seed.first(where: {!$0.isLetter}) == nil else { throw HTTPError(.badRequest)}
+        guard seed.first(where:  {$0 < "a" || $0 > "z"}) == nil else { throw HTTPError(.badRequest)}
         let array = Array(repeating: JSONSerializationOutput(seed: seed), count: 100)
         return try JSONSerializer().serializeResponse(array)
     }
@@ -94,8 +94,13 @@ func buildRouter() throws -> Router<AppRequestContext> {
         // Temporary code until we fix issue with media type parsing
         guard let contentType = request.headers[.contentType] else { throw HTTPError(.unsupportedMediaType) }
         guard let slash = contentType.firstIndex(of: "/") else { throw HTTPError(.unsupportedMediaType) }
-        guard contentType[..<slash] == "application" else { throw HTTPError(.unsupportedMediaType) }
-        guard contentType[slash...].contains("json") else { throw HTTPError(.unsupportedMediaType) }
+        let afterSlash = contentType.index(after: slash)
+        guard contentType[afterSlash...] == "/json" || 
+            contentType[afterSlash...].hasSuffix("+json") || 
+            contentType == "text/x-json" || 
+            contentType[afterSlash...] == "jsonrequest" else { 
+                throw HTTPError(.unsupportedMediaType) 
+            }
         /*guard let mediaType = request.headers[.contentType].flatMap({ MediaType(from: $0) }) else {
             throw HTTPError(.unsupportedMediaType)
         }
@@ -124,54 +129,44 @@ func buildRouter() throws -> Router<AppRequestContext> {
         let multipart = StreamingMultipartParserAsyncSequence(boundary: parameter.value, buffer: request.body.map { $0.readableBytesView })
         var multipartIterator = multipart.makeAsyncIterator()
 
-        var sha256 = SHA256()
-        var readingFile = false
-        var firstByte: UInt8? = nil
-        var lastByte: UInt8? = nil
-
         do {
             while let part = try await multipartIterator.next() {
-                switch part {
-                case .headerFields(let headers):
+                if case .headerFields(let headers) = part {
                     guard let contentDisposition = try? headers[.contentDisposition].map({ try ContentDisposition(from: $0) }) else {
                         throw HTTPError(.badRequest)
                     }
                     if contentDisposition.name == "file", contentDisposition.dispositionType == .formData {
-                        readingFile = true
-                    }
-                case .bodyChunk(let chunk):
-                    if readingFile == true {
-                        if firstByte == nil {
-                            firstByte = chunk.first
+                        var firstByte: UInt8?
+                        var lastByte: UInt8?
+                        var sha256 = SHA256()
+                        while let part = try await multipartIterator.next() {
+                            if case .bodyChunk(let chunk) = part {
+                                if firstByte == nil {
+                                    firstByte = chunk.first
+                                }
+                                if let last = chunk.last {
+                                    lastByte = last
+                                }
+                                chunk.withBytes { bytes in
+                                    sha256.update(bytes: bytes)
+                                }
+                            } else {
+                                break
+                            }
                         }
-                        if let last = chunk.last {
-                            lastByte = last
+
+                        let checksum = sha256.finalize().withUnsafeBytes { bytes in
+                            bytes.hexDigest()
                         }
-                        chunk.withBytes { bytes in
-                            sha256.update(bytes: bytes)
-                        }
-                    }
-                case .boundary(let end):
-                    if end {
-                        readingFile = false
+                        let output = MultipartUploadOutput(firstByte: firstByte, lastByte: lastByte, checksum: checksum)
+                        return try JSONSerializer().serializeResponse(output)
                     }
                 }
             }
         } catch {
             throw HTTPError(.badRequest)
         }
-        if let firstByte, let lastByte {
-            let checksum = sha256.finalize().withBytes { bytes in
-                bytes.withUnsafeBytes { bytes in
-                    bytes.hexDigest()
-                }
-            }
-            let output = MultipartUploadOutput(firstByte: firstByte, lastByte: lastByte, checksum: checksum)
-            return try JSONSerializer().serializeResponse(output)
-        } else {
-            let output = MultipartUploadOutput(firstByte: nil, lastByte: nil, checksum: "")
-            return try JSONSerializer().serializeResponse(output)
-        }
+        throw HTTPError(.badRequest)
     }
     return router
 }
