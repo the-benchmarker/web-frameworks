@@ -1,2 +1,2 @@
-requires 'Mojolicious', '== 9.56';
+requires 'Mojolicious', '== 9.57';
 requires 'EV', '== 4.37';
