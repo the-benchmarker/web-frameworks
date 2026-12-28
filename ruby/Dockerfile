@@ -2,7 +2,7 @@
 FROM ruby:{{{.}}}-slim
 {{/language.version}}
 {{^language.version}}
-FROM ruby:4.0-slim
+FROM ruby:4.1-slim
 {{/language.version}}
 
 WORKDIR /usr/src/app
