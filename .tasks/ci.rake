@@ -1,4 +1,5 @@
 require 'json'
+require 'yaml'
 
 def changed_files
   JSON.parse(ENV.fetch('FILES'))
@@ -29,6 +30,18 @@ def all_frameworks(language)
   end.sort
 end
 
+def frameworks_in_context(language, files)
+  frameworks = all_frameworks(language)
+  changed = files.map { |path| path.split(File::SEPARATOR, 3)[1] }.uniq
+  # Files outside a framework directory can be shared by every build.
+  return frameworks unless (changed - frameworks).empty?
+
+  frameworks.select do |framework|
+    config = File.join(language, framework, 'config.yaml')
+    changed.include?(framework) || changed.include?(YAML.safe_load_file(config).dig('framework', 'source'))
+  end
+end
+
 def selected_languages
   files = changed_files
   return all_languages if files.intersect?(%w[data.json data.min.json])
@@ -50,6 +63,11 @@ def selected_frameworks(language)
 
   return all_frameworks(language) if language_files.any? do |path|
     language_shared_file?(path, language)
+  end
+
+  config = File.join(language, 'config.yaml')
+  if File.file?(config) && YAML.safe_load_file(config).dig('language', 'build_context') == 'language'
+    return frameworks_in_context(language, language_files)
   end
 
   language_files.filter_map do |path|

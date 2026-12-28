@@ -103,11 +103,10 @@ from the route parameters; query parameters cannot replace it.
 each containing only `{"seed":"abcdefgh"}`. Build and serialize the array on
 every request; no fixture is needed.
 
-Accept exactly one query parameter named `seed`, containing exactly eight
-lowercase ASCII letters. Missing, invalid, array/object, repeated, or extra
-query parameters return `400`. Check for repeated names before the framework
-collapses them into a single value, including percent-encoded names such as
-`seed=abcdefgh&%73eed=zzzzzzzz`.
+Accept one query parameter named `seed`, containing exactly eight lowercase
+ASCII letters. Missing, invalid, array/object, or extra query parameters return
+`400`. A repeated `seed` is handled the way the framework handles repeated
+names: do not parse the raw query string only to detect it.
 
 ## 5. JSON deserialization
 
@@ -143,22 +142,29 @@ also returns `400`. No seed is required or accepted in the query.
 
 `POST /upload` accepts `Content-Type: multipart/form-data; boundary=...`.
 A missing or unsupported media type returns `415`. A multipart media type
-with a missing or invalid boundary, or a malformed multipart body, returns `400`.
+with a missing or invalid boundary, or a malformed multipart body that holds no
+complete file, returns `400`.
 Check the media type before parsing the body; an unsupported media type still
 returns `415` when its body is malformed.
 Accept different valid boundaries; do not hard-code the fixture's boundary.
 
-Require exactly one part named `file`, and it must be an uploaded file.
-Read it through the framework's normal uploaded-file API. Other form fields
-may be ignored; no seed is required. A query parameter or text field cannot
-supply the file. Missing or repeated `file` parts return `400`; do not silently
-select the first or last repeated part. The uploaded filename and file media
-type may differ from those of the fixture.
+Require an uploaded file named `file`, and read it through the framework's
+normal uploaded-file API. Other form fields may be ignored; no seed is required.
+A query parameter or text field cannot supply the file. A missing file returns
+`400`. The uploaded filename and file media type may differ from those of the
+fixture.
 
-Parts with `filename=""` represent unselected file inputs and may be ignored,
-including when counting repeated `file` parts. If no uploaded file remains,
-return `400`. A zero-byte file with a nonempty filename is an uploaded file
-and must be accepted.
+Parts with `filename=""` represent unselected file inputs. If no file is
+selected, return `400`. A zero-byte file with a nonempty filename is an uploaded
+file and must be accepted.
+
+These cases are handled the way the framework handles them, and the
+specifications do not test them. Do not write a multipart parser only to detect
+them:
+
+- more than one part named `file`, including a text field or an unselected input
+  next to the uploaded file;
+- an incomplete part after a complete file.
 
 Read the first and last file bytes as unsigned integers from `0` to `255` and
 compute a lowercase SHA-256 digest of every uploaded byte. Hash only the file

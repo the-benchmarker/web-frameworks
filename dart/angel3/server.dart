@@ -1,29 +1,84 @@
 import 'dart:io';
-import 'dart:isolate';
+
 import 'package:angel3_framework/angel3_framework.dart';
 import 'package:angel3_framework/http.dart';
+import 'package:benchmark/benchmark.dart' as benchmark;
+import 'package:benchmark/cluster.dart';
 import 'package:logging/logging.dart';
-import 'contract.dart';
 
-Future<void> handle(RequestContext req, ResponseContext res, String route, [String id = '']) async {
-  final r = evaluate(route, id: id, uri: req.uri, type: req.headers?.value('content-type'),
-      body: route == 'deserialize' || route == 'upload' ? await readBody(req.body) : const []);
-  res.statusCode = r.status;
-  if (r.type != null) res.headers['content-type'] = r.type!;
-  await res.addStream(Stream.value(r.body));
-  await res.close();
+Future<void> main() => runWorkers(startServer);
+
+Future<void> startServer() async {
+  final app = Angel(
+    environment: const AngelEnvironment('production'),
+    logger: Logger.detached('angel'),
+  );
+  app
+    ..get('/', empty)
+    ..get('/user/:id', getUser)
+    ..post('/user', empty)
+    ..get('/serialization', serialize)
+    ..post('/deserialization', deserialize)
+    ..post('/upload', upload);
+
+  await AngelHttp.custom(
+    app,
+    startShared,
+    useZone: false,
+  ).startServer(InternetAddress.anyIPv4, 3000);
 }
-Future<void> runServer([Object? _]) async {
-  final app = Angel(environment: const AngelEnvironment('production'), logger: Logger.detached('angel'));
-  app.get('/', (req, res) => handle(req, res, 'empty'));
-  app.get('/user/:id', (req, res) => handle(req, res, 'user', req.params['id'].toString()));
-  app.post('/user', (req, res) => handle(req, res, 'empty'));
-  app.get('/serialization', (req, res) => handle(req, res, 'serialize'));
-  app.post('/deserialization', (req, res) => handle(req, res, 'deserialize'));
-  app.post('/upload', (req, res) => handle(req, res, 'upload'));
-  await AngelHttp.custom(app, startShared, useZone: false).startServer(InternetAddress.anyIPv4, 3000);
+
+void empty(RequestContext _, ResponseContext _) {}
+
+Future<void> getUser(RequestContext req, ResponseContext res) =>
+    _json(res, benchmark.user(req.params['id']));
+
+Future<void> serialize(RequestContext req, ResponseContext res) =>
+    _json(res, benchmark.serialize(req.uri!));
+
+Future<void> deserialize(RequestContext req, ResponseContext res) async {
+  if (!benchmark.isJson(req.headers?.contentType?.mimeType)) {
+    res.statusCode = HttpStatus.unsupportedMediaType;
+    return;
+  }
+  if (req.uri!.query.isNotEmpty) {
+    res.statusCode = HttpStatus.badRequest;
+    return;
+  }
+
+  await _json(res, await benchmark.deserializeStream(req.body!));
 }
-Future<void> main() async {
-  for (int i = Platform.numberOfProcessors - 1; i > 0; i--) { await Isolate.spawn(runServer, null); }
-  await runServer();
+
+Future<void> upload(RequestContext req, ResponseContext res) async {
+  final type = req.headers?.contentType;
+  if (type == null || type.mimeType != 'multipart/form-data') {
+    res.statusCode = HttpStatus.unsupportedMediaType;
+    return;
+  }
+  if (!benchmark.validBoundary(type.parameters['boundary'])) {
+    res.statusCode = HttpStatus.badRequest;
+    return;
+  }
+
+  await req.parseBody();
+  final file = req.uploadedFiles!
+      .where((part) => part.name == 'file' && part.filename != '')
+      .singleOrNull;
+  if (file == null ||
+      file.filename == null ||
+      req.bodyFieldsAll.containsKey('file')) {
+    res.statusCode = HttpStatus.badRequest;
+    return;
+  }
+
+  final upload = await benchmark.Upload.fromStream(file.data);
+  await res.json(upload.toJson());
+}
+
+Future<void> _json(ResponseContext res, Object? data) async {
+  if (data == null) {
+    res.statusCode = HttpStatus.badRequest;
+    return;
+  }
+  await res.json(data);
 }
