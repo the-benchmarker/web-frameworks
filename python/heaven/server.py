@@ -16,7 +16,7 @@ import logging
 logging.disable(logging.CRITICAL)
 
 from heaven import Router
-from v2 import (
+from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
     media_type, serialization_response, validate_boundary,
     validate_deserialization, validate_user_id,
@@ -83,8 +83,14 @@ async def upload(req, res, ctx):
         res.status = 400
         res.body = ""
         return
-    # Heaven parses multipart natively via req.form.
-    form = await req.form
+    # Heaven parses multipart natively via req.form; malformed bodies raise,
+    # which the contract maps to 400 rather than a 500.
+    try:
+        form = await req.form
+    except Exception:
+        res.status = 400
+        res.body = ""
+        return
     f = form.get("file") if form else None
     # File uploads are heaven.form.File objects; plain fields are strings.
     if f is None or not hasattr(f, "filename") or not f.filename:

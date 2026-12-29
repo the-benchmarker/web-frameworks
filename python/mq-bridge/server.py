@@ -153,7 +153,13 @@ def upload(message: Message, content_type: str) -> Message:
     if media_type != b"multipart/form-data":
         raise HttpError(415)
     boundary = options.get(b"boundary")
-    if not boundary:
+    # RFC 2046 bchars: 1-70 characters, not ending in a space; '@' and other
+    # invalid characters must be rejected with 400.
+    if (
+        not boundary
+        or not re.fullmatch(rb"[0-9A-Za-z'()+_,./:=? -]{1,70}", boundary)
+        or boundary.endswith(b" ")
+    ):
         raise HttpError(400)
     files = uploaded_files(message.payload, boundary)
     if len(files) != 1:

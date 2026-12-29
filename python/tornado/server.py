@@ -7,7 +7,7 @@ import tornado.httpserver
 import tornado.ioloop
 import tornado.web
 
-from v2 import (
+from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
     media_type, serialization_response, validate_boundary,
     validate_deserialization, validate_user_id,
@@ -106,7 +106,9 @@ def main() -> None:
     )
     server = tornado.httpserver.HTTPServer(app)
     server.bind(3000)
-    server.start(0)
+    # start(1) runs in the current process without forking (Windows-compatible).
+    # start(0) would fork cpu_count() workers, which fails on Windows.
+    server.start(1)
     tornado.ioloop.IOLoop.current().start()
 
 if __name__ == "__main__":

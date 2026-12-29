@@ -1,73 +1,72 @@
 """Serve the six v2 benchmark routes with Index.py."""
-import logging, sys
+import logging
 
 logging.disable(logging.CRITICAL)
 
-from indexpy import Index, request, response
-from v2 import (
-    compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
+from indexpy import Index, JSONResponse, HttpResponse, request
+
+from benchmark import (
+    compute_upload, is_json_media_type, is_multipart_form_data,
     media_type, parse_serialization_query, validate_boundary,
     validate_deserialization, validate_user_id,
 )
 
 app = Index()
 
-@app.router.http("/", methods=["GET"])
-async def homepage():
-    return ""
 
-@app.router.http("/user/{user_id}", methods=["GET"])
+@app.router.get("/")
+async def homepage():
+    return HttpResponse(200)
+
+
+@app.router.get("/user/{user_id}")
 async def user():
     result = validate_user_id(request.path_params["user_id"])
     if result is None:
-        response.status_code = 400
-        return ""
-    response.headers["Content-Type"] = "application/json"
-    return json_dumps(result).decode()
+        return HttpResponse(400)
+    return JSONResponse(result)
 
-@app.router.http("/user", methods=["POST"])
+
+@app.router.post("/user")
 async def userinfo():
-    return ""
+    return HttpResponse(200)
 
-@app.router.http("/serialization", methods=["GET"])
+
+@app.router.get("/serialization")
 async def serialization():
     result = parse_serialization_query(request.query_params)
     if result is None:
-        response.status_code = 400
-        return ""
-    response.headers["Content-Type"] = "application/json"
-    return json_dumps(result).decode()
+        return HttpResponse(400)
+    return JSONResponse(result)
 
-@app.router.http("/deserialization", methods=["POST"])
+
+@app.router.post("/deserialization")
 async def deserialization():
-    mt = media_type(request.headers.get("Content-Type"))
+    mt = media_type(request.headers.get("content-type", ""))
     if not is_json_media_type(mt):
-        response.status_code = 415
-        return ""
+        return HttpResponse(415)
     if request.query_params:
-        response.status_code = 400
-        return ""
-    result = validate_deserialization(await request.body())
+        return HttpResponse(400)
+    result = validate_deserialization(await request.body)
     if result is None:
-        response.status_code = 400
-        return ""
-    response.headers["Content-Type"] = "application/json"
-    return json_dumps(result).decode()
+        return HttpResponse(400)
+    return JSONResponse(result)
 
-@app.router.http("/upload", methods=["POST"])
+
+@app.router.post("/upload")
 async def upload():
-    ct = request.headers.get("Content-Type", "")
+    ct = request.headers.get("content-type", "")
     if not is_multipart_form_data(media_type(ct)):
-        response.status_code = 415
-        return ""
+        return HttpResponse(415)
     if validate_boundary(ct) is None:
-        response.status_code = 400
-        return ""
-    form = await request.form()
-    f = form.get("file") if form else None
-    if not f or not getattr(f, "filename", None):
-        response.status_code = 400
-        return ""
-    data = await f.read()
-    response.headers["Content-Type"] = "application/json"
-    return json_dumps(compute_upload(data)).decode()
+        return HttpResponse(400)
+    form = await request.form
+    files = form.getlist("file") if form else []
+    # A text field named "file" cannot supply the file.
+    if any(isinstance(f, str) for f in files):
+        return HttpResponse(400)
+    # Filter out unselected file inputs (empty filename).
+    selected = [f for f in files if getattr(f, "filename", None)]
+    if len(selected) != 1:
+        return HttpResponse(400)
+    return JSONResponse(compute_upload(await selected[0].aread()))

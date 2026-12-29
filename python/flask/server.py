@@ -1,7 +1,7 @@
 """Serve the six v2 benchmark routes with Flask.
 
 All validation and business logic lives in the shared ``v2`` module
-(symlinked from ``python/.libs/v2.py``). This file only wires Flask's
+(symlinked from ``python/.libs/benchmark.py``). This file only wires Flask's
 routing to the shared validators.
 """
 
@@ -9,7 +9,7 @@ import logging
 
 from flask import Flask, Response, request
 
-from v2 import (
+from benchmark import (
     compute_upload,
     is_json_media_type,
     is_multipart_form_data,

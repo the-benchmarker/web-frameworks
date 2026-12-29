@@ -12,8 +12,10 @@ import logging
 
 logging.disable(logging.CRITICAL)
 
+from urllib.parse import parse_qsl
+
 import asgineer
-from v2 import (
+from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
     media_type, parse_multipart_file, serialization_response,
     validate_boundary, validate_deserialization, validate_user_id,
@@ -39,11 +41,16 @@ async def app(request):
         return ""
 
     if method == "GET" and path == "/serialization":
-        querylist = request.querylist
+        # Parse the raw query string with keep_blank_values: asgineer's
+        # request.querylist drops blank-valued parameters, which the
+        # contract must count and reject.
+        pairs = parse_qsl(
+            request.scope["query_string"].decode(), keep_blank_values=True
+        )
         seed = None
-        if len(querylist) == 1 and querylist[0][0] == "seed":
-            seed = querylist[0][1]
-        result = serialization_response(seed, len(querylist))
+        if len(pairs) == 1 and pairs[0][0] == "seed":
+            seed = pairs[0][1]
+        result = serialization_response(seed, len(pairs))
         if result is None:
             return 400, {}, ""
         return 200, {"Content-Type": "application/json"}, json_dumps(result).decode()
@@ -52,7 +59,7 @@ async def app(request):
         ct = request.headers.get("content-type", "")
         if not is_json_media_type(media_type(ct)):
             return 415, {}, ""
-        if request.querylist:
+        if request.scope["query_string"]:
             return 400, {}, ""
         body = await request.get_body()
         result = validate_deserialization(body)

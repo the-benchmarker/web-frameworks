@@ -6,7 +6,7 @@ logging.disable(logging.CRITICAL)
 from pyramid.config import Configurator
 from pyramid.response import Response
 
-from v2 import (
+from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
     media_type, parse_serialization_query, validate_boundary,
     validate_deserialization, validate_user_id,

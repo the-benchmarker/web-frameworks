@@ -9,13 +9,14 @@ import logging
 logging.disable(logging.CRITICAL)
 
 import responder
-from v2 import (
+from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
     media_type, parse_multipart_file, serialization_response,
     validate_boundary, validate_deserialization, validate_user_id,
 )
 
-app = responder.API()
+# gzip must stay off: the v2 contract forbids Content-Encoding on responses.
+app = responder.API(gzip=False)
 
 
 @app.route("/")
@@ -29,8 +30,8 @@ def get_user(req, resp, *, id):
     if result is None:
         resp.status_code = 400
         return
-    resp.media = "application/json"
-    resp.text = json_dumps(result).decode()
+    # responder serializes resp.media as JSON (Content-Type: application/json).
+    resp.media = result
 
 
 @app.route("/user", methods=["POST"])
@@ -47,12 +48,14 @@ def serialization(req, resp):
     if result is None:
         resp.status_code = 400
         return
-    resp.media = "application/json"
-    resp.text = json_dumps(result).decode()
+    resp.media = result
 
 
 @app.route("/deserialization", methods=["POST"])
 async def deserialization(req, resp):
+    # Always consume the body first: returning early without reading it
+    # resets chunked connections before the client finishes sending.
+    body = await req.content
     mt = media_type(req.headers.get("Content-Type"))
     if not is_json_media_type(mt):
         resp.status_code = 415
@@ -60,16 +63,17 @@ async def deserialization(req, resp):
     if req.params:
         resp.status_code = 400
         return
-    result = validate_deserialization(await req.content)
+    result = validate_deserialization(body)
     if result is None:
         resp.status_code = 400
         return
-    resp.media = "application/json"
-    resp.text = json_dumps(result).decode()
+    resp.media = result
 
 
 @app.route("/upload", methods=["POST"])
 async def upload(req, resp):
+    # Always consume the body first (see deserialization above).
+    body = await req.content
     ct = req.headers.get("Content-Type", "")
     if not is_multipart_form_data(media_type(ct)):
         resp.status_code = 415
@@ -79,10 +83,8 @@ async def upload(req, resp):
         resp.status_code = 400
         return
     # Parse the raw body to avoid depending on responder's form internals.
-    body = await req.content
     file_data = parse_multipart_file(body, boundary)
     if file_data is None:
         resp.status_code = 400
         return
-    resp.media = "application/json"
-    resp.text = json_dumps(compute_upload(file_data)).decode()
+    resp.media = compute_upload(file_data)

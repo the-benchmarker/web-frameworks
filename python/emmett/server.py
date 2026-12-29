@@ -15,7 +15,7 @@ import logging
 logging.disable(logging.CRITICAL)
 
 from emmett import App, request, response
-from v2 import (
+from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
     media_type, serialization_response, validate_boundary,
     validate_deserialization, validate_user_id,

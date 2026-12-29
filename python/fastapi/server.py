@@ -6,7 +6,7 @@ logging.disable(logging.CRITICAL)
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
-from v2 import (
+from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data,
     media_type, parse_serialization_query, validate_boundary,
     validate_deserialization, validate_user_id,

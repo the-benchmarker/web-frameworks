@@ -5,9 +5,9 @@ logging.disable(logging.CRITICAL)
 
 import falcon
 
-from v2 import (
+from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
-    media_type, parse_serialization_query, validate_boundary,
+    media_type, parse_multipart_file, parse_serialization_query, validate_boundary,
     validate_deserialization, validate_user_id,
 )
 
@@ -15,6 +15,22 @@ def _json(resp: falcon.Response, data: object, status: int = 200) -> None:
     resp.status = status
     resp.content_type = "application/json"
     resp.data = json_dumps(data)
+
+def _read_body(req) -> bytes:
+    """Read the full request body, including chunked bodies.
+
+    bounded_stream is capped at Content-Length, which is absent for chunked
+    requests, so it would read nothing for them. WSGI servers that decode
+    chunked bodies say so via wsgi.input_terminated.
+    """
+    env = getattr(req, "env", None)
+    if env is not None and "wsgi.input" in env:
+        stream = env["wsgi.input"]
+        if env.get("wsgi.input_terminated"):
+            return stream.read()
+        length = env.get("CONTENT_LENGTH", "")
+        return stream.read(int(length)) if length.isdecimal() else b""
+    return req.bounded_stream.read()
 
 class IndexResource:
     def on_get(self, req, resp) -> None:
@@ -51,7 +67,7 @@ class DeserializationResource:
         if req.params:
             resp.status = falcon.HTTP_400
             return
-        result = validate_deserialization(req.bounded_stream.read())
+        result = validate_deserialization(_read_body(req))
         if result is None:
             resp.status = falcon.HTTP_400
             return
@@ -67,26 +83,10 @@ class UploadResource:
         if boundary is None:
             resp.status = falcon.HTTP_400
             return
-        # Read raw body and extract the file part manually.
-        # Falcon's get_media() requires a multipart handler plugin.
-        body = req.bounded_stream.read()
-        delimiter = b"--" + boundary
-        file_data = None
-        file_count = 0
-        for part in body.split(delimiter):
-            if b'name="file"' in part and b'filename="' in part:
-                fn_start = part.find(b'filename="') + 10
-                fn_end = part.find(b'"', fn_start)
-                if fn_end > fn_start:  # non-empty filename
-                    file_count += 1
-                    if file_count == 1:
-                        header_end = part.find(b"\r\n\r\n")
-                        if header_end >= 0:
-                            data = part[header_end + 4:]
-                            if data.endswith(b"\r\n"):
-                                data = data[:-2]
-                            file_data = data
-        if file_count != 1 or file_data is None:
+        # Read raw body and extract the file part using the shared parser.
+        body = _read_body(req)
+        file_data = parse_multipart_file(body, boundary)
+        if file_data is None:
             resp.status = falcon.HTTP_400
             return
         _json(resp, compute_upload(file_data))

@@ -5,7 +5,7 @@ logging.disable(logging.CRITICAL)
 
 from aiohttp import web
 
-from v2 import (
+from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
     media_type, parse_serialization_query, validate_boundary,
     validate_deserialization, validate_user_id,
@@ -49,14 +49,19 @@ async def upload(request: web.Request) -> web.Response:
         return web.Response(status=415)
     if validate_boundary(ct) is None:
         return web.Response(status=400)
-    reader = await request.multipart()
-    file_data = None
-    file_count = 0
-    async for part in reader:
-        if part.name == "file" and part.filename:
-            file_count += 1
-            if file_count == 1:
-                file_data = await part.read()
+    try:
+        reader = await request.multipart()
+        file_data = None
+        file_count = 0
+        async for part in reader:
+            if part.name == "file" and part.filename:
+                file_count += 1
+                if file_count == 1:
+                    file_data = await part.read()
+    except ValueError:
+        # Malformed multipart framing (missing boundary, truncated part,
+        # undecodable headers): aiohttp raises ValueError while parsing.
+        return web.Response(status=400)
     if file_count != 1 or file_data is None:
         return web.Response(status=400)
     return _json(compute_upload(file_data))
