@@ -1,17 +1,39 @@
 """Serve the six v2 benchmark routes with Bottle."""
+import io
 import logging
 
 logging.disable(logging.CRITICAL)
 
 from bottle import Bottle, request, response
 
-from v2 import (
+from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
     media_type, serialization_response, validate_boundary,
     validate_deserialization, validate_user_id,
 )
 
 app = Bottle()
+
+
+@app.hook("before_request")
+def _normalize_chunked_body() -> None:
+    """Present a dechunked body the way bottle's own parsers expect.
+
+    Cheroot decodes chunked request bodies and sets wsgi.input_terminated,
+    but still passes the Transfer-Encoding header through. Bottle sees the
+    header and tries to decode the already-decoded stream again, which fails.
+    Replace the stream with the decoded body and drop the header so bottle's
+    body, form, and file parsers see a plain Content-Length request.
+    """
+    env = request.environ
+    if not env.get("wsgi.input_terminated"):
+        return
+    if "chunked" not in env.get("HTTP_TRANSFER_ENCODING", "").lower():
+        return
+    body = env["wsgi.input"].read()
+    env["wsgi.input"] = io.BytesIO(body)
+    env["CONTENT_LENGTH"] = str(len(body))
+    env.pop("HTTP_TRANSFER_ENCODING", None)
 
 def _json(data: object, status: int = 200) -> str:
     response.status = status

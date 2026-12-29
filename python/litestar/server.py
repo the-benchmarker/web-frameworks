@@ -1,15 +1,26 @@
 """Serve the six v2 benchmark routes with Litestar."""
 import logging, sys
+import urllib.parse
 
 logging.disable(logging.CRITICAL)
 
 from litestar import Litestar, MediaType, Request, get, post
 from litestar.response import Response as LSResponse
-from v2 import (
+from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
     media_type, parse_serialization_query, validate_boundary,
-    validate_deserialization, validate_user_id,
+    validate_deserialization, validate_seed, validate_user_id,
 )
+
+
+def _raw_query_items(request: Request) -> list[tuple[str, str]]:
+    """Parse the raw query string, preserving blank values and exact keys."""
+    raw = request.scope.get("query_string", b"")
+    if not raw:
+        return []
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8", errors="replace")
+    return urllib.parse.parse_qsl(raw, keep_blank_values=True)
 
 @get("/", media_type=MediaType.TEXT)
 async def index() -> str:
@@ -28,17 +39,25 @@ async def create_user() -> str:
 
 @get("/serialization", media_type=MediaType.JSON)
 async def serialization(request: Request) -> LSResponse:
-    result = parse_serialization_query(request.query_params)
-    if result is None:
+    items = _raw_query_items(request)
+    if len(items) != 1:
         return LSResponse(content=None, status_code=400)
-    return LSResponse(content=json_dumps(result).decode(), media_type=MediaType.JSON)
+    key, value = items[0]
+    if key != "seed":
+        return LSResponse(content=None, status_code=400)
+    seed = validate_seed(value)
+    if seed is None:
+        return LSResponse(content=None, status_code=400)
+    from benchmark import build_serialization
+    return LSResponse(content=json_dumps(build_serialization(seed)).decode(), media_type=MediaType.JSON)
+
 
 @post("/deserialization", media_type=MediaType.JSON, status_code=200)
 async def deserialization(request: Request) -> LSResponse:
     mt = media_type(request.headers.get("Content-Type"))
     if not is_json_media_type(mt):
         return LSResponse(content=None, status_code=415)
-    if request.query_params:
+    if _raw_query_items(request):
         return LSResponse(content=None, status_code=400)
     result = validate_deserialization(await request.body())
     if result is None:

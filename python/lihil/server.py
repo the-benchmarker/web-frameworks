@@ -5,9 +5,9 @@ logging.disable(logging.CRITICAL)
 
 from lihil import Lihil, Route, Request
 from lihil.vendors import Response
-from v2 import (
+from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
-    media_type, parse_serialization_query, validate_boundary,
+    media_type, parse_multipart_file, parse_serialization_query, validate_boundary,
     validate_deserialization, validate_user_id,
 )
 
@@ -53,13 +53,13 @@ async def upload(request: Request) -> Response:
     ct = request.headers.get("Content-Type", "")
     if not is_multipart_form_data(media_type(ct)):
         return Response(status_code=415)
-    if validate_boundary(ct) is None:
+    boundary = validate_boundary(ct)
+    if boundary is None:
         return Response(status_code=400)
-    form = await request.form()
-    f = form.get("file") if form else None
-    if not f or not getattr(f, "filename", None):
+    body = await request.body()
+    file_data = parse_multipart_file(body, boundary)
+    if file_data is None:
         return Response(status_code=400)
-    data = await f.read()
-    return Response(content=json_dumps(compute_upload(data)), media_type="application/json")
+    return Response(content=json_dumps(compute_upload(file_data)), media_type="application/json")
 
 app = Lihil(root, user_route)

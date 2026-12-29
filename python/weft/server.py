@@ -1,10 +1,12 @@
 import hashlib
 import json
 import math
+import re
 from urllib.parse import unquote_plus
 
 _JSON_HEADERS = [[b"content-type", b"application/json"]]
 _EMPTY_HEADERS = []
+_BOUNDARY_RE = re.compile(rb"[0-9A-Za-z'()+_,./:=? -]{1,70}")
 
 def _is_eight_ascii_digits(s: str) -> bool:
     return len(s) == 8 and s.isascii() and s.isdigit()
@@ -60,6 +62,9 @@ def _extract_multipart_boundary(ct: bytes | None) -> tuple[int, bytes | None]:
             if len(v) >= 2 and v[0:1] == b'"' and v[-1:] == b'"':
                 v = v[1:-1]
             if not v:
+                return 400, None
+            # RFC 2046 boundary: 1-70 chars from the allowed set, no trailing space.
+            if not _BOUNDARY_RE.fullmatch(v) or v.endswith(b" "):
                 return 400, None
             return 200, v
     return 400, None

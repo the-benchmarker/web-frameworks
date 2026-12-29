@@ -42,7 +42,7 @@ language:
         - libpcre2-dev
       bootstrap:
         - pip install uwsgi
-      command: uwsgi --disable-logging --logto /dev/null --http 0.0.0.0:3000 --module ${PYTHON_APP}
+      command: uwsgi --disable-logging --logto /dev/null --http 0.0.0.0:3000 --http-chunked-input --module uwsgi_wrapper:app
     waitress:
       environment:
         PYTHON_APP: server:app

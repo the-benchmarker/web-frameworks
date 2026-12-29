@@ -30,5 +30,5 @@ def deserialize(req: veil.Request):
 def upload(req: veil.Request):
     return send(raw_upload(req.headers.get('content-type'), req.body))
 
-veil.run(listen_cleartext="0.0.0.0:3000", threads=len(os.sched_getaffinity(0)),
+veil.run(listen_cleartext="0.0.0.0:3000", threads=(os.cpu_count() or 1),
          openapi=False, overrides={"access_log.enabled": False})

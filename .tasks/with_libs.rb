@@ -40,7 +40,9 @@ entries = Dir.chdir(root) do
       { path: absolute, target: File.readlink(absolute), link: true }
     else
       content = File.read(absolute)
-      { path: absolute, target: content, link: false, content: content }
+      # Checkouts with core.autocrlf convert the stub's line ending to CRLF;
+      # the link target is the path without its line ending.
+      { path: absolute, target: content.chomp, link: false, content: content }
     end
   end
 end

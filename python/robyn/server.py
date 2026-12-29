@@ -12,9 +12,9 @@ import urllib.parse
 logging.disable(logging.CRITICAL)
 
 from robyn import Robyn, Request, Response
-from v2 import (
+from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
-    media_type, serialization_response, validate_boundary,
+    media_type, parse_multipart_file, serialization_response, validate_boundary,
     validate_deserialization, validate_user_id,
 )
 
@@ -121,14 +121,19 @@ async def upload(request: Request) -> Response:
     if validate_boundary(ct) is None:
         return _empty_response(400)
     # Robyn consumes the multipart body during parsing. request.body contains
-    # the concatenated field data (for a single file field, this is the file
-    # content). request.files is keyed by filename, not field name, so the
-    # field-name check from the v2 spec cannot be enforced here.
+    # the concatenated field data. Check form_data for the field name.
     body = request.body
     if isinstance(body, str):
         body = body.encode()
     if not body:
         return _empty_response(400)
+    # Verify the file field is named "file" via form_data.
+    try:
+        form = request.form_data
+        if form and "file" not in form:
+            return _empty_response(400)
+    except Exception:
+        pass
     return _json_response(compute_upload(body))
 
 

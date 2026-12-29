@@ -5,11 +5,12 @@ arguments to exposed methods, so every handler accepts **kwargs and reads
 the authoritative parameter set from cherrypy.request.params.
 """
 import logging
+import sys
 
 logging.disable(logging.CRITICAL)
 
 import cherrypy
-from v2 import (
+from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
     media_type, parse_multipart_file, serialization_response,
     validate_boundary, validate_deserialization, validate_user_id,
@@ -92,11 +93,52 @@ class Root:
         return _json(compute_upload(selected[0].file.read()))
 
 
+def _remap_upload_parse_error():
+    """Map CherryPy multipart parser failures on /upload to contract statuses.
+
+    CherryPy parses request bodies before the handler runs; its multipart
+    parser raises ValueError/EOFError (surfacing as a 500) on malformed
+    bodies, missing boundaries, and non-form-data multipart types, where
+    the v2 contract requires 400/415. Intentional HTTPError statuses raised
+    by the handlers never reach this hook.
+    """
+    exc = sys.exc_info()[1]
+    if exc is None or exc.__traceback__ is None:
+        return
+    origin = None
+    tb = exc.__traceback__
+    while tb is not None:
+        origin = tb.tb_frame.f_code.co_filename
+        tb = tb.tb_next
+    if not origin or not origin.endswith("_cpreqbody.py"):
+        return
+    request = cherrypy.request
+    if request.method != "POST" or request.path_info != "/upload":
+        return
+    mt = media_type(request.headers.get("Content-Type") or "")
+    if not mt.startswith("multipart/"):
+        return
+    code = 400 if is_multipart_form_data(mt) else 415
+
+    def respond():
+        response = cherrypy.serving.response
+        response.status = code
+        response.headers.pop("Content-Length", None)
+        response.body = b""
+
+    request.error_response = respond
+
+
+cherrypy.tools.upload_parse_error_remap = cherrypy.Tool(
+    "before_error_response", _remap_upload_parse_error
+)
+
 cherrypy.config.update({
     "environment": "production",
     "log.screen": False,
     "server.socket_host": "0.0.0.0",
     "server.socket_port": 3000,
+    "tools.upload_parse_error_remap.on": True,
 })
 app = cherrypy.tree.mount(Root(), "")
 
