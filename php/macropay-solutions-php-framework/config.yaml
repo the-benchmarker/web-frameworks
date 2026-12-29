@@ -6,8 +6,8 @@ language:
 
 framework:
   website: macropay-solutions.com
-  github: macropay-solutions/php-framework
-  version: 1.1
+  # kernel version not template version which is committed hardcoded already
+  version: 1.12
 
   files:
     - run
@@ -31,7 +31,5 @@ framework:
     # then the final class map is frozen without running the hook again
     - composer dump-autoload --optimize --no-dev
     - composer dump-autoload --optimize --no-dev --classmap-authoritative --no-scripts
-    # PHP's multipart parser keeps only the last of repeated parts, so /upload reads the raw body
-    - echo 'enable_post_data_reading=0' > /usr/local/etc/php/conf.d/99-php-framework.ini
-    - echo 'opcache.preload=/usr/src/app/bootstrap/cache/preload/preload.php' >> /usr/local/etc/php/conf.d/99-php-framework.ini
+    - echo 'opcache.preload=/usr/src/app/bootstrap/cache/preload/preload.php' > /usr/local/etc/php/conf.d/99-php-framework.ini
     - echo 'opcache.preload_user=www-data' >> /usr/local/etc/php/conf.d/99-php-framework.ini

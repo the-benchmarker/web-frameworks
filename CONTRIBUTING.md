@@ -57,6 +57,13 @@ The root, language, and framework configs are merged in that order. Define
 root commands, language commands, selected engine commands, framework commands,
 then inline framework engine commands. Their order and repetitions are kept.
 
+Builds use the framework directory as their context by default. To share local
+packages, set `language.build_context: language` in the language config and
+use `{{source_dir}}` in the Dockerfile for the application directory. A second
+entry can set `framework.source` to a sibling's directory name, as in
+[`dart/shelf-vm`](dart/shelf-vm/config.yaml). CI tests both entries when that
+source changes and all entries when a shared package changes.
+
 Renovate synchronizes language metadata after updating Dockerfiles and checks
 that build and runtime pins agree before running. In the Renovate container,
 run `ruby .github/scripts/sync-language-versions.rb --check` to verify the pins,

@@ -1,6 +1,7 @@
-specs: v1
-
 framework:
   github: medz/spry
   website: spry.medz.dev
-  version: 8.1
+  version: 8.7
+  source: spry
+  engines:
+    - vm

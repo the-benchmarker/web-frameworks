@@ -1,9 +1,11 @@
 name: angel3_app
+publish_to: none
 
 environment:
-  sdk: "^3.13.0"
+  sdk: ^3.14.0
 
 dependencies:
-  angel3_framework: ^10.0.1
-  logging: any
-  crypto: ^3.0.6
+  angel3_framework: ">=10.6.0 <10.7.0"
+  crypto: ^3.0.8
+  logging: ^1.3.0
+  mime: ^2.1.0

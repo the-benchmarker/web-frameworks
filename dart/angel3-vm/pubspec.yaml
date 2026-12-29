@@ -1,9 +1,1 @@
-name: angel3_app
-
-environment:
-  sdk: "^3.13.0"
-
-dependencies:
-  angel3_framework: ^10.0.1
-  logging: any
-  crypto: ^3.0.6
+../angel3/pubspec.yaml

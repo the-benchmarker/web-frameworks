@@ -1,5 +1,6 @@
-specs: v1
-
 framework:
   github: Wdestroier/jet_server
   version: 0.5
+  source: jet_server
+  engines:
+    - vm

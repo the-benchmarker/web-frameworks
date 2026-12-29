@@ -76,6 +76,17 @@ def custom_config(dict1, dict2, dict3)
   end
 end
 
+# Languages with a .libs directory share code between frameworks through
+# symlinks, which Docker cannot copy when they point outside of the build
+# context. Wrap their docker builds so the links are materialized as real
+# copies for the duration of the build (see .tasks/with_libs.rb). Mustache
+# renders an empty string for every other language.
+def libs_wrapper(language, directory)
+  return '' unless Dir.exist?(File.join(directory, language, '.libs'))
+
+  'ruby ../../.tasks/with_libs.rb . -- '
+end
+
 def commands_for(language, framework, variant, provider = 'docker')
   concurrencies = ENV.fetch('CONCURRENCIES', '10')
   directory = Dir.pwd
@@ -98,8 +109,10 @@ def commands_for(language, framework, variant, provider = 'docker')
   taskset = load_generator_prefix(load_cpus)
 
   options = { language: language, framework: framework, variant: variant, cpuset: cpuset,
+              build_context: language_config.dig('language', 'build_context') == 'language' ? '..' : '.',
               kiri_port_mapping: RUBY_PLATFORM.include?('linux') ? '' : '-p 127.0.0.1:3000:3000 ',
-              docker_run_options: docker_run_options, v2: specs == 'v2', manifest: "#{MANIFESTS[:container]}.#{variant}" }
+              docker_run_options: docker_run_options, v2: specs == 'v2', manifest: "#{MANIFESTS[:container]}.#{variant}",
+              libs_wrapper: libs_wrapper(language, directory) }
   commands = { build: [], collect: [], clean: [], warmup: [], unbuild: [], test: [], 'memory-idle': [] }
   prerequisites = Hash.new { |h, k| h[k] = [] }
 
@@ -327,6 +340,7 @@ def generate_dockerfiles(directory, engines, config)
   engines.each do |engine|
     engine.each do |name, data|
       variables = custom_config(language_config, framework_config, data)
+      variables['source_dir'] = framework_config.fetch('source', File.basename(directory))
       language = directory.split(File::SEPARATOR, 2).first
       if language == 'ruby' && name == 'falcon'
         FileUtils.cp(File.join(language, '.falcon', 'falcon.rb'), File.join(directory, 'falcon.rb'))

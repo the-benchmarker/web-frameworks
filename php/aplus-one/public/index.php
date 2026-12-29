@@ -10,9 +10,9 @@ use Framework\Routing\Router;
         'default' => [
             'callback' => function (Router $router) {
                 $router->serve(null, function (RouteCollection $routes) {
-                    $routes->get('/', fn () => '');
+                    $routes->get('/', fn (): string => '');
                     $routes->get('/user/{int}', fn ($args) => $args[0]);
-                    $routes->post('/user', fn () => '');
+                    $routes->post('/user', fn (): string => '');
                 });
             },
         ],

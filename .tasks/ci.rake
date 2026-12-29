@@ -1,4 +1,5 @@
 require 'json'
+require 'yaml'
 
 def changed_files
   JSON.parse(ENV.fetch('FILES'))
@@ -14,9 +15,14 @@ end
 
 def language_shared_file?(path, language)
   parts = path.split(File::SEPARATOR)
-  return false unless parts.length == 2 && parts.first == language
+  return false unless parts.first == language
 
-  dockerfile?(path) || File.basename(path) == 'config.yaml'
+  # Everything under the language's .libs directory is symlinked into each
+  # framework's own build (see .tasks/with_libs.rb), so it is shared like
+  # the language's Dockerfile and config.yaml.
+  return true if parts.length >= 2 && parts[1] == '.libs'
+
+  parts.length == 2 && (dockerfile?(path) || File.basename(path) == 'config.yaml')
 end
 
 def all_languages
@@ -27,6 +33,18 @@ def all_frameworks(language)
   Dir.glob(File.join(language, '*', 'config.yaml')).map do |path|
     path.split(File::SEPARATOR)[1]
   end.sort
+end
+
+def frameworks_in_context(language, files)
+  frameworks = all_frameworks(language)
+  changed = files.map { |path| path.split(File::SEPARATOR, 3)[1] }.uniq
+  # Files outside a framework directory can be shared by every build.
+  return frameworks unless (changed - frameworks).empty?
+
+  frameworks.select do |framework|
+    config = File.join(language, framework, 'config.yaml')
+    changed.include?(framework) || changed.include?(YAML.safe_load_file(config).dig('framework', 'source'))
+  end
 end
 
 def selected_languages
@@ -52,7 +70,16 @@ def selected_frameworks(language)
     language_shared_file?(path, language)
   end
 
-  language_files.filter_map do |path|
+  config = File.join(language, 'config.yaml')
+  if File.file?(config) && YAML.safe_load_file(config).dig('language', 'build_context') == 'language'
+    return frameworks_in_context(language, language_files)
+  end
+
+  # Each framework directory builds on its own, but an entry whose config
+  # names a `source` symlinks that application's files into its own build
+  # (see .tasks/with_libs.rb), so changing the source rebuilds the entries
+  # that depend on it as well.
+  changed = language_files.filter_map do |path|
     parts = path.split(File::SEPARATOR)
     next unless parts.length >= 3
 
@@ -60,7 +87,15 @@ def selected_frameworks(language)
     next unless File.exist?(File.join(language, framework, 'config.yaml'))
 
     framework
-  end.uniq.sort
+  end.uniq
+
+  all_frameworks(language).select do |framework|
+    next true if changed.include?(framework)
+
+    config = File.join(language, framework, 'config.yaml')
+    source = YAML.safe_load_file(config).dig('framework', 'source')
+    !source.nil? && changed.include?(source)
+  end
 end
 
 def matrix_for(language)

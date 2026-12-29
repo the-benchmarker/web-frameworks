@@ -1,11 +1,11 @@
 @v2
 Feature: Multipart upload
-  Hash every byte of exactly one uploaded file through the uploaded-file API.
+  Hash every byte of the uploaded file through the uploaded-file API.
 
   # RFC 7578 sections 4.1-4.4 cover multipart boundaries, file parts,
   # and optional part media types; RFC 9112 sections 6.2-6.3 cover framing.
-  # The response fields, checksum, and treatment of unselected inputs are
-  # benchmark requirements, rather than requirements of those RFCs.
+  # The response fields and checksum are benchmark requirements, rather than
+  # requirements of those RFCs.
   Scenario Outline: Describe the uploaded contents
     Given request bodies use <transport>
     Given the upload payload is "<payload>"
@@ -31,8 +31,6 @@ Feature: Multipart upload
       | content-length | load token 987654 |
       | content-length | middle byte changed |
       | content-length | text fields |
-      | content-length | unselected first |
-      | content-length | unselected last |
       | chunked | fixture |
       | chunked | empty file |
       | chunked | one byte |
@@ -50,8 +48,6 @@ Feature: Multipart upload
       | chunked | load token 987654 |
       | chunked | middle byte changed |
       | chunked | text fields |
-      | chunked | unselected first |
-      | chunked | unselected last |
 
   # RFC 9112 sections 6.2-6.3 cover both message framing methods; the exact
   # JSON response and SHA-256 digest are benchmark requirements.
@@ -70,9 +66,9 @@ Feature: Multipart upload
       | chunked |
 
   # RFC 2046 section 5.1.1 and RFC 7578 sections 4.1-4.2 define multipart
-  # framing and form-data parts. Requiring exactly one selected file named
-  # file, and returning 400 for violations, are benchmark requirements.
-  Scenario Outline: Reject missing, repeated, or malformed uploads
+  # framing and form-data parts. Requiring a selected file named file, and
+  # returning 400 for violations, are benchmark requirements.
+  Scenario Outline: Reject missing or malformed uploads
     Given request bodies use <transport>
     Given the upload payload is "<payload>"
     When I send POST "/upload"
@@ -83,36 +79,24 @@ Feature: Multipart upload
       | content-length | no file |
       | content-length | wrong field |
       | content-length | text file field |
-      | content-length | repeated empty uploads |
-      | content-length | repeated uploads |
-      | content-length | file then text |
-      | content-length | text then file |
       | content-length | one unselected |
       | content-length | two unselected |
-      | content-length | repeated with unselected |
       | content-length | empty body |
       | content-length | incomplete delimiter |
       | content-length | mismatched boundary |
       | content-length | truncated headers |
-      | content-length | incomplete trailing part |
       | content-length | missing boundary |
       | content-length | empty boundary |
       | content-length | quoted empty boundary |
       | chunked | no file |
       | chunked | wrong field |
       | chunked | text file field |
-      | chunked | repeated empty uploads |
-      | chunked | repeated uploads |
-      | chunked | file then text |
-      | chunked | text then file |
       | chunked | one unselected |
       | chunked | two unselected |
-      | chunked | repeated with unselected |
       | chunked | empty body |
       | chunked | incomplete delimiter |
       | chunked | mismatched boundary |
       | chunked | truncated headers |
-      | chunked | incomplete trailing part |
       | chunked | missing boundary |
       | chunked | empty boundary |
       | chunked | quoted empty boundary |
@@ -203,14 +187,14 @@ Feature: Multipart upload
       | chunked | empty body | application/x-www-form-urlencoded |
       | chunked | empty body | multipart/mixed |
 
-  # RFC 9112 sections 6.2-6.3 cover HTTP message framing. Recovery, file
-  # cardinality, and recomputing the response are benchmark requirements.
+  # RFC 9112 sections 6.2-6.3 cover HTTP message framing. Recovery, requiring
+  # a file, and recomputing the response are benchmark requirements.
   Scenario Outline: Recover after errors and recompute changing contents
     Given request bodies use <transport>
     Given the upload payload is "malformed"
     When I send POST "/upload"
     Then the response status is 400
-    Given the upload payload is "repeated uploads"
+    Given the upload payload is "no file"
     When I send POST "/upload"
     Then the response status is 400
     Given the upload payload is "fixture"

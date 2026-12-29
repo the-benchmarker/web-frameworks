@@ -34,7 +34,7 @@ service: |
 providers:
   docker:
     build:
-      - cd {{{language}}}/{{{framework}}} && docker build -f {{{manifest}}} -t {{{language}}}.{{{framework}}}.{{{variant}}} . && cd -
+      - cd {{{language}}}/{{{framework}}} && {{{libs_wrapper}}}docker build -f {{{manifest}}} -t {{{language}}}.{{{framework}}}.{{{variant}}} {{{build_context}}} && cd -
 
     metadata:
       - docker run -td --network host {{{docker_run_options}}} {{#v2}}--mount type=bind,source="$$(pwd)/deserialization.json",target=/deserialization.json,readonly --mount type=bind,source="$$(pwd)/upload.bin",target=/upload.bin,readonly {{/v2}}{{{cpuset}}}{{{language}}}.{{{framework}}}.{{{variant}}} > {{{language}}}/{{{framework}}}/cid-{{{variant}}}.txt
@@ -54,7 +54,7 @@ providers:
 
   kiri:
     build:
-      - cd {{{language}}}/{{{framework}}} && bash ../../.tasks/kiri-build.sh -f {{{manifest}}} -t {{{language}}}.{{{framework}}}.{{{variant}}} . && cd -
+      - cd {{{language}}}/{{{framework}}} && {{{libs_wrapper}}}bash ../../.tasks/kiri-build.sh -f {{{manifest}}} -t {{{language}}}.{{{framework}}}.{{{variant}}} {{{build_context}}} && cd -
 
     metadata:
       # On macOS Kiri's host network belongs to its VM, so publish the benchmark

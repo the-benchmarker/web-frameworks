@@ -61,9 +61,8 @@ fn main() -> io::Result<()> {
                 let app = application();
                 let listener = TcpListener::from_std(std_listener)?;
                 let mut h1 = http1::Builder::new();
-                h1.keep_alive(true)
-                    .pipeline_flush(true)
-                    .max_buf_size(512 * 1024);
+                // Pipeline flushing can suppress early responses when body chunks remain unread.
+                h1.keep_alive(true).max_buf_size(512 * 1024);
                 loop {
                     let Ok((stream, _)) = listener.accept().await else {
                         continue;
@@ -382,17 +381,37 @@ struct Upload<'a> {
     checksum: &'a str,
 }
 
-async fn upload(request: Request) -> Result<impl IntoResponse, StatusCode> {
-    let is_multipart = request
-        .headers()
+fn validate_upload_content_type(headers: &HeaderMap) -> Result<(), StatusCode> {
+    let raw = headers
         .get(CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(';').next())
+        .ok_or(StatusCode::UNSUPPORTED_MEDIA_TYPE)?;
+    let is_multipart = raw
+        .split(';')
+        .next()
         .is_some_and(|essence| essence.trim().eq_ignore_ascii_case("multipart/form-data"));
     if !is_multipart {
         return Err(StatusCode::UNSUPPORTED_MEDIA_TYPE);
     }
 
+    let content_type = raw.parse::<mime::Mime>().map_err(|_| BAD_REQUEST)?;
+    let boundary = content_type
+        .get_param(mime::BOUNDARY)
+        .ok_or(BAD_REQUEST)?
+        .as_str();
+    // RFC 2046 §5.1.1 applies to the boundary even when the parameter is quoted.
+    let allowed = |b: u8| b.is_ascii_alphanumeric() || b"'()+_,-./:=? ".contains(&b);
+    if !(1..=70).contains(&boundary.len())
+        || boundary.ends_with(' ')
+        || !boundary.bytes().all(allowed)
+    {
+        return Err(BAD_REQUEST);
+    }
+    Ok(())
+}
+
+async fn upload(request: Request) -> Result<impl IntoResponse, StatusCode> {
+    validate_upload_content_type(request.headers())?;
     let mut multipart = Multipart::from_request(request, &())
         .await
         .map_err(|_| BAD_REQUEST)?;

@@ -1,14 +1,16 @@
 language:
   version: 3.14
+  
+  files:
+    - pubspec.yaml
+    - '**/*.dart'
   engines:
     aot:
       command: /app/bin/server
     vm:
-      command: dart run /app/server.dart
+      vm: true
+      command: dart run server.dart
 
 framework:
-  files:
-    - "**/*.dart"
   engines:
     - aot
-    - vm
