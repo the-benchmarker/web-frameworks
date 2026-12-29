@@ -37,7 +37,7 @@ $server = new Worker( 'http://0.0.0.0:3000');
 
 $server->count = shell_exec('nproc') ?: 32;
 
-$server->onMessage = function (TcpConnection $connection, $request) use ($framework) {
+$server->onMessage = function (TcpConnection $connection, $request) use ($framework): void {
     $res = $framework->load($request)->getResponse();
 
     $connection->send(new Response($res->getStatus(), $res->getHeaders(),  $res->getBody()));

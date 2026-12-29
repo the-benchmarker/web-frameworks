@@ -13,7 +13,7 @@ $server->set([
     'http_compression'  => false,
     'enable_coroutine'  => false,
 ]);
-$server->on('request', function (Request $request, Response $response) {
+$server->on('request', function (Request $request, Response $response): void {
     $uri = $request->server['request_uri'] ?? '/';
     if (strpos($uri, '/user/') === 0 && isset($uri[6])) {
         $response->end(substr($uri, 6));

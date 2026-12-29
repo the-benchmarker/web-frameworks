@@ -8,18 +8,18 @@ use Ubiquity\controllers\Router;
  * **************************
  */
 
-Router::get('_default', function () {
+Router::get('_default', function (): void {
     echo '';
 });
 
-Router::get('/user/{id}', function ($id) {
+Router::get('/user/{id}', function ($id): void {
     echo $id;
 });
 
-Router::post('/user', function () {
+Router::post('/user', function (): void {
     echo '';
 });
 
-Router::addCallableRoute('{page}', function ($page) {
+Router::addCallableRoute('{page}', function ($page): void {
     \http_response_code(404);
 });

@@ -39,7 +39,7 @@ $config = [
 
 $app = new Hleb\HlebAsyncBootstrap(__DIR__, $config);
 
-$http->on('request', function ($request, Response $response) use ($app) {
+$http->on('request', function ($request, Response $response) use ($app): void {
     $result = $app->load($request)->getResponse();
     foreach ($result->getHeaders() as $name => $header) {
         $response->header($name, $header);
