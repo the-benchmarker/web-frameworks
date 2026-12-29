@@ -10,7 +10,7 @@ return Application::configure(basePath: dirname(__DIR__))
         apiPrefix: '',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->append(\App\Http\Middleware\DateMiddleware::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

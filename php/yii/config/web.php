@@ -23,6 +23,9 @@ $config = [
                 '' => 'site/index',
                 'user' => 'user/index',
                 'user/<id:.+>' => 'user/search',
+                'serialization' => 'site/serialization',
+                'POST deserialization' => 'site/deserialization',
+                'POST upload' => 'site/upload',
             ],
         ]
     ],

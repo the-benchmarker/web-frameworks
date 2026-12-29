@@ -20,9 +20,12 @@ return [
         'settings' => [
             'worker_num' => swoole_cpu_num() * 2,
             'enable_coroutine' => false,
+            // Swoole consumes a multipart body while parsing it into post/files,
+            // which leaves rawContent() empty; /upload reads the raw body.
+            'http_parse_post' => false,
+            'http_compression' => false,
             'log_file' => '/dev/null',
             'log_level' => SWOOLE_LOG_ERROR,
-            'only_simple_http' => true,
         ],
     ],
 ];

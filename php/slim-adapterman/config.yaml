@@ -1,8 +1,9 @@
-specs: v1
-
 framework:
   website: slimframework.com
   version: 4.16
+
+  bootstrap:
+    - sed -i 's/class_alias(Http::class/class_alias(\AdaptermanChunkedHttp::class/' vendor/joanhey/adapterman/src/Adapterman.php
 
   engines:
     - adapterman

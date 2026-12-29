@@ -9,7 +9,14 @@ class UserController extends Controller
 {
     public function view(string $id): Response
     {
-        return $this->response->withStringBody($id);
+        // CakePHP decodes route parameters before they reach the action
+        if (!preg_match('/\A[0-9]{8}\z/D', $id)) {
+            return $this->response->withStatus(400);
+        }
+
+        return $this->response
+            ->withType('application/json')
+            ->withStringBody(json_encode(['id' => $id]));
     }
 
     public function add(): Response

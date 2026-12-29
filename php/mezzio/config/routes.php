@@ -23,4 +23,7 @@ return function (Application $app, MiddlewareFactory $factory, ContainerInterfac
     $app->route('/', \App\Handler\Home::class, ['GET']);
     $app->route('/user/{id}', \App\Handler\UserId::class, ['GET']);
     $app->route('/user', \App\Handler\User::class, ['POST']);
+    $app->route('/serialization', \App\Handler\Serialization::class, ['GET']);
+    $app->route('/deserialization', \App\Handler\Deserialization::class, ['POST']);
+    $app->route('/upload', \App\Handler\Upload::class, ['POST']);
 };

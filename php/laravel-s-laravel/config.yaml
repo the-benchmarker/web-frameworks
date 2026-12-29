@@ -1,5 +1,3 @@
-specs: v1
-
 language:
   # Swoole does not support PHP 8.6 yet.
   version: "8.5"
@@ -29,8 +27,12 @@ framework:
 
   files:
     - artisan
+    - app/Http/Middleware/DateMiddleware.php
     - bin/laravels
 
   bootstrap:
+    # Preserve the raw multipart body for the upload contract. Laravel-S otherwise
+    # discards it whenever Swoole has populated its uploaded-files array.
+    - sed -i '/\$__CONTENT = empty(\$__FILES)/c\        $__CONTENT = $this->swooleRequest->rawContent();' vendor/hhxsv5/laravel-s/src/Swoole/Request.php
     - mkdir -p bootstrap/cache storage
     - php artisan config:cache

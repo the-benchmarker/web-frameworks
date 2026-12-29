@@ -1,10 +1,11 @@
-specs: v1
-
 framework:
   github: mix-php/mix
   version: 3.0
 
+  files:
+    - ChunkedHttp.php
+
   engines:
     - workerman
 
-  command: php bin/workerman.php start
+  command: php public/index.php

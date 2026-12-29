@@ -2,7 +2,7 @@
   "require": {
     "php": "^8.2",
     "ext-json": "@stable",
-    "ext-swoole": "*",
+    "ext-swoole": "~6.3.0",
     "kuiper/runtime": "^0.9",
     "kuiper/web": "^0.9"
   },

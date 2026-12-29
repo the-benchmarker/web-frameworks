@@ -2,7 +2,6 @@
 
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
-use Psr\Http\Message\UploadedFileInterface;
 use Slim\Factory\AppFactory;
 
 require __DIR__ . '/../vendor/autoload.php';
@@ -14,11 +13,80 @@ $json = static function (Response $response, mixed $value): Response {
     return $response->withHeader('Content-Type', 'application/json');
 };
 
+// The single selected file part named "file" of a multipart body, null when the
+// body is malformed, a text field supplies "file", or more than one file part is
+// selected. Parts with filename="" are unselected inputs and are ignored.
+$singleFilePart = static function (string $body, string $boundary): ?array {
+    $delimiter = "\r\n--" . $boundary;
+    // The first delimiter opens the body, so it has no leading CRLF.
+    $position = str_starts_with($body, '--' . $boundary) ? -2 : strpos($body, $delimiter);
+    if ($position === false) {
+        return null;
+    }
+    $file = null;
+
+    while (true) {
+        $position += strlen($delimiter);
+        if (substr($body, $position, 2) === '--') {
+            // Closing delimiter: only optional CRLF and epilogue may follow.
+            $rest = substr($body, $position + 2);
+            if ($rest !== '' && !str_starts_with($rest, "\r\n")) {
+                return null; // trailing garbage after closing delimiter
+            }
+            return $file;
+        }
+        if (substr($body, $position, 2) !== "\r\n") {
+            return null;
+        }
+        $position += 2;
+        $headersEnd = strpos($body, "\r\n\r\n", $position);
+        if ($headersEnd === false) {
+            return null;
+        }
+        $headers = substr($body, $position, $headersEnd - $position);
+        if (!preg_match('/^Content-Disposition:\s*form-data\s*;/im', $headers)) {
+            return null;
+        }
+        $contentStart = $headersEnd + 4;
+        // Find the next real delimiter: \r\n--boundary followed by CRLF or --.
+        $next = false;
+        $searchFrom = $contentStart;
+        while (($candidate = strpos($body, $delimiter, $searchFrom)) !== false) {
+            $after = $candidate + strlen($delimiter);
+            $tag = substr($body, $after, 2);
+            if ($tag === "\r\n" || $tag === '--') {
+                $next = $candidate;
+                break;
+            }
+            $searchFrom = $candidate + 1;
+        }
+        if ($next === false) {
+            return null; // missing closing delimiter
+        }
+        // Other form fields are irrelevant, only parts named "file" are examined.
+        if (preg_match('/\bname="file"/i', $headers)) {
+            if (!preg_match('/\bfilename="([^"]*)"/i', $headers, $match)) {
+                return null; // a text field cannot supply the file
+            }
+            if ($match[1] !== '') {
+                if ($file !== null) {
+                    return null; // a repeated selected file part
+                }
+                $file = [
+                    'filename' => $match[1],
+                    'contents' => substr($body, $contentStart, $next - $contentStart),
+                ];
+            }
+        }
+        $position = $next;
+    }
+};
+
 $app->get('/', static fn (Request $request, Response $response): Response => $response);
 $app->post('/user', static fn (Request $request, Response $response): Response => $response);
 
 $app->get('/user/{id}', static function (Request $request, Response $response, array $args) use ($json): Response {
-    $id = $args['id'];
+    $id = urldecode($args['id']); // FastRoute matches the raw (encoded) path
     if (!preg_match('/\A[0-9]{8}\z/D', $id)) {
         return $response->withStatus(400);
     }
@@ -72,33 +140,42 @@ $app->post('/deserialization', static function (Request $request, Response $resp
     return $json($response, ['count' => count($data->items), 'checksum' => $checksum]);
 });
 
-$app->post('/upload', static function (Request $request, Response $response) use ($json): Response {
-    $type = strtolower(trim(explode(';', $request->getHeaderLine('Content-Type'), 2)[0]));
+$app->post('/upload', static function (Request $request, Response $response) use ($json, $singleFilePart): Response {
+    $contentType = $request->getHeaderLine('Content-Type');
+    $type = strtolower(trim(explode(';', $contentType, 2)[0]));
     if ($type !== 'multipart/form-data') {
         return $response->withStatus(415);
     }
-    if ($request->getUri()->getQuery() !== '') {
-        return $response->withStatus(400);
-    }
-    $file = $request->getUploadedFiles()['file'] ?? null;
-    if (!$file instanceof UploadedFileInterface || $file->getError() !== UPLOAD_ERR_OK
-        || $file->getClientFilename() === '') {
-        return $response->withStatus(400);
-    }
-    $stream = $file->getStream();
-    $hash = hash_init('sha256');
-    $first = null;
-    $last = null;
-    while (!$stream->eof()) {
-        $chunk = $stream->read(65536);
-        if ($chunk !== '') {
-            $first ??= ord($chunk[0]);
-            $last = ord($chunk[strlen($chunk) - 1]);
-            hash_update($hash, $chunk);
+    $boundary = null;
+    foreach (array_slice(explode(';', $contentType), 1) as $parameter) {
+        $pair = explode('=', $parameter, 2);
+        if (count($pair) === 2 && strtolower(trim($pair[0])) === 'boundary') {
+            $boundary = trim($pair[1]);
+            if (strlen($boundary) >= 2 && $boundary[0] === '"' && str_ends_with($boundary, '"')) {
+                $boundary = substr($boundary, 1, -1);
+            }
+            break;
         }
     }
+    // RFC 2046 section 5.1.1: 1-70 bchars, no trailing space.
+    if ($boundary === null || !preg_match("/\A[0-9A-Za-z'()+_,.\/:?=-](?:[0-9A-Za-z'()+_,.\/:? =-]{0,68}[0-9A-Za-z'()+_,.\/:?=-])?\z/", $boundary)) {
+        return $response->withStatus(400);
+    }
+    // PHP's own multipart parser drops unselected parts and keeps only the last
+    // part of a repeated name, so enable_post_data_reading is off (see
+    // config.yaml) and the raw body is checked here.
+    $file = $singleFilePart((string) $request->getBody(), $boundary);
+    if ($file === null) {
+        return $response->withStatus(400);
+    }
+    $contents = $file['contents'];
+    $size = strlen($contents);
 
-    return $json($response, ['first_byte' => $first, 'last_byte' => $last, 'checksum' => hash_final($hash)]);
+    return $json($response, [
+        'first_byte' => $size === 0 ? null : ord($contents[0]),
+        'last_byte' => $size === 0 ? null : ord($contents[$size - 1]),
+        'checksum' => hash('sha256', $contents),
+    ]);
 });
 
 $app->run();

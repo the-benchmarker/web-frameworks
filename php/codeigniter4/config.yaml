@@ -1,5 +1,3 @@
-specs: v1
-
 reviewers:
   - michalsn
 
@@ -24,6 +22,9 @@ framework:
   bootstrap:
     - mkdir writable/cache -p
     - chown -R www-data:www-data writable/cache
+    # PHP's multipart parser keeps only the last part of a repeated name and
+    # accepts truncated bodies, so /upload reads the raw body instead.
+    - echo 'enable_post_data_reading=0' > /usr/local/etc/php/conf.d/99-upload.ini
 
 language:
   version: "8.5"

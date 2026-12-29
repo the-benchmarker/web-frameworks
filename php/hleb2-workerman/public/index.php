@@ -1,5 +1,6 @@
 <?php
 
+use App\Bootstrap\AsyncBootstrap;
 use Workerman\Worker;
 use Workerman\Connection\TcpConnection;
 use Workerman\Protocols\Http\Response;
@@ -25,13 +26,13 @@ $config = [
     ],
     'system' => [
         'classes.autoload' => true,
-        'classes.preload' => false,
+        'classes.preload' => true,
         'events.used' => false,
         'async.clear.state' => false,
     ],
 ];
 
-$framework = new Hleb\HlebAsyncBootstrap(__DIR__, $config);
+$framework = new AsyncBootstrap(__DIR__, $config);
 
 $server = new Worker( 'http://0.0.0.0:3000');
 
@@ -39,6 +40,8 @@ $server->count = shell_exec('nproc') ?: 32;
 
 $server->onMessage = function (TcpConnection $connection, $request) use ($framework) {
     $res = $framework->load($request)->getResponse();
+    // Workerman does not add a Date header; the benchmark contract requires one.
+    $res->setHeader('Date', gmdate('D, d M Y H:i:s') . ' GMT');
 
     $connection->send(new Response($res->getStatus(), $res->getHeaders(),  $res->getBody()));
 };

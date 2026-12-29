@@ -14,8 +14,9 @@
 
 use Webman\Route;
 
-Route::any('/', function () {
-    return '';
-});
-
-Route::any('/user/{id}', [app\controller\User::class, 'view']);
+Route::get('/', [app\controller\User::class, 'index']);
+Route::get('/user/{id}', [app\controller\User::class, 'view']);
+Route::post('/user', [app\controller\User::class, 'create']);
+Route::get('/serialization', [app\controller\User::class, 'serialization']);
+Route::post('/deserialization', [app\controller\User::class, 'deserialization']);
+Route::post('/upload', [app\controller\User::class, 'upload']);

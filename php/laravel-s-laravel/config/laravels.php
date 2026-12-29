@@ -301,5 +301,9 @@ return [
         'log_file'           => '/dev/null',
         'enable_coroutine'   => false,
         'buffer_output_size' => 2 * 1024 * 1024, // required by laravel-s, it's default setting 2M.
+        // Swoole consumes a multipart body while parsing it into post/files,
+        // which leaves the request content empty; /upload reads the raw body.
+        'http_parse_post'    => false,
+        'http_compression'   => false,
     ],
 ];

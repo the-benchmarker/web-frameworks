@@ -1,5 +1,3 @@
-specs: v1
-
 framework:
   website: laravel.com
   version: 13.49
@@ -11,6 +9,7 @@ framework:
 
   files:
     - artisan
+    - app/Http/Middleware/DateMiddleware.php
 
   bootstrap:
     - mkdir -p bootstrap/cache
@@ -19,3 +18,6 @@ framework:
     - find /usr/src/app -type d -exec chmod 755 {} \;
     - chmod -R ug+rwx bootstrap/cache
     - php artisan config:cache
+    # PHP's multipart parser keeps only the last part of a repeated name and
+    # accepts truncated bodies, so /upload reads the raw body instead.
+    - echo 'enable_post_data_reading=0' > /usr/local/etc/php/conf.d/99-upload.ini

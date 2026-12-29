@@ -10,7 +10,10 @@ declare(strict_types=1);
  */
 
 return [
-    ['GET', '/', '\App\Controller\IndexController@index'],
-    ['GET', '/user/{id:\d+}', '\App\Controller\IndexController@get'],
-    ['POST', '/user', '\App\Controller\IndexController@create'],
+    ['GET', '/', '\\App\\Controller\\IndexController@index'],
+    ['GET', '/user/{id:.+}', '\\App\\Controller\\IndexController@get'],
+    ['POST', '/user', '\\App\\Controller\\IndexController@create'],
+    ['GET', '/serialization', '\\App\\Controller\\IndexController@serialization'],
+    ['POST', '/deserialization', '\\App\\Controller\\IndexController@deserialization'],
+    ['POST', '/upload', '\\App\\Controller\\IndexController@upload'],
 ];

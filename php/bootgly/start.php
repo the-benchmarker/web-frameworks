@@ -63,7 +63,7 @@ $Router = static function (Request $Request, Response $Response, Router $Router)
    yield $Router->route('/deserialization', function (Request $Request, Response $Response) use ($media) {
       $type = $media($Request->Header->get('Content-Type'));
       // ? Media type first, before the body is parsed
-      if (in_array($type, JSON_TYPES, true) === false && str_ends_with($type, '+json') === false) {
+      if (in_array($type, JSON_TYPES, true) === false && preg_match('/\A[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+\+json\z/D', $type) !== 1) {
          return $Response(code: 415);
       }
       if ($Request->query !== '' || str_contains($Request->URI, '?')) {
@@ -71,7 +71,7 @@ $Router = static function (Request $Request, Response $Response, Router $Router)
       }
 
       try {
-         $Body = json_decode($Request->input, false, 512, JSON_THROW_ON_ERROR);
+         $Body = json_decode($Request->Body->raw, false, 512, JSON_THROW_ON_ERROR);
       }
       catch (JsonException) {
          return $Response(code: 400);
@@ -97,26 +97,24 @@ $Router = static function (Request $Request, Response $Response, Router $Router)
 
    // # Multipart upload: exactly one uploaded `file` part
    yield $Router->route('/upload', function (Request $Request, Response $Response) use ($media) {
-      // ? Media type first, before the body is parsed
-      if ($media($Request->Header->get('Content-Type')) !== 'multipart/form-data') {
+      $contentType = (string) $Request->Header->get('Content-Type');
+      if ($media($contentType) !== 'multipart/form-data') {
          return $Response(code: 415);
       }
-      if ($Request->query !== '') {
+
+      $file = $Request->files['file'] ?? null;
+      if (! is_array($file)
+         || array_key_exists('file', $Request->fields)
+         || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
+         || ($file['name'] ?? '') === ''
+         || ! is_file($file['tmp_name'] ?? '')) {
          return $Response(code: 400);
       }
 
-      $File = $Request->files['file'] ?? null;
-      // ? Exactly one `file` part, and it must be an uploaded file (a text field cannot stand in)
-      if (
-         isset($Request->fields['file'])
-         || ! is_array($File)
-         || ! is_string($File['tmp_name'] ?? null)
-         || ($File['error'] ?? 1) !== 0
-      ) {
+      $contents = file_get_contents($file['tmp_name']);
+      if ($contents === false) {
          return $Response(code: 400);
       }
-
-      $contents = (string) file_get_contents($File['tmp_name']);
       $size = strlen($contents);
 
       return $Response->JSON->send(json_encode([

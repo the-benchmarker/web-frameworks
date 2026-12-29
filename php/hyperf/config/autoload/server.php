@@ -29,6 +29,10 @@ return [
     'settings' => [
         'worker_num' => swoole_cpu_num() * 2,
         'enable_coroutine' => false,
+        // Swoole consumes a multipart body while parsing it into post/files,
+        // which leaves the PSR-7 body empty; /upload reads the raw body.
+        'http_parse_post' => false,
+        'http_compression' => false,
         'pid_file' => BASE_PATH . '/runtime/hyperf.pid',
         'open_tcp_nodelay' => true,
         'max_coroutine' => 100000,

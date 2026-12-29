@@ -18,6 +18,7 @@ use Hyperf\Di\MethodDefinitionCollectorInterface;
 use Hyperf\Dispatcher\HttpDispatcher;
 use Hyperf\ExceptionHandler\ExceptionHandlerDispatcher;
 use Hyperf\HttpMessage\Server\Response as Psr7Response;
+use Hyperf\HttpMessage\Server\Request as Psr7Request;
 use Hyperf\HttpMessage\Stream\SwooleStream;
 use Hyperf\HttpServer\ResponseEmitter;
 use Hyperf\HttpServer\Router\Dispatched;
@@ -25,6 +26,7 @@ use Hyperf\HttpServer\Router\DispatcherFactory;
 use Hyperf\HttpServer\Server;
 use Hyperf\Codec\Json;
 use Hyperf\Context\Context;
+use Hyperf\Context\RequestContext;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Swoole\Http\Request as SwooleRequest;
@@ -54,6 +56,7 @@ class FastServer extends Server
     {
         try {
             Context::set(ResponseInterface::class, $psr7Response = new Psr7Response($response));
+            RequestContext::set(Psr7Request::loadFromSwooleRequest($request));
             $dispatched = new Dispatched(
                 $this->routerDispatcher->dispatch(...$this->initMethodAndPath($request))
             );
@@ -63,7 +66,7 @@ class FastServer extends Server
             } else {
                 $psr7Response = $this->response()->withStatus(404);
             }
-        } catch (Throwable $throwable) {
+        } catch (\Throwable $throwable) {
             // Delegate the exception to exception handler.
             $psr7Response = $this->exceptionHandlerDispatcher->dispatch($throwable, $this->exceptionHandlers);
         } finally {
@@ -78,7 +81,7 @@ class FastServer extends Server
      */
     protected function handleFound(Dispatched $dispatched)
     {
-        if ($dispatched->handler->callback instanceof Closure) {
+        if ($dispatched->handler->callback instanceof \Closure) {
             $response = call($dispatched->handler->callback);
         } else {
             [$controller, $action] = explode('::', $dispatched->handler->callback);

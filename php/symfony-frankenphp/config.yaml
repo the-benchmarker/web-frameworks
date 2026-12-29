@@ -1,10 +1,8 @@
-specs: v2
-
 language:
   version: "8.5"
   engines:
     frankenphp:
-      command: frankenphp php-server --listen :3000 --root /app/public --no-compress
+      command: frankenphp php-server --listen :3000 --root /app/public --no-compress --access-log=false
 
 framework:
   website: symfony.com
@@ -18,3 +16,6 @@ framework:
   bootstrap:
     - mkdir -p var/log var/cache
     - php bin/console cache:warmup --no-debug
+    # PHP's multipart parser keeps only the last part of a repeated name and
+    # accepts truncated bodies, so /upload reads the raw body instead.
+    - echo 'enable_post_data_reading=0' > /usr/local/etc/php/conf.d/99-upload.ini
