@@ -1,12 +1,14 @@
 FROM dart:3.14 AS build
 
-WORKDIR /app/{{source_dir}}
-COPY benchmark/pubspec.yaml /app/benchmark/
-COPY {{source_dir}}/pubspec.yaml ./
+WORKDIR /app
+
+
+{{#files}}
+  COPY '{{source}}' '{{target}}'
+{{/files}}
+
 RUN dart pub get
 
-COPY benchmark/lib /app/benchmark/lib
-COPY {{source_dir}}/ ./
 {{#bootstrap}}
 RUN {{{.}}}
 {{/bootstrap}}

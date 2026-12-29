@@ -1,7 +1,7 @@
 import 'dart:io' show ContentType, HttpDate, HttpException, HttpStatus;
 
-import 'package:benchmark/benchmark.dart' as benchmark;
-import 'package:benchmark/cluster.dart';
+import 'benchmark.dart' as benchmark;
+import 'cluster.dart';
 import 'package:spry/osrv.dart' show Server;
 import 'package:spry/osrv/dart.dart' show serve;
 import 'package:spry/spry.dart';

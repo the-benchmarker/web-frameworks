@@ -5,7 +5,6 @@ environment:
   sdk: ^3.14.0
 
 dependencies:
-  benchmark:
-    path: ../benchmark
+  crypto: ^3.0.8
   mime: ^2.1.0
   stream: ">=5.2.2 <5.3.0"

@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:benchmark/benchmark.dart' as benchmark;
-import 'package:benchmark/cluster.dart';
+import 'benchmark.dart' as benchmark;
+import 'cluster.dart';
 import 'package:mime/mime.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;

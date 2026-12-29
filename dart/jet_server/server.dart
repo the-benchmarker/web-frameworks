@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io' show ContentType, HttpDate, HttpException, Platform;
 import 'dart:typed_data';
 
-import 'package:benchmark/benchmark.dart' as benchmark;
-import 'package:benchmark/cluster.dart';
+import 'benchmark.dart' as benchmark;
+import 'cluster.dart';
 import 'package:jet_server/jet_server.dart';
 
-import 'multipart.dart';
+import 'jet_multipart.dart';
 
 Future<void> main() =>
     Platform.isLinux ? runWorkers(startServer) : startServer();
