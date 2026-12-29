@@ -1,22 +1,65 @@
-from litestar import Litestar, MediaType, get, post
+"""Serve the six v2 benchmark routes with Litestar."""
+import logging, sys
 
+logging.disable(logging.CRITICAL)
+
+from litestar import Litestar, MediaType, Request, get, post
+from litestar.response import Response as LSResponse
+from v2 import (
+    compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
+    media_type, parse_serialization_query, validate_boundary,
+    validate_deserialization, validate_user_id,
+)
 
 @get("/", media_type=MediaType.TEXT)
 async def index() -> str:
     return ""
 
+@get("/user/{user_id:str}", media_type=MediaType.JSON)
+async def get_user(user_id: str) -> LSResponse:
+    result = validate_user_id(user_id)
+    if result is None:
+        return LSResponse(content=None, status_code=400)
+    return LSResponse(content=json_dumps(result).decode(), media_type=MediaType.JSON)
 
-@get("/user/{id:int}", media_type=MediaType.TEXT)
-async def get_user(id: int) -> str:
-    return f"{id}".encode()
-
-
-@post("/user", media_type=MediaType.TEXT)
+@post("/user", media_type=MediaType.TEXT, status_code=200)
 async def create_user() -> str:
     return ""
 
+@get("/serialization", media_type=MediaType.JSON)
+async def serialization(request: Request) -> LSResponse:
+    result = parse_serialization_query(request.query_params)
+    if result is None:
+        return LSResponse(content=None, status_code=400)
+    return LSResponse(content=json_dumps(result).decode(), media_type=MediaType.JSON)
+
+@post("/deserialization", media_type=MediaType.JSON, status_code=200)
+async def deserialization(request: Request) -> LSResponse:
+    mt = media_type(request.headers.get("Content-Type"))
+    if not is_json_media_type(mt):
+        return LSResponse(content=None, status_code=415)
+    if request.query_params:
+        return LSResponse(content=None, status_code=400)
+    result = validate_deserialization(await request.body())
+    if result is None:
+        return LSResponse(content=None, status_code=400)
+    return LSResponse(content=json_dumps(result).decode(), media_type=MediaType.JSON)
+
+@post("/upload", media_type=MediaType.JSON, status_code=200)
+async def upload(request: Request) -> LSResponse:
+    ct = request.headers.get("Content-Type", "")
+    if not is_multipart_form_data(media_type(ct)):
+        return LSResponse(content=None, status_code=415)
+    if validate_boundary(ct) is None:
+        return LSResponse(content=None, status_code=400)
+    form = await request.form()
+    file = form.get("file")
+    if not file or not getattr(file, "filename", None):
+        return LSResponse(content=None, status_code=400)
+    data = await file.read()
+    return LSResponse(content=json_dumps(compute_upload(data)).decode(), media_type=MediaType.JSON)
 
 app = Litestar(
-    route_handlers=[index, get_user, create_user],
+    route_handlers=[index, get_user, create_user, serialization, deserialization, upload],
     openapi_config=None,
 )

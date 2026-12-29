@@ -1,24 +1,30 @@
-from tg import MinimalApplicationConfigurator, RestController, TGController, expose
+"""Serve the six v2 benchmark routes with TurboGears."""
+import logging, sys
 
+logging.disable(logging.CRITICAL)
 
-class UserController(RestController):
-    @expose()
-    def post(self):
-        return ""
-
-    @expose()
-    def get_one(self, id):
-        return id
-
+from tg import expose, AppConfig, TGController, response
+from v2 import (
+    compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
+    media_type, parse_serialization_query, validate_boundary,
+    validate_deserialization, validate_user_id,
+)
 
 class RootController(TGController):
-    user = UserController()
-
     @expose()
     def index(self):
         return ""
 
+    @expose()
+    def user(self, id=None):
+        if id is None:
+            return ""
+        result = validate_user_id(id)
+        if result is None:
+            response.status = 400
+            return ""
+        response.content_type = "application/json"
+        return json_dumps(result).decode()
 
-config = MinimalApplicationConfigurator()
-config.update_blueprint({"root_controller": RootController()})
+config = AppConfig(minimal=True, root_controller=RootController())
 app = config.make_wsgi_app()

@@ -4,7 +4,6 @@ from masonite.views import View
 from masonite.request import Request
 from masonite.controllers import Controller
 
-
 class UserController(Controller):
     """WelcomeController Controller Class."""
 

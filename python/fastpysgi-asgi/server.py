@@ -1,6 +1,5 @@
 import fastpysgi
 
-
 async def app(scope, receive, send):
     if scope["type"] != "http":
         return
@@ -41,7 +40,6 @@ async def app(scope, receive, send):
 
     await send({"type": "http.response.start", "status": 404, "headers": []})
     await send({"type": "http.response.body", "body": b"", "more_body": False})
-
 
 if __name__ == "__main__":
     import optparse

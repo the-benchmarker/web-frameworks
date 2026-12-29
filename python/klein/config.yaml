@@ -1,5 +1,3 @@
-specs: v1
-
 framework:
   github: twisted/klein
   version: 24.8

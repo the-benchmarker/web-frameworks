@@ -9,10 +9,8 @@ from starlette.datastructures import UploadFile
 
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 
-
 def _is_eight_ascii_digits(s: str) -> bool:
     return len(s) == 8 and s.isascii() and s.isdigit()
-
 
 def _parse_seed_query(raw_query: bytes) -> str | None:
     if not raw_query or b"&" in raw_query or b"=" not in raw_query:
@@ -33,7 +31,6 @@ def _parse_seed_query(raw_query: bytes) -> str | None:
         return None
     return val
 
-
 def _is_json_content_type(ct: str | None) -> bool:
     if not ct:
         return False
@@ -44,7 +41,6 @@ def _is_json_content_type(ct: str | None) -> bool:
         slash = media.find("/")
         return slash > 0 and slash + 1 < len(media) - 5
     return False
-
 
 def _extract_multipart_boundary(ct: str | None) -> tuple[int, str | None]:
     if not ct:
@@ -65,10 +61,8 @@ def _extract_multipart_boundary(ct: str | None) -> tuple[int, str | None]:
             return 200, v
     return 400, None
 
-
 def _reject_json_constant(_: str):
     raise ValueError("non-finite JSON constant")
-
 
 def _validate_deserialization(body: bytes) -> int | None:
     if not body:
@@ -99,11 +93,9 @@ def _validate_deserialization(body: bytes) -> int | None:
         total += iv
     return total
 
-
 @app.get("/")
 async def index():
     return Response(content=b"", status_code=200)
-
 
 @app.get("/user/{id}")
 async def get_user(id: str):
@@ -111,11 +103,9 @@ async def get_user(id: str):
         return Response(content=b"", status_code=400)
     return JSONResponse({"id": id})
 
-
 @app.post("/user")
 async def create_user():
     return Response(content=b"", status_code=200)
-
 
 @app.get("/serialization")
 async def serialization(request: Request):
@@ -123,7 +113,6 @@ async def serialization(request: Request):
     if seed is None:
         return Response(content=b"", status_code=400)
     return JSONResponse([{"seed": seed} for _ in range(100)])
-
 
 @app.post("/deserialization")
 async def deserialization(request: Request):
@@ -136,7 +125,6 @@ async def deserialization(request: Request):
     if checksum is None:
         return Response(content=b"", status_code=400)
     return JSONResponse({"count": 100, "checksum": checksum})
-
 
 @app.post("/upload")
 async def upload(request: Request):

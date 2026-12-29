@@ -1,5 +1,3 @@
-specs: v1
-
 reviewers:
   - gi0baro
 
@@ -13,4 +11,4 @@ framework:
 language:
   engines:
     emmett:
-      command: emmett serve --host 0.0.0.0 --port 3000 --workers $(nproc)
+      command: emmett --app server:app serve --host 0.0.0.0 --port 3000 --workers $(nproc)

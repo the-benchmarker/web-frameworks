@@ -4,19 +4,15 @@ import re
 from decimal import Decimal, InvalidOperation
 from urllib.parse import parse_qsl
 
-
 def media_type(value):
     return (value or '').split(';', 1)[0].strip().lower()
-
 
 def json_type(value):
     media = media_type(value)
     return media in ('application/json', 'text/x-json', 'application/jsonrequest') or media.endswith('+json')
 
-
 def valid_id(value):
     return isinstance(value, str) and re.fullmatch(r'[0-9]{8}', value) is not None
-
 
 def seed_from_query(query):
     pairs = parse_qsl(query, keep_blank_values=True)
@@ -26,7 +22,6 @@ def seed_from_query(query):
     if not re.fullmatch(r'[a-z]{8}', seed):
         raise ValueError('invalid seed')
     return seed
-
 
 def deserialize(raw):
     body = json.loads(raw, parse_float=Decimal, parse_constant=lambda _: None)
@@ -40,7 +35,6 @@ def deserialize(raw):
         checksum += int(value)
     return {'count': 100, 'checksum': checksum}
 
-
 def sample(chunks):
     digest = hashlib.sha256()
     first = last = None
@@ -52,18 +46,15 @@ def sample(chunks):
             digest.update(chunk)
     return {'first_byte': first, 'last_byte': last, 'checksum': digest.hexdigest()}
 
-
 from email import policy
 from email.message import Message
 from email.parser import BytesParser
 from io import BytesIO
 from urllib.parse import urlencode
 
-
 def query_from_mapping(values):
     return urlencode([(key, value) for key, entry in values.items()
                       for value in (entry if isinstance(entry, list) else [entry])])
-
 
 def reply(route, id=None, query='', content_type='', body=b''):
     try:
@@ -88,7 +79,6 @@ def reply(route, id=None, query='', content_type='', body=b''):
     except (ValueError, TypeError, UnicodeError, InvalidOperation, OverflowError):
         return 400, {}, b''
 
-
 def boundary_from(content_type):
     message = Message()
     message['Content-Type'] = content_type or ''
@@ -96,7 +86,6 @@ def boundary_from(content_type):
     if not isinstance(boundary, str) or not re.fullmatch(r"[0-9A-Za-z'()+_,./:=? -]{1,70}", boundary) or boundary.endswith(' '):
         raise ValueError('invalid boundary')
     return boundary
-
 
 def file_reply(content_type, files, text_fields=()):
     if media_type(content_type) != 'multipart/form-data':
@@ -111,7 +100,6 @@ def file_reply(content_type, files, text_fields=()):
         return 200, {'Content-Type': 'application/json'}, json.dumps(value, separators=(',', ':')).encode()
     except (ValueError, TypeError, OSError):
         return 400, {}, b''
-
 
 def raw_upload(content_type, body):
     if media_type(content_type) != 'multipart/form-data':
@@ -136,7 +124,6 @@ def raw_upload(content_type, body):
         return file_reply(content_type, files, fields)
     except (ValueError, TypeError, UnicodeError, OSError):
         return 400, {}, b''
-
 
 def asgi_response(result):
     from jero import BytesResponse

@@ -8,10 +8,8 @@ from blacksheep.server.responses import json as json_response
 
 app = Application()
 
-
 def _is_eight_ascii_digits(s: str) -> bool:
     return len(s) == 8 and s.isascii() and s.isdigit()
-
 
 def _parse_seed_query(raw_query: bytes) -> str | None:
     if not raw_query or b"&" in raw_query or b"=" not in raw_query:
@@ -32,7 +30,6 @@ def _parse_seed_query(raw_query: bytes) -> str | None:
         return None
     return val
 
-
 def _is_json_content_type(ct: bytes | None) -> bool:
     if not ct:
         return False
@@ -43,7 +40,6 @@ def _is_json_content_type(ct: bytes | None) -> bool:
         slash = media.find(b"/")
         return slash > 0 and slash + 1 < len(media) - 5
     return False
-
 
 def _extract_multipart_boundary(ct: bytes | None) -> tuple[int, bytes | None]:
     if not ct:
@@ -64,7 +60,6 @@ def _extract_multipart_boundary(ct: bytes | None) -> tuple[int, bytes | None]:
             return 200, v
     return 400, None
 
-
 def _parse_content_disposition(header_val: bytes) -> tuple[str | None, str | None]:
     name = None
     filename = None
@@ -81,7 +76,6 @@ def _parse_content_disposition(header_val: bytes) -> tuple[str | None, str | Non
         elif k == b"filename":
             filename = v.decode("latin-1")
     return name, filename
-
 
 def _parse_multipart_upload(body: bytes, boundary: bytes) -> bytes | None:
     delim = b"--" + boundary
@@ -139,10 +133,8 @@ def _parse_multipart_upload(body: bytes, boundary: bytes) -> bytes | None:
             return found_file
         pos = next_delim_pos + token_len + 2
 
-
 def _reject_json_constant(_: str):
     raise ValueError("non-finite JSON constant")
-
 
 def _validate_deserialization(body: bytes) -> int | None:
     if not body:
@@ -173,11 +165,9 @@ def _validate_deserialization(body: bytes) -> int | None:
         total += iv
     return total
 
-
 @app.router.get("/")
 async def home(_) -> Response:
     return Response(200)
-
 
 @app.router.get("/user/:id")
 async def user_info(_, id: str) -> Response:
@@ -185,11 +175,9 @@ async def user_info(_, id: str) -> Response:
         return Response(400)
     return json_response({"id": id})
 
-
 @app.router.post("/user")
 async def user(_) -> Response:
     return Response(200)
-
 
 @app.router.get("/serialization")
 async def serialization(request: Request) -> Response:
@@ -198,7 +186,6 @@ async def serialization(request: Request) -> Response:
     if seed is None:
         return Response(400)
     return json_response([{"seed": seed} for _ in range(100)])
-
 
 @app.router.post("/deserialization")
 async def deserialization(request: Request) -> Response:
@@ -213,7 +200,6 @@ async def deserialization(request: Request) -> Response:
     if checksum is None:
         return Response(400)
     return json_response({"count": 100, "checksum": checksum})
-
 
 @app.router.post("/upload")
 async def upload(request: Request) -> Response:

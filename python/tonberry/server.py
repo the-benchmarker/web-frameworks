@@ -1,19 +1,28 @@
-from tonberry import create_app, expose
-from tonberry.content_types import TextPlain
+"""Serve the six v2 benchmark routes with Tonberry."""
+import logging, sys
 
+logging.disable(logging.CRITICAL)
 
-class Root:
-    @expose.get
-    async def index(self) -> TextPlain:
-        return ""
+from tonberry import Tonberry, Request, Response
+from v2 import (
+    compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
+    media_type, parse_serialization_query, validate_boundary,
+    validate_deserialization, validate_user_id,
+)
 
-    @expose.post
-    async def user(self) -> TextPlain:
-        return ""
+app = Tonberry()
 
-    @expose.get
-    async def user(self, user_id: int) -> TextPlain:
-        return user_id
+@app.route("/", methods=["GET"])
+async def index(request: Request) -> Response:
+    return Response(text="")
 
+@app.route("/user/{id}", methods=["GET"])
+async def get_user(request: Request, id: str) -> Response:
+    result = validate_user_id(id)
+    if result is None:
+        return Response(status=400)
+    return Response(text=json_dumps(result).decode(), content_type="application/json")
 
-app = create_app(root=Root)
+@app.route("/user", methods=["POST"])
+async def create_user(request: Request) -> Response:
+    return Response(text="")

@@ -1,47 +1,105 @@
-#! /usr/bin/env python3
+"""Serve the six v2 benchmark routes with CherryPy.
 
+CherryPy's default dispatcher passes query string parameters as keyword
+arguments to exposed methods, so every handler accepts **kwargs and reads
+the authoritative parameter set from cherrypy.request.params.
+"""
+import logging
+
+logging.disable(logging.CRITICAL)
 
 import cherrypy
+from v2 import (
+    compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
+    media_type, parse_multipart_file, serialization_response,
+    validate_boundary, validate_deserialization, validate_user_id,
+)
 
-IS_STANDALONE = __name__ == "__main__"
+
+def _json(data: object, status: int = 200) -> bytes:
+    cherrypy.response.status = status
+    cherrypy.response.headers["Content-Type"] = "application/json"
+    return json_dumps(data)
 
 
-class WebRoot:
+class Root:
     @cherrypy.expose
-    def index(self):
-        return ""
+    def index(self, **kwargs):
+        if cherrypy.request.method != "GET":
+            raise cherrypy.HTTPError(405)
+        return b""
+
+    @cherrypy.expose
+    def user(self, user_id=None, **kwargs):
+        method = cherrypy.request.method
+        if method == "POST" and user_id is None:
+            return b""
+        if method == "GET" and user_id is not None:
+            result = validate_user_id(user_id)
+            if result is None:
+                raise cherrypy.HTTPError(400)
+            return _json(result)
+        raise cherrypy.HTTPError(404)
+
+    @cherrypy.expose
+    def serialization(self, **kwargs):
+        if cherrypy.request.method != "GET":
+            raise cherrypy.HTTPError(405)
+        # cherrypy.request.params merges query string and body params.
+        # For a GET request it is exactly the query string parameters.
+        params = cherrypy.request.params
+        seed = params.get("seed")
+        result = serialization_response(seed, len(params))
+        if result is None:
+            raise cherrypy.HTTPError(400)
+        return _json(result)
+
+    @cherrypy.expose
+    def deserialization(self, **kwargs):
+        if cherrypy.request.method != "POST":
+            raise cherrypy.HTTPError(405)
+        mt = media_type(cherrypy.request.headers.get("Content-Type") or "")
+        if not is_json_media_type(mt):
+            raise cherrypy.HTTPError(415)
+        # Query string parameters arrive as kwargs; reject if any present.
+        if kwargs:
+            raise cherrypy.HTTPError(400)
+        result = validate_deserialization(cherrypy.request.body.read())
+        if result is None:
+            raise cherrypy.HTTPError(400)
+        return _json(result)
+
+    @cherrypy.expose
+    def upload(self, **kwargs):
+        if cherrypy.request.method != "POST":
+            raise cherrypy.HTTPError(405)
+        ct = cherrypy.request.headers.get("Content-Type") or ""
+        if not is_multipart_form_data(media_type(ct)):
+            raise cherrypy.HTTPError(415)
+        boundary = validate_boundary(ct)
+        if boundary is None:
+            raise cherrypy.HTTPError(400)
+        # CherryPy parses multipart natively and passes fields as kwargs.
+        # The file field arrives as a cherrypy._cpreqbody.Part object.
+        file_field = kwargs.get("file")
+        if file_field is None:
+            raise cherrypy.HTTPError(400)
+        # Handle both single file and list of files.
+        files = file_field if isinstance(file_field, list) else [file_field]
+        selected = [f for f in files if hasattr(f, "filename") and f.filename]
+        if len(selected) != 1:
+            raise cherrypy.HTTPError(400)
+        return _json(compute_upload(selected[0].file.read()))
 
 
-@cherrypy.expose
-class UserAPI:
-    def GET(self, user_id):
-        return user_id
-
-    def POST(self):
-        return ""
-
-
-WebRoot.user = UserAPI()
-
-
-global_config = {
-    "environment": "production" if IS_STANDALONE else "embedded",
+cherrypy.config.update({
+    "environment": "production",
     "log.screen": False,
-}
-config = {"/user": {"request.dispatch": cherrypy.dispatch.MethodDispatcher()}}
+    "server.socket_host": "0.0.0.0",
+    "server.socket_port": 3000,
+})
+app = cherrypy.tree.mount(Root(), "")
 
-
-cherrypy.config.update(global_config)
-
-if not IS_STANDALONE:
-    # on top of another WSGI server
-    # https://docs.cherrypy.org/en/latest/deploy.html#uwsgi
-    cherrypy.server.unsubscribe()
+if __name__ == "__main__":
     cherrypy.engine.start()
-
-app = cherrypy.tree.mount(WebRoot(), "", config)
-
-
-# standalone self-test
-# python3 -m this_module_name
-IS_STANDALONE and cherrypy.quickstart(app)
+    cherrypy.engine.block()

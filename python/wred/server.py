@@ -4,19 +4,15 @@ import re
 from decimal import Decimal, InvalidOperation
 from urllib.parse import parse_qsl
 
-
 def media_type(value):
     return (value or '').split(';', 1)[0].strip().lower()
-
 
 def json_type(value):
     media = media_type(value)
     return media in ('application/json', 'text/x-json', 'application/jsonrequest') or media.endswith('+json')
 
-
 def valid_id(value):
     return isinstance(value, str) and re.fullmatch(r'[0-9]{8}', value) is not None
-
 
 def seed_from_query(query):
     pairs = parse_qsl(query, keep_blank_values=True)
@@ -26,7 +22,6 @@ def seed_from_query(query):
     if not re.fullmatch(r'[a-z]{8}', seed):
         raise ValueError('invalid seed')
     return seed
-
 
 def deserialize(raw):
     body = json.loads(raw, parse_float=Decimal, parse_constant=lambda _: None)
@@ -40,7 +35,6 @@ def deserialize(raw):
         checksum += int(value)
     return {'count': 100, 'checksum': checksum}
 
-
 def sample(chunks):
     digest = hashlib.sha256()
     first = last = None
@@ -52,14 +46,12 @@ def sample(chunks):
             digest.update(chunk)
     return {'first_byte': first, 'last_byte': last, 'checksum': digest.hexdigest()}
 
-
 from email import policy
 from email.parser import BytesParser
 from contextvars import ContextVar
 
 current_scope = ContextVar('current_scope')
 current_body = ContextVar('current_body', default=b'')
-
 
 def multipart(content_type, body):
     match = re.search(r'(?:^|;)\s*boundary=(?:"([^"]*)"|([^;\s]*))', content_type, re.I)
@@ -89,7 +81,6 @@ def multipart(content_type, body):
         raise ValueError('missing file')
     return sample([selected])
 
-
 def contract(route, id=None, query='', content_type='', body=b''):
     try:
         if route == 'empty':
@@ -116,7 +107,6 @@ def contract(route, id=None, query='', content_type='', body=b''):
         return 200, {'Content-Type': 'application/json'}, json.dumps(result, separators=(',', ':')).encode()
     except (ValueError, TypeError, UnicodeError, InvalidOperation, OverflowError):
         return 400, {}, b''
-
 
 class CaptureBody:
     """Expose the raw query and body to routers without a multipart parser."""
@@ -152,7 +142,6 @@ class CaptureBody:
         finally:
             current_scope.reset(scope_token)
             current_body.reset(body_token)
-
 
 def from_scope(route, id=None):
     scope = current_scope.get()

@@ -5,10 +5,8 @@ from urllib.parse import unquote_plus
 
 from django.http import HttpResponse, JsonResponse
 
-
 def _is_eight_ascii_digits(s: str) -> bool:
     return len(s) == 8 and s.isascii() and s.isdigit()
-
 
 def _parse_seed_query(raw_query: str) -> str | None:
     if not raw_query or "&" in raw_query or "=" not in raw_query:
@@ -26,7 +24,6 @@ def _parse_seed_query(raw_query: str) -> str | None:
         return None
     return val
 
-
 def _is_json_content_type(ct: str | None) -> bool:
     if not ct:
         return False
@@ -37,7 +34,6 @@ def _is_json_content_type(ct: str | None) -> bool:
         slash = media.find("/")
         return slash > 0 and slash + 1 < len(media) - 5
     return False
-
 
 def _extract_multipart_boundary(ct: str | None) -> tuple[int, bytes | None]:
     if not ct:
@@ -58,7 +54,6 @@ def _extract_multipart_boundary(ct: str | None) -> tuple[int, bytes | None]:
             return 200, v.encode("latin-1")
     return 400, None
 
-
 def _parse_content_disposition(header_val: bytes) -> tuple[str | None, str | None]:
     name = None
     filename = None
@@ -75,7 +70,6 @@ def _parse_content_disposition(header_val: bytes) -> tuple[str | None, str | Non
         elif k == b"filename":
             filename = v.decode("latin-1")
     return name, filename
-
 
 def _parse_multipart_upload(body: bytes, boundary: bytes) -> bytes | None:
     delim = b"--" + boundary
@@ -133,10 +127,8 @@ def _parse_multipart_upload(body: bytes, boundary: bytes) -> bytes | None:
             return found_file
         pos = next_delim_pos + token_len + 2
 
-
 def _reject_json_constant(_: str):
     raise ValueError("non-finite JSON constant")
-
 
 def _validate_deserialization(body: bytes) -> int | None:
     if not body:
@@ -167,12 +159,10 @@ def _validate_deserialization(body: bytes) -> int | None:
         total += iv
     return total
 
-
 def index(request):
     if request.method != "GET":
         return HttpResponse(status=405)
     return HttpResponse(b"", status=200)
-
 
 def get_user(request, user_id):
     if request.method != "GET":
@@ -181,12 +171,10 @@ def get_user(request, user_id):
         return HttpResponse(b"", status=400)
     return JsonResponse({"id": user_id})
 
-
 def create_user(request):
     if request.method != "POST":
         return HttpResponse(status=405)
     return HttpResponse(b"", status=200)
-
 
 def serialization(request):
     if request.method != "GET":
@@ -195,7 +183,6 @@ def serialization(request):
     if seed is None:
         return HttpResponse(b"", status=400)
     return JsonResponse([{"seed": seed} for _ in range(100)], safe=False)
-
 
 def deserialization(request):
     if request.method != "POST":
@@ -208,7 +195,6 @@ def deserialization(request):
     if checksum is None:
         return HttpResponse(b"", status=400)
     return JsonResponse({"count": 100, "checksum": checksum})
-
 
 def upload(request):
     if request.method != "POST":

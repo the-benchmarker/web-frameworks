@@ -40,7 +40,6 @@ DRIVERS = {
     },
 }
 
-
 """Static Files
 Put anywhere you keep your static assets in a key, value dictionary here
 The key will be the folder you put your assets in relative to the root

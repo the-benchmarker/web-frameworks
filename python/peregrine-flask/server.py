@@ -11,10 +11,8 @@ logging.getLogger("werkzeug").disabled = True
 app = Flask(__name__)
 app.logger.disabled = True
 
-
 def _is_eight_ascii_digits(s: str) -> bool:
     return len(s) == 8 and s.isascii() and s.isdigit()
-
 
 def _parse_seed_query(raw_query: bytes) -> str | None:
     if not raw_query or b"&" in raw_query or b"=" not in raw_query:
@@ -35,7 +33,6 @@ def _parse_seed_query(raw_query: bytes) -> str | None:
         return None
     return val
 
-
 def _is_json_content_type(ct: str | None) -> bool:
     if not ct:
         return False
@@ -46,7 +43,6 @@ def _is_json_content_type(ct: str | None) -> bool:
         slash = media.find("/")
         return slash > 0 and slash + 1 < len(media) - 5
     return False
-
 
 def _extract_multipart_boundary(ct: str | None) -> tuple[int, str | None]:
     if not ct:
@@ -67,10 +63,8 @@ def _extract_multipart_boundary(ct: str | None) -> tuple[int, str | None]:
             return 200, v
     return 400, None
 
-
 def _reject_json_constant(_: str):
     raise ValueError("non-finite JSON constant")
-
 
 def _validate_deserialization(body: bytes) -> int | None:
     if not body:
@@ -101,11 +95,9 @@ def _validate_deserialization(body: bytes) -> int | None:
         total += iv
     return total
 
-
 @app.route("/", methods=["GET"])
 def index():
     return Response(b"", status=200)
-
 
 @app.route("/user/<id>", methods=["GET"])
 def user_info(id: str):
@@ -113,11 +105,9 @@ def user_info(id: str):
         return Response(b"", status=400)
     return jsonify({"id": id})
 
-
 @app.route("/user", methods=["POST"])
 def user():
     return Response(b"", status=200)
-
 
 @app.route("/serialization", methods=["GET"])
 def serialization():
@@ -125,7 +115,6 @@ def serialization():
     if seed is None:
         return Response(b"", status=400)
     return jsonify([{"seed": seed} for _ in range(100)])
-
 
 @app.route("/deserialization", methods=["POST"])
 def deserialization():
@@ -137,7 +126,6 @@ def deserialization():
     if checksum is None:
         return Response(b"", status=400)
     return jsonify({"count": 100, "checksum": checksum})
-
 
 @app.route("/upload", methods=["POST"])
 def upload():
