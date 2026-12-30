@@ -1,5 +1,6 @@
 [deps]
 Mongoose = "494b707d-6180-4d60-8018-fdbee1ff8085"
+SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
 
 [compat]
-Mongoose = "~0.4.0"
+Mongoose = "~0.6.0"
