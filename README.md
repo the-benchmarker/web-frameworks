@@ -38,9 +38,11 @@ V2 is the default contract. At this revision, **16 of 442 framework
 implementations use v2** and **426 still select v1** in their framework
 `config.yaml` files. To migrate a v1 implementation:
 
-1. Update the app to implement the six routes and validation rules in the
+1. Update the app to implement the six core routes and validation rules in the
    [v2 scenario](SCENARIO.md). In particular, `/user/{id}` returns a JSON ID,
    and v2 adds JSON serialization, JSON deserialization, and multipart upload.
+   Implement [deep routing](SCENARIO.md#deep-routing) and set top-level
+   `deep_routing: true` to enable its correctness checks during the rollout.
 2. Remove the top-level `specs: v1` line from its `config.yaml`. Omission selects
    v2; adding `specs: v2` is unnecessary.
 3. Regenerate its commands and run the full correctness suite:
@@ -78,6 +80,7 @@ verify that responses stay uncompressed.
 |:--|:--|
 | `default.lua` | `GET /`, `GET /user/42` (v1) |
 | `user_post.lua` | `POST /user` with an empty `text/plain` body |
+| `deep_capture.lua` | Deep GET with two changing eight-digit captures |
 | `user_id.lua` | `GET /user/:id` |
 | `serialization.lua` | `GET /serialization` |
 | `deserialization.lua` | `POST /deserialization` |
@@ -95,6 +98,23 @@ The v2 workloads (dynamic routing, JSON serialization, JSON deserialization,
 and multipart uploads) are measured once every implementation uses v2.
 The exact mapping used by command generation is in
 [`.tasks/workloads.rb`](.tasks/workloads.rb).
+
+#### Comparing v2 routers
+
+Generate commands with `ROUTES=v2-routing bundle exec rake config`. For v2
+frameworks with `deep_routing: true` (initially `go/nethttp`), this selects
+seven separate GET measurements. Compare the root and shallow ID with the
+deep static and two-capture paths, then compare an early miss (`/missing`)
+with a final-segment miss on each deep path. The two-capture hit and miss
+replay the same sequence of organizations and releases, changing only the last
+segment from `summary` to `history`. The fixed paths use `default.lua`.
+Other implementations keep the two shared measurements.
+
+Run the correctness suite first to verify the expected 404s. The routing
+comparison writes raw reports under `.routing-results/<concurrency>/` in the
+framework directory. zrk counts 404s as HTTP errors, so these reports stay
+outside the results importer. Compare achieved rates and latency directly.
+Miss timings include the framework's error response.
 
 To test an already running implementation directly:
 

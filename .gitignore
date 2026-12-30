@@ -62,6 +62,7 @@ __pycache__/
 
 
 .results
+.routing-results
 
 # Copied into framework Docker build contexts by `rake config`
 /*/*/test.bin

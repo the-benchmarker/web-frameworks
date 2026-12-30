@@ -21,10 +21,14 @@ eight-digit ID validation, or the three additional payload routes.
 
 ## V2: six-route scenario
 
-Implement these six routes on port `3000` using the framework's normal routing,
+Implement the six core routes on port `3000` using the framework's normal routing,
 parameter extraction, JSON, and multipart facilities. No database, authentication,
 session, external service, or background job is needed. All requirements below
-apply to v2. New implementations should implement this version.
+apply to v2. New implementations should also implement the [deep routes](#deep-routing)
+and set top-level `deep_routing: true` in their framework config. This flag
+lets existing v2 implementations migrate incrementally. All v2 implementations
+must return HTTP 404 for unknown paths such as `/missing` and extra segments
+such as `/user/00000042/extra`.
 
 Performance measurements use dynamic routing, JSON serialization, JSON
 deserialization, and multipart uploads. `GET /` and `POST /user` are required
@@ -92,6 +96,23 @@ validation: `/user/%30%30%30%30%30%30%34%32` has ID `00000042`.
 
 Reject invalid IDs with `400`, or `404` if routing rejects the path. Read the ID
 from the route parameters; query parameters cannot replace it.
+
+### Deep routing
+
+Register two GET routes with the same structure using the framework's router.
+The fully static route takes precedence even though it also fits the capture
+pattern. See [Go net/http](go/nethttp/main.go) for an implementation.
+
+| Path | HTTP 200 response |
+| --- | --- |
+| `/api/v2/organizations/current/projects/active/releases/latest/builds/summary` | Empty body |
+| `/api/v2/organizations/{org}/projects/active/releases/{release}/builds/summary` | JSON with only `org` and `release`, for example `{"org":"00000042","release":"00000007"}` |
+
+Apply the same decoding, eight-digit validation and query isolation as for
+`/user/{id}` to each capture. Replacing the final `summary` with `history` on
+either path or appending `/extra` must return 404. Use the normal router miss
+handling. The error body is unspecified. The [executable examples](.spec/v2/deep_routing.feature)
+cover precedence, independent captures and late misses.
 
 ## 3. Method dispatch
 
