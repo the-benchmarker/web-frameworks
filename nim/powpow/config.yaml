@@ -2,7 +2,7 @@ specs: v1
 
 framework:
   github: openpeeps/powpow
-  version: 0.2
+  version: 0.3
   build_opts:
     - "-d:powpowPewPew"
 
