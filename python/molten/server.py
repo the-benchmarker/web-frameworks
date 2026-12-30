@@ -4,57 +4,70 @@ import logging, sys
 logging.disable(logging.CRITICAL)
 
 from molten import App, Route, Request, Response
+from molten.http import HTTP_200, HTTP_400, HTTP_415
 from benchmark import (
     compute_upload, is_json_media_type, is_multipart_form_data, json_dumps,
-    media_type, parse_serialization_query, validate_boundary,
+    media_type, parse_multipart_file, parse_serialization_query, validate_boundary,
     validate_deserialization, validate_user_id,
 )
 
-async def index(request: Request) -> Response:
-    return Response(status=200, content=b"")
 
-async def get_user(request: Request) -> Response:
-    result = validate_user_id(request.params.path.get("id", ""))
+def index(request: Request) -> Response:
+    return Response(HTTP_200, content="")
+
+
+def get_user(id: str, request: Request) -> Response:
+    result = validate_user_id(id)
     if result is None:
-        return Response(status=400)
-    return Response(status=200, content=json_dumps(result), headers={"Content-Type": "application/json"})
+        return Response(HTTP_400, content="")
+    return Response(HTTP_200, content=json_dumps(result).decode(), headers={"Content-Type": "application/json"})
 
-async def create_user(request: Request) -> Response:
-    return Response(status=200, content=b"")
 
-async def serialization(request: Request) -> Response:
-    result = parse_serialization_query(request.params.query)
+def create_user(request: Request) -> Response:
+    return Response(HTTP_200, content="")
+
+
+def serialization(request: Request) -> Response:
+    result = parse_serialization_query(request.params)
     if result is None:
-        return Response(status=400)
-    return Response(status=200, content=json_dumps(result), headers={"Content-Type": "application/json"})
+        return Response(HTTP_400, content="")
+    return Response(HTTP_200, content=json_dumps(result).decode(), headers={"Content-Type": "application/json"})
 
-async def deserialization(request: Request) -> Response:
+
+def deserialization(request: Request) -> Response:
     mt = media_type(request.headers.get("Content-Type", ""))
     if not is_json_media_type(mt):
-        return Response(status=415)
-    if request.params.query:
-        return Response(status=400)
-    body = await request.body.read()
+        return Response(HTTP_415, content="")
+    if len(list(request.params)) > 0:
+        return Response(HTTP_400, content="")
+    body = request.body_file.read()
     result = validate_deserialization(body)
     if result is None:
-        return Response(status=400)
-    return Response(status=200, content=json_dumps(result), headers={"Content-Type": "application/json"})
+        return Response(HTTP_400, content="")
+    return Response(HTTP_200, content=json_dumps(result).decode(), headers={"Content-Type": "application/json"})
 
-async def upload(request: Request) -> Response:
+
+def upload(request: Request) -> Response:
     ct = request.headers.get("Content-Type", "")
     if not is_multipart_form_data(media_type(ct)):
-        return Response(status=415)
-    if validate_boundary(ct) is None:
-        return Response(status=400)
-    return Response(status=400)
+        return Response(HTTP_415, content="")
+    boundary = validate_boundary(ct)
+    if boundary is None:
+        return Response(HTTP_400, content="")
+    body = request.body_file.read()
+    data = parse_multipart_file(body, boundary)
+    if data is None:
+        return Response(HTTP_400, content="")
+    return Response(HTTP_200, content=json_dumps(compute_upload(data)).decode(), headers={"Content-Type": "application/json"})
+
 
 routes = [
-    Route("/", index, methods=["GET"]),
-    Route("/user/{id}", get_user, methods=["GET"]),
-    Route("/user", create_user, methods=["POST"]),
-    Route("/serialization", serialization, methods=["GET"]),
-    Route("/deserialization", deserialization, methods=["POST"]),
-    Route("/upload", upload, methods=["POST"]),
+    Route("/", index, method="GET"),
+    Route("/user/{id}", get_user, method="GET"),
+    Route("/user", create_user, method="POST"),
+    Route("/serialization", serialization, method="GET"),
+    Route("/deserialization", deserialization, method="POST"),
+    Route("/upload", upload, method="POST"),
 ]
 
 app = App(routes=routes)

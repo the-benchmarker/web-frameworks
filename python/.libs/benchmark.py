@@ -121,8 +121,11 @@ def parse_serialization_query(query: Any) -> list[dict[str, str]] | None:
                 for v in query.getlist(k):
                     raw_items.append((k, v))
         # Fall back to .items()
-        else:
+        elif hasattr(query, "items"):
             raw_items = list(query.items())
+        # Fall back to plain iteration (Molten MultiDict, etc.)
+        else:
+            raw_items = list(query)
     except Exception:
         return None
 
