@@ -14,52 +14,60 @@ from benchmark import (
 root = Route()
 user_route = root / "user"
 
+
 @root.get
 async def homepage() -> Response:
-    return Response(media_type="text/plain")
+    return Response(content=b"", media_type="text/plain")
+
 
 @user_route.sub("/{user_id}").get
 async def get_user(user_id: str) -> Response:
     result = validate_user_id(user_id)
     if result is None:
-        return Response(status_code=400)
+        return Response(content=b"", status_code=400)
     return Response(content=json_dumps(result), media_type="application/json")
 
+
 @user_route.post
-async def userinfo() -> Response:
-    return Response(media_type="text/plain")
+async def create_user() -> Response:
+    return Response(content=b"", media_type="text/plain")
+
 
 @root.sub("/serialization").get
 async def serialization(request: Request) -> Response:
     result = parse_serialization_query(request.query_params)
     if result is None:
-        return Response(status_code=400)
+        return Response(content=b"", status_code=400)
     return Response(content=json_dumps(result), media_type="application/json")
+
 
 @root.sub("/deserialization").post
 async def deserialization(request: Request) -> Response:
-    mt = media_type(request.headers.get("Content-Type"))
-    if not is_json_media_type(mt):
-        return Response(status_code=415)
+    ct = request.headers.get("content-type", "")
+    if not is_json_media_type(media_type(ct)):
+        return Response(content=b"", status_code=415)
     if request.query_params:
-        return Response(status_code=400)
-    result = validate_deserialization(await request.body())
+        return Response(content=b"", status_code=400)
+    body = await request.body()
+    result = validate_deserialization(body)
     if result is None:
-        return Response(status_code=400)
+        return Response(content=b"", status_code=400)
     return Response(content=json_dumps(result), media_type="application/json")
+
 
 @root.sub("/upload").post
 async def upload(request: Request) -> Response:
-    ct = request.headers.get("Content-Type", "")
+    ct = request.headers.get("content-type", "")
     if not is_multipart_form_data(media_type(ct)):
-        return Response(status_code=415)
+        return Response(content=b"", status_code=415)
     boundary = validate_boundary(ct)
     if boundary is None:
-        return Response(status_code=400)
+        return Response(content=b"", status_code=400)
     body = await request.body()
-    file_data = parse_multipart_file(body, boundary)
-    if file_data is None:
-        return Response(status_code=400)
-    return Response(content=json_dumps(compute_upload(file_data)), media_type="application/json")
+    data = parse_multipart_file(body, boundary)
+    if data is None:
+        return Response(content=b"", status_code=400)
+    return Response(content=json_dumps(compute_upload(data)), media_type="application/json")
 
-app = Lihil(root, user_route)
+
+app = Lihil(root)
