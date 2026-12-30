@@ -1,6 +1,7 @@
 import hashlib
 import json
 import math
+import re
 from urllib.parse import unquote_plus
 
 from fastapi import FastAPI, Request, Response
@@ -9,6 +10,7 @@ from starlette.datastructures import UploadFile
 from weft.contrib.fastapi import accelerate
 
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+_BOUNDARY_RE = re.compile(r"[0-9A-Za-z'()+_,./:=? -]{1,70}")
 
 def _is_eight_ascii_digits(s: str) -> bool:
     return len(s) == 8 and s.isascii() and s.isdigit()
@@ -58,6 +60,9 @@ def _extract_multipart_boundary(ct: str | None) -> tuple[int, str | None]:
             if len(v) >= 2 and v[0] == '"' and v[-1] == '"':
                 v = v[1:-1]
             if not v:
+                return 400, None
+            # RFC 2046 boundary: 1-70 chars from the allowed set, no trailing space.
+            if not _BOUNDARY_RE.fullmatch(v) or v.endswith(" "):
                 return 400, None
             return 200, v
     return 400, None
