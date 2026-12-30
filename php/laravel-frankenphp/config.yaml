@@ -2,7 +2,7 @@ specs: v1
 
 framework:
   website: laravel.com
-  version: 13.49
+  version: 13.50
   github: laravel/octane
 
   engines:
