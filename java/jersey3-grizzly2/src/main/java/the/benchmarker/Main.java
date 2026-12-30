@@ -22,7 +22,7 @@ public class Main {
     public static HttpServer startServer() {
         // create a resource config that scans for JAX-RS resources and providers
         // in the.benchmarker package
-        final ResourceConfig rc = new ResourceConfig().packages("the.benchmarker");
+        final ResourceConfig rc = new ResourceConfig().packages("the.benchmarker").register(org.glassfish.jersey.media.multipart.MultiPartFeature.class);
 
         // create and start a new instance of grizzly http server
         // exposing the Jersey application at BASE_URI
