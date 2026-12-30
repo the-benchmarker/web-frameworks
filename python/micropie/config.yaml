@@ -6,9 +6,6 @@ framework:
   engines:
     - granian
     - uvicorn
-    - hypercorn
-    - daphne
-    - gunicorn
 
 language:
   engines:
