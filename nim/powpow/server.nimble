@@ -4,8 +4,9 @@ author        = "George Lemon"
 description   = "A basic server based on PowPow library"
 license       = "MIT"
 bin           = @["server"]
+srcDir = "."
 
 # Dependencies
 
 requires "nim >= 2.0.0"
-requires "powpow  >= 0.2.2"
+requires "powpow  >= 0.3.0"
