@@ -1,4 +1,4 @@
-specs: v1
+# V2 default; no specs override needed.
 
 framework:
   github: rage-rb/rage
