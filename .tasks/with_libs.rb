@@ -39,10 +39,27 @@ entries = Dir.chdir(root) do
     if File.symlink?(absolute)
       { path: absolute, target: File.readlink(absolute), link: true }
     else
-      content = File.read(absolute)
-      # Checkouts with core.autocrlf convert the stub's line ending to CRLF;
-      # the link target is the path without its line ending.
-      { path: absolute, target: content.chomp, link: false, content: content }
+      # Read byte-exactly: text-mode I/O on Windows translates line endings,
+      # which would leave the restored stub dirty in git.
+      content = File.binread(absolute)
+      # Checkouts with core.autocrlf can convert the stub's line ending to
+      # CRLF; the link target is the path without its line ending.
+      target = content.sub(/[\r\n]+\z/, '')
+      # A genuine stub is a single line naming an existing file. Anything
+      # else means an earlier run was interrupted while real content was
+      # materialized in place of the stub; restore the stub from the git
+      # blob rather than crashing later on a garbage path.
+      if target.empty? || target =~ /[\r\n]/ || !File.exist?(File.expand_path(target, File.dirname(absolute)))
+        sha = meta.split(' ')[1]
+        healed = IO.popen(['git', 'cat-file', 'blob', sha]) { |io| io.binmode; io.read }
+        if healed && !healed.empty? && healed != content
+          File.binwrite(absolute, healed)
+          puts "with_libs: #{path} held no valid symlink stub; restored it from the git blob"
+          content = healed
+          target = content.sub(/[\r\n]+\z/, '')
+        end
+      end
+      { path: absolute, target: target, link: false, content: content }
     end
   end
 end
@@ -64,7 +81,7 @@ ensure
     if entry[:link]
       File.symlink(entry[:target], entry[:path])
     else
-      File.write(entry[:path], entry[:content])
+      File.binwrite(entry[:path], entry[:content])
     end
   end
 end

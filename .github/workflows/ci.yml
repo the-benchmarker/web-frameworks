@@ -9,6 +9,24 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+        env:
+          # Check out tracked symlinks (mode 120000) as real symlinks rather
+          # than plain-text stubs, regardless of runner defaults.
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: core.symlinks
+          GIT_CONFIG_VALUE_0: "true"
+      - name: Verify symlinks are real symlinks
+        run: |
+          set -euo pipefail
+          failed=0
+          while IFS=$'\t' read -r meta path; do
+            [ "${meta%% *}" = "120000" ] || continue
+            if [ ! -L "$path" ]; then
+              echo "::error::Tracked symlink was not checked out as a real symlink: $path"
+              failed=1
+            fi
+          done < <(git ls-files -s)
+          exit "$failed"
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.1.0"
@@ -33,6 +51,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        env:
+          # Check out tracked symlinks (mode 120000) as real symlinks rather
+          # than plain-text stubs, regardless of runner defaults.
+          GIT_CONFIG_COUNT: 1
+          GIT_CONFIG_KEY_0: core.symlinks
+          GIT_CONFIG_VALUE_0: "true"
         with:
           fetch-depth: 0
       - name: File changes
