@@ -1,4 +1,4 @@
-FROM ghcr.io/bradwestness/terrane:0.15.0 AS build
+FROM ghcr.io/bradwestness/terrane:1.1.0 AS build
 
 WORKDIR /app
 
