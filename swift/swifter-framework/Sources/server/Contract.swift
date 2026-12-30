@@ -69,6 +69,7 @@ private struct IntegralID: Decodable {
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
 
+        // Accept both integer JSON values and integral decimal/exponent values.
         if let integer = try? container.decode(Int.self) {
             guard (0...1_000_000).contains(integer) else {
                 throw DecodingError.dataCorruptedError(
@@ -99,6 +100,7 @@ private struct ParameterizedHeader {
     let parameters: [String: [String]]
 }
 
+// Scenario rules are separate from Swifter's routing and response adapters.
 enum Contract {
     static func target(_ items: [URLQueryItem]) -> String {
         var components = URLComponents()
@@ -108,6 +110,7 @@ enum Contract {
     }
 
     static func user(id encodedID: String) -> Reply {
+        // Validate decoded ASCII bytes while retaining leading zeroes in the ID.
         guard let id = encodedID.removingPercentEncoding,
               id.utf8.count == 8,
               id.utf8.allSatisfy({ (0x30...0x39).contains($0) }) else {
@@ -130,6 +133,7 @@ enum Contract {
     }
 
     static func deserialization(target: String, contentType: String?, body: Data) -> Reply {
+        // The scenario requires unsupported media types to return 415 before parsing.
         guard isJSONMediaType(contentType) else {
             return .error(415)
         }
@@ -307,6 +311,8 @@ enum Contract {
                 guard let fileNames, fileNames.count == 1, let fileName = fileNames.first else {
                     return nil
                 }
+                // Empty filenames are unselected inputs; nonempty filenames may
+                // still identify a valid zero-byte file.
                 if !fileName.isEmpty {
                     guard selectedFile == nil else {
                         return nil
@@ -326,6 +332,11 @@ enum Contract {
 
             guard nextPartStart + closingMarker.count <= bytes.count,
                   bytes[nextPartStart..<(nextPartStart + closingMarker.count)].elementsEqual(closingMarker) else {
+                return nil
+            }
+            let end = nextPartStart + closingMarker.count
+            guard end == bytes.count || (end + lineEnding.count <= bytes.count &&
+                  bytes[end..<(end + lineEnding.count)].elementsEqual(lineEnding)) else {
                 return nil
             }
             return selectedFile

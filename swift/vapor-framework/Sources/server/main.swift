@@ -6,6 +6,7 @@ let app = Application()
 defer { app.shutdown() }
 app.middleware = .init()
 
+// These routes currently implement the legacy v1 scenario; see SCENARIO.md for v2.
 app.get { _ in
     Response()
 }
