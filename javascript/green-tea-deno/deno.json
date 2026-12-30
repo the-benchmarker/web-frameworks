@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "experimentalDecorators": true
+  },
+  "imports": {
+    "@green-tea/core": "npm:@green-tea/core@26.11.0-rc.3",
+    "busboy": "npm:busboy@~1.6.0",
+    "reflect-metadata": "npm:reflect-metadata@~0.2.2"
+  }
+}
