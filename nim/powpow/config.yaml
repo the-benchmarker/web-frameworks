@@ -5,6 +5,7 @@ framework:
   version: 0.3
   build_opts:
     - "-d:powpowPewPew"
+    - "-d:powpowIoUring"
 
   build_deps:
     - libssl-dev
