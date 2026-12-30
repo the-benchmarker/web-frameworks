@@ -1,7 +1,7 @@
-class UserCreateHandler < Marten::Handler
+class UserCreateHandler < BenchmarkHandler
   protect_from_forgery false
 
   def post
-    head(200)
+    with_date(head(200))
   end
 end

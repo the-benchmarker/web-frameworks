@@ -5,5 +5,8 @@ framework:
   github: runcobo/runcobo
   version: 3.7
 
+  runtime_deps:
+    - libyaml-0-2
+
 environment:
   SKIP_LOG: true

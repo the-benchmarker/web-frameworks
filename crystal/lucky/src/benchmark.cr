@@ -1,17 +1,27 @@
-require "http/server"
 require "digest/sha256"
 require "json"
+require "http/formdata"
 require "mime/multipart"
 require "uri/params"
 
-module BenchmarkV2
-  ID       = /\A[0-9]{8}\z/
-  SEED     = /\A[a-z]{8}\z/
-  BOUNDARY = /\A[0-9A-Za-z'()+_,.\/:=? -]{0,69}[0-9A-Za-z'()+_,.\/:=?-]\z/
+module Benchmark
+  ID               = /\A[0-9]{8}\z/
+  SEED             = /\A[a-z]{8}\z/
+  BOUNDARY         = /\A[0-9A-Za-z'()+_,.\/:=? -]{0,69}[0-9A-Za-z'()+_,.\/:=?-]\z/
+  TOKEN            = /\A[!#$%&'*+\-.^_`|~0-9A-Za-z]+\z/
+  JSON_MEDIA_TYPES = ["application/json", "application/jsonrequest", "text/x-json"]
 
-  def self.user(context : HTTP::Server::Context, id : String) : String
+  def self.empty(context : HTTP::Server::Context) : String
+    success(context)
+    ""
+  end
+
+  def self.user(context : HTTP::Server::Context, id : String, *, encoded : Bool = false) : String
+    id = URI.decode(id) if encoded
     return bad_request(context) unless ID.matches?(id)
     json(context, {id: id}.to_json)
+  rescue URI::Error
+    bad_request(context)
   end
 
   def self.serialization(context : HTTP::Server::Context) : String
@@ -26,9 +36,7 @@ module BenchmarkV2
   end
 
   def self.deserialization(context : HTTP::Server::Context) : String
-    type = media_type(context)
-    unless {"application/json", "application/jsonrequest", "text/x-json"}.includes?(type) ||
-           (type.includes?('/') && type.ends_with?("+json"))
+    unless json_media_type?(media_type(context.request))
       return error_response(context, 415)
     end
     return bad_request(context) unless context.request.query.to_s.empty?
@@ -44,34 +52,34 @@ module BenchmarkV2
               when Int64
                 id
               when Float64
-                id.to_i64 if id.finite? && id >= 0 && id <= 1_000_000 && id == id.floor
+                if id.finite? && id >= 0 && id <= 1_000_000 && id == id.floor
+                  id.to_i64
+                end
               end
-      return bad_request(context) unless value && 0 <= value <= 1_000_000
+      return bad_request(context) unless value && value >= 0 && value <= 1_000_000
       sum += value
     end
     json(context, {count: 100, checksum: sum}.to_json)
-  rescue JSON::ParseException
+  rescue JSON::ParseException | IO::Error
     bad_request(context)
   end
 
   def self.upload(context : HTTP::Server::Context) : String
-    if media_type(context) != "multipart/form-data"
-      return error_response(context, 415)
-    end
+    request = context.request
+    return error_response(context, 415) unless media_type(request) == "multipart/form-data"
 
-    type = context.request.headers["Content-Type"]? || ""
-    boundary = MIME::Multipart.parse_boundary(type)
+    boundary = MIME::Multipart.parse_boundary(request.headers["Content-Type"]? || "")
     return bad_request(context) unless boundary && BOUNDARY.matches?(boundary)
 
-    fields = 0
+    file_parts = 0
     first = nil.as(UInt8?)
     last = nil.as(UInt8?)
     checksum = nil.as(String?)
-    HTTP::FormData.parse(context.request) do |part|
+    HTTP::FormData.parse(request) do |part|
       next unless part.name == "file"
       filename = part.filename
       next if filename == ""
-      fields += 1
+      file_parts += 1
       next unless filename
 
       digest = Digest::SHA256.new
@@ -85,18 +93,32 @@ module BenchmarkV2
       checksum = digest.final.hexstring
     end
 
-    return bad_request(context) unless fields == 1 && checksum
+    return bad_request(context) unless file_parts == 1 && checksum
     json(context, {first_byte: first, last_byte: last, checksum: checksum}.to_json)
-  rescue _ex : HTTP::FormData::Error | MIME::Multipart::Error | IO::Error | ArgumentError
+  rescue HTTP::FormData::Error | MIME::Multipart::Error | IO::Error | ArgumentError
     bad_request(context)
   end
 
-  private def self.media_type(context : HTTP::Server::Context) : String
-    (context.request.headers["Content-Type"]? || "").split(';', 2)[0].strip.downcase
+  private def self.media_type(request : HTTP::Request) : String
+    (request.headers["Content-Type"]? || "").split(';', 2)[0].strip.downcase
+  end
+
+  private def self.json_media_type?(type : String) : Bool
+    return true if JSON_MEDIA_TYPES.includes?(type)
+    parts = type.split('/', 2)
+    return false unless parts.size == 2
+    subtype = parts[1]
+    TOKEN.matches?(parts[0]) && TOKEN.matches?(subtype) && subtype.size > 5 && subtype.ends_with?("+json")
+  end
+
+  private def self.success(context : HTTP::Server::Context) : Nil
+    # Lucky's response renderer adds the Date header.
+    context.response.status_code = 200
   end
 
   private def self.json(context : HTTP::Server::Context, body : String) : String
     context.response.content_type = "application/json"
+    success(context)
     body
   end
 
@@ -105,7 +127,9 @@ module BenchmarkV2
   end
 
   private def self.error_response(context : HTTP::Server::Context, status : Int32) : String
-    context.request.body.try &.skip_to_end
+    if body = context.request.body
+      body.skip_to_end
+    end
     context.response.status_code = status
     ""
   rescue IO::Error
@@ -113,4 +137,3 @@ module BenchmarkV2
     ""
   end
 end
-

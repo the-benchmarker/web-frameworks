@@ -1,20 +1,16 @@
 require "option_parser"
+require "./benchmark"
 require "./config"
 
-# Server defaults
-port = (ENV["SG_SERVER_PORT"]? || 3000).to_i
-host = ENV["SG_SERVER_HOST"]? || "0.0.0.0"
+port = 3000
+host = "0.0.0.0"
 thread_count = System.cpu_count.to_i
 
-# Command line options
 OptionParser.parse(ARGV.dup) do |parser|
   parser.banner = "Usage: #{PROGRAM_NAME} [arguments]"
 
-  parser.on("-b HOST", "--bind=HOST", "Specifies the server host") { |h| host = h }
-  parser.on("-p PORT", "--port=PORT", "Specifies the server port") { |p| port = p.to_i }
-
-  parser.on("-w COUNT", "--workers=COUNT", "Specifies the number of threads to handle requests") do |w|
-    thread_count = w.to_i
+  parser.on("-w COUNT", "--workers=COUNT", "Specifies the number of threads to handle requests") do |count|
+    thread_count = count.to_i
   end
 
   parser.on("-r", "--routes", "List the application routes") do
@@ -33,16 +29,11 @@ OptionParser.parse(ARGV.dup) do |parser|
   end
 end
 
-# Load the routes
 server = ActionController::Server.new(port, host)
-
-# number of threads to spawn
 server.threads(thread_count)
 
-# Handle termination signal
 Process.on_terminate do
   server.close
 end
 
-# Start the server
 server.run

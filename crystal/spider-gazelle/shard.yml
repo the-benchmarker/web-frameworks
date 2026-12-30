@@ -10,4 +10,4 @@ dependencies:
 
 targets:
   server:
-    main: src/app.cr
+    main: src/server.cr

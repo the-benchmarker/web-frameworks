@@ -2,6 +2,7 @@ class Home::Index < Lucky::Action
   accepted_formats [:plain_text], default: :plain_text
 
   get "/" do
+    Benchmark.empty(context)
     plain_text ""
   end
 end
@@ -10,6 +11,7 @@ class Users::Create < Lucky::Action
   accepted_formats [:plain_text], default: :plain_text
 
   post "/user" do
+    Benchmark.empty(context)
     plain_text ""
   end
 end
@@ -18,18 +20,16 @@ class Users::Show < Lucky::Action
   accepted_formats [:plain_text, :json], default: :plain_text
 
   get "/user/:id" do
-    body = BenchmarkV2.user(context, route_params["id"])
+    body = Benchmark.user(context, route_params["id"])
     raw_json body, status: response.status_code
   end
 end
-require "./benchmark_v2"
-
 
 class SerializationAction < Lucky::Action
   accepted_formats [:plain_text, :json], default: :plain_text
 
   get "/serialization" do
-    body = BenchmarkV2.serialization(context)
+    body = Benchmark.serialization(context)
     raw_json body, status: response.status_code
   end
 end
@@ -38,7 +38,7 @@ class DeserializationAction < Lucky::Action
   accepted_formats [:plain_text, :json], default: :plain_text
 
   post "/deserialization" do
-    body = BenchmarkV2.deserialization(context)
+    body = Benchmark.deserialization(context)
     raw_json body, status: response.status_code
   end
 end
@@ -47,7 +47,7 @@ class UploadAction < Lucky::Action
   accepted_formats [:plain_text, :json], default: :plain_text
 
   post "/upload" do
-    body = BenchmarkV2.upload(context)
+    body = Benchmark.upload(context)
     raw_json body, status: response.status_code
   end
 end

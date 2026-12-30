@@ -1,27 +1,37 @@
 require "spectre"
 require "log"
-require "./benchmark_v2"
+require "./benchmark"
 
 Log.setup(:none)
+
 app = Spectre.new
 
-app.get("/") { |_req, res| res.send "" }
-app.post("/user") { |_req, res| res.send "" }
+app.get("/") do |req, res|
+  res.send Benchmark.empty(HTTP::Server::Context.new(req.raw, res.raw))
+end
+
+app.post("/user") do |req, res|
+  res.send Benchmark.empty(HTTP::Server::Context.new(req.raw, res.raw))
+end
+
 app.get("/user/:id") do |req, res|
   context = HTTP::Server::Context.new(req.raw, res.raw)
-  res.send BenchmarkV2.user(context, URI.decode(req.params["id"]))
+  res.send Benchmark.user(context, req.params["id"], encoded: true)
 end
+
 app.get("/serialization") do |req, res|
   context = HTTP::Server::Context.new(req.raw, res.raw)
-  res.send BenchmarkV2.serialization(context)
+  res.send Benchmark.serialization(context)
 end
+
 app.post("/deserialization") do |req, res|
   context = HTTP::Server::Context.new(req.raw, res.raw)
-  res.send BenchmarkV2.deserialization(context)
+  res.send Benchmark.deserialization(context)
 end
+
 app.post("/upload") do |req, res|
   context = HTTP::Server::Context.new(req.raw, res.raw)
-  res.send BenchmarkV2.upload(context)
+  res.send Benchmark.upload(context)
 end
 
 Fiber::ExecutionContext.default.resize(maximum: System.cpu_count)

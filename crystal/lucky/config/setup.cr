@@ -6,6 +6,7 @@ end
 
 Lucky::ErrorHandler.configure do |settings|
   settings.show_debug_output = false
+  settings.log_error_exception = false
 end
 
 Lucky::Server.configure do |settings|

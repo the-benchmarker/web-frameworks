@@ -1,25 +1,25 @@
-require "./benchmark_v2"
-
 class ApplicationController < Amber::Controller::Base
   def index
+    Benchmark.empty(context)
   end
 
   def get
-    BenchmarkV2.user(context, URI.decode(params[:id]))
+    Benchmark.user(context, params[:id], encoded: true)
   end
 
   def create
+    Benchmark.empty(context)
   end
 
   def serialization
-    BenchmarkV2.serialization(context)
+    Benchmark.serialization(context)
   end
 
   def deserialization
-    BenchmarkV2.deserialization(context)
+    Benchmark.deserialization(context)
   end
 
   def upload
-    BenchmarkV2.upload(context)
+    Benchmark.upload(context)
   end
 end

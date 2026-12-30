@@ -6,7 +6,7 @@ authors:
 
 targets:
   server:
-    main: src/spectre.cr
+    main: src/server.cr
 
 dependencies:
   spectre:

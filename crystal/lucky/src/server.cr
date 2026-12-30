@@ -1,9 +1,11 @@
 require "lucky"
+require "log"
+require "./benchmark"
+
+Log.setup(:none)
+
 require "../config/setup"
 require "./actions/api_action"
-
-host = Lucky::Server.settings.host
-port = Lucky::Server.settings.port
 
 server = HTTP::Server.new([
   Lucky::RouteHandler.new,
@@ -11,4 +13,5 @@ server = HTTP::Server.new([
 
 Fiber::ExecutionContext.default.resize(maximum: System.cpu_count)
 
-server.listen host, port, reuse_port: true
+server.bind_tcp host: "0.0.0.0", port: 3000, reuse_port: true
+server.listen

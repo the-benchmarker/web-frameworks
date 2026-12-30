@@ -1,39 +1,38 @@
-# disable logging
 require "log"
-Log.setup(:none)
-
 require "router"
-require "./benchmark_v2"
+require "./benchmark"
+
+Log.setup(:none)
 
 struct Server
   def draw_routes
-    get "/" do |context, params|
-      context.response.status_code = 200
+    get "/" do |context, _params|
+      context.response.print Benchmark.empty(context)
       context
     end
 
     get "/user/:id" do |context, params|
-      context.response.print BenchmarkV2.user(context, URI.decode(params["id"]))
+      context.response.print Benchmark.user(context, params["id"], encoded: true)
       context
     end
 
-    post "/user" do |context, params|
-      context.response.status_code = 200
+    post "/user" do |context, _params|
+      context.response.print Benchmark.empty(context)
       context
     end
 
-    get "/serialization" do |context, params|
-      context.response.print BenchmarkV2.serialization(context)
+    get "/serialization" do |context, _params|
+      context.response.print Benchmark.serialization(context)
       context
     end
 
-    post "/deserialization" do |context, params|
-      context.response.print BenchmarkV2.deserialization(context)
+    post "/deserialization" do |context, _params|
+      context.response.print Benchmark.deserialization(context)
       context
     end
 
-    post "/upload" do |context, params|
-      context.response.print BenchmarkV2.upload(context)
+    post "/upload" do |context, _params|
+      context.response.print Benchmark.upload(context)
       context
     end
   end
