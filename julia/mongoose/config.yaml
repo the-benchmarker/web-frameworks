@@ -2,4 +2,4 @@ specs: v2
 
 framework:
   github: AbrJA/Mongoose.jl
-  version: 0.6
+  version: 0.7

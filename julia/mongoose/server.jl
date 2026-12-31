@@ -25,9 +25,9 @@ end
 end
 
 function _is_json_media_type(ct::AbstractString)::Bool
-    mt = lowercase(strip(first(split(ct, ';'; limit=2))))
-    (mt == "application/json" || mt == "text/x-json" ||
-     mt == "application/jsonrequest") && return true
+    (ismediatype(ct, "application/json") || ismediatype(ct, "text/x-json") ||
+     ismediatype(ct, "application/jsonrequest")) && return true
+    mt = mediatype(ct)
     return endswith(mt, "+json") && occursin('/', mt)
 end
 
@@ -46,7 +46,7 @@ end
 end
 
 function _parse_deserialization(req::Request)::Response
-    isempty(parsequery(req)) || throw(BadRequestError("query parameters not accepted"))
+    !hasquery(req) || throw(BadRequestError("query parameters not accepted"))
     _is_json_media_type(get(req.headers, "content-type", "")) ||
         throw(UnsupportedMediaTypeError("JSON Content-Type required"))
     obj = parsejson(req)
@@ -64,13 +64,7 @@ function _parse_deserialization(req::Request)::Response
 end
 
 function _upload_response(req::Request)::Response
-    file = nothing
-    for (name, value) in parsemultipart_parts(req)
-        if name == "file" && value isa MultipartFile
-            file = value
-            break
-        end
-    end
+    file = multipartfile(req, "file")
     file === nothing && throw(BadRequestError("file field required"))
     data = file.data
     n = length(data)
