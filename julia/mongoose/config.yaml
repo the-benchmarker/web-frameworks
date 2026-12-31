@@ -1,5 +1,5 @@
-specs: v1
+specs: v2
 
 framework:
   github: AbrJA/Mongoose.jl
-  version: 0.4
+  version: 0.7
