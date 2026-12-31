@@ -106,7 +106,7 @@ container.
 ## Running in Docker
 
 Install Docker, Ruby and Bundler, `jq`, and
-[`zrk`](https://github.com/zoxy-io/zrk) 3.0.0 or newer for Lua support. Generate the manifests:
+[`zrk`](https://github.com/zoxy-io/zrk) 3.0.2 or newer. Generate the manifests:
 
 ```bash
 bundle install
