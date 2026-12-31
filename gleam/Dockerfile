@@ -1,4 +1,4 @@
-FROM ghcr.io/gleam-lang/gleam:v1.19.2-scratch AS gleam
+FROM ghcr.io/gleam-lang/gleam:v1.20.0-scratch AS gleam
 
 
 
