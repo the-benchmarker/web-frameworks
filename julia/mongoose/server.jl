@@ -2,9 +2,21 @@ using Pkg
 Pkg.activate(pwd())
 
 using Mongoose
+using JSON
 using SHA
 
 const EMPTY_OK = Response(200, Pair{String,String}[], "")
+
+abstract type _ItemLike end
+struct _Item <: _ItemLike
+    id::Union{Bool,Int64,Float64}
+end
+JSON.@choosetype _ItemLike x ->
+    (StructUtils.structlike(StructUtils.DefaultStyle(), x) ? _Item :
+     throw(ArgumentError("item object required")))
+struct _Payload
+    items::Vector{_ItemLike}
+end
 
 @inline function _valid_seed(s::String)::Bool
     ncodeunits(s) == 8 || return false
@@ -49,16 +61,11 @@ function _parse_deserialization(req::Request)::Response
     !hasquery(req) || throw(BadRequestError("query parameters not accepted"))
     _is_json_media_type(get(req.headers, "content-type", "")) ||
         throw(UnsupportedMediaTypeError("JSON Content-Type required"))
-    obj = parsejson(req)
-    obj isa AbstractDict || throw(BadRequestError("JSON object required"))
-    items = get(obj, "items", nothing)
-    items isa AbstractVector || throw(BadRequestError("items array required"))
-    length(items) == 100 || throw(BadRequestError("items must have 100 entries"))
+    payload = parsejson(req, _Payload)
+    length(payload.items) == 100 || throw(BadRequestError("items must have 100 entries"))
     checksum = 0
-    for item in items
-        item isa AbstractDict || throw(BadRequestError("item object required"))
-        haskey(item, "id") || throw(BadRequestError("item id required"))
-        checksum += _item_id(item["id"])
+    for item in payload.items
+        checksum += _item_id(item.id)
     end
     return json((count = 100, checksum = checksum))
 end

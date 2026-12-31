@@ -1,6 +1,8 @@
 [deps]
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 Mongoose = "494b707d-6180-4d60-8018-fdbee1ff8085"
 SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
 
 [compat]
+JSON = "1.10"
 Mongoose = "~0.7.0"
