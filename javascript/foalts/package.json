@@ -3,7 +3,7 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@foal/core": "~5.3.0"
+    "@foal/core": "~5.4.0"
   },
   "devDependencies": {
     "@types/node": "^26.0.0",
