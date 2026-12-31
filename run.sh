@@ -28,8 +28,8 @@ release_benchmark_port() {
 # fail loudly: it rejects the unknown flag per invocation, which is the same
 # "empty .results, make kept going" outcome the presence check exists to
 # prevent -- and the check used to claim a minimum it never enforced.
-ZRK_MIN=2.4.0  # --closed needs 2.2.0; 2.4.x is what the harness was validated on and
-               # carries the 2.2.2 fix that halved the generator's per-request overhead
+ZRK_MIN=3.0.2  # --script (.load_scripts) needs 3.0.0; 3.0.2 stops keeping latency
+               # histograms per connection, which cuts memory use at high concurrency
 
 zrk_install_help() {
 	echo "" >&2
@@ -57,9 +57,19 @@ fi
 # (equal versions sort either way and both satisfy it).
 if [ "`printf '%s\n%s\n' "$ZRK_MIN" "$ZRK_VERSION" | sort -V | head -n1`" != "$ZRK_MIN" ]; then
 	echo "zrk ${ZRK_VERSION} is too old; the collect targets need >= ${ZRK_MIN}." >&2
-	echo "(The collect targets run --closed; the harness is validated on 2.4.x.)" >&2
+	echo "(The collect targets run the Lua scripts in .load_scripts through --script.)" >&2
 	zrk_install_help
 	exit 1
+fi
+
+# Look for a newer zrk at the start of each round. This only warns: being behind
+# the latest release, or offline, is no reason to stop a run.
+ZRK_LATEST=`GIT_TERMINAL_PROMPT=0 timeout 10 git ls-remote --tags --refs https://github.com/zoxy-io/zrk 2>/dev/null |
+	sed -n 's|.*refs/tags/v\([0-9]*\.[0-9]*\.[0-9]*\)$|\1|p' | sort -V | tail -n1`
+if [ -z "$ZRK_LATEST" ]; then
+	echo "Could not check for a newer zrk release; continuing with ${ZRK_VERSION}." >&2
+elif [ "`printf '%s\n%s\n' "$ZRK_LATEST" "$ZRK_VERSION" | sort -V | head -n1`" != "$ZRK_LATEST" ]; then
+	echo "zrk ${ZRK_LATEST} is available (this run uses ${ZRK_VERSION}); consider upgrading first." >&2
 fi
 
 for tool in ss fuser; do

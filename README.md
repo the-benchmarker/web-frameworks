@@ -144,7 +144,7 @@ The project is evolving from a focused HTTP performance benchmark into a broader
 - Git
 - Docker
 - Ruby and Bundler (CI uses Ruby 4)
-- [`zrk`](https://github.com/zoxy-io/zrk) on `PATH`
+- [`zrk`](https://github.com/zoxy-io/zrk) 3.0.2 or newer on `PATH`
 - `jq`
 
 Install the Ruby dependencies and generate the Dockerfiles and Makefiles:
