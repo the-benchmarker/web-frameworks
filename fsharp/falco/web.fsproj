@@ -1,8 +1,12 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+<Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Helpers.fs" />
+    <Compile Include="Serialization.fs" />
+    <Compile Include="Deserialization.fs" />
+    <Compile Include="Upload.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
   <ItemGroup>

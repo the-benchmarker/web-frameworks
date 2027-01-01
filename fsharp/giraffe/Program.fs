@@ -1,40 +1,49 @@
-open System
+module Program
+
 open Microsoft.AspNetCore.Builder
 open Microsoft.AspNetCore.Hosting
-open Microsoft.Extensions.DependencyInjection
-open Microsoft.Extensions.Hosting
+open Microsoft.AspNetCore.Http
 open Microsoft.Extensions.Logging
 open Giraffe
+open Helpers
 
 // ---------------------------------
-// Web app
+// Routing
 // ---------------------------------
 
-let webApp: HttpFunc -> HttpFunc =
-    choose [ routef "/user/%s" (fun name -> GET >=> text name)
-             route "/user" >=> POST >=> text ""
-             route "/" >=> GET >=> text ""
-             setStatusCode 404 >=> text "Not Found" ]
+// GET /user/< eight ASCII digits >
+let private userIdHandler (id: string) : HttpHandler =
+    fun (_next : HttpFunc) (ctx : HttpContext) -> task {
+        if isValidId id then
+            return! respondJson ctx {| id = id |}
+        else
+            return! respondStatus ctx 400
+    }
+
+let webApp : HttpHandler =
+    choose [
+        route "/" >=> GET >=> text ""
+        route "/user" >=> POST >=> text ""
+        routef "/user/%s" (fun id -> GET >=> userIdHandler id)
+        route "/serialization" >=> GET >=> Serialization.handler
+        route "/deserialization" >=> POST >=> Deserialization.handler
+        route "/upload" >=> POST >=> Upload.handler
+        setStatusCode 404 >=> text "Not Found"
+    ]
 
 // ---------------------------------
-// Config and Main
+// Entry point
 // ---------------------------------
 
-let configureApp (app: IApplicationBuilder) = app.UseGiraffe(webApp)
+[<EntryPoint>]
+let main args =
+    let builder = WebApplication.CreateBuilder(args)
+    builder.Logging.ClearProviders() |> ignore
+    builder.WebHost.ConfigureKestrel(fun options -> options.AddServerHeader <- false) |> ignore
+    builder.Services.AddGiraffe() |> ignore
 
-let configureLogging (log : ILoggingBuilder) =
-    log.ClearProviders()
-    |> ignore
+    let app = builder.Build()
+    app.UseGiraffe(webApp)
 
-let configureServices (services: IServiceCollection) = services.AddGiraffe() |> ignore
-
-let args = System.Environment.GetCommandLineArgs()
-
-Host.CreateDefaultBuilder(args)
-    .ConfigureWebHost(fun webHost ->
-        webHost.UseKestrel(fun c -> c.AddServerHeader <- false)
-                .ConfigureLogging(configureLogging)
-                .ConfigureServices(configureServices)
-                .Configure(Action<IApplicationBuilder> configureApp)
-                |> ignore)
-    .Build().Run()
+    app.Run()
+    0
