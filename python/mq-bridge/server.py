@@ -22,7 +22,6 @@ import logging
 import os
 import re
 import signal
-import sys
 from hashlib import sha256
 from multiprocessing import Process
 from multiprocessing.connection import wait
@@ -61,22 +60,18 @@ MAX_ID = 1_000_000
 is_user_id = re.compile(r"[0-9]{8}").fullmatch
 is_seed = re.compile(r"[a-z]{8}").fullmatch
 
-
 class HttpError(Exception):
     def __init__(self, status: int) -> None:
         self.status = status
 
-
 def json_reply(data) -> Message:
     return Message.from_json(data, {"content-type": "application/json"})
-
 
 def user(raw_id: str) -> Message:
     user_id = unquote(raw_id)
     if not is_user_id(user_id):
         raise HttpError(400)
     return json_reply({"id": user_id})
-
 
 def serialization(query: str) -> Message:
     params = parse_qsl(query, keep_blank_values=True)
@@ -85,12 +80,10 @@ def serialization(query: str) -> Message:
     # One dict, listed 100 times: it serializes the same as 100 copies.
     return json_reply([{"seed": params[0][1]}] * ITEM_COUNT)
 
-
 def is_item_id(value) -> bool:
     # `type` rather than `isinstance`, because `bool` is an `int`.
     integral = type(value) is int or (type(value) is float and value.is_integer())
     return integral and 0 <= value <= MAX_ID
-
 
 def deserialization(message: Message, content_type: str, query: str) -> Message:
     media_type = content_type.partition(";")[0].strip().lower()
@@ -105,7 +98,6 @@ def deserialization(message: Message, content_type: str, query: str) -> Message:
     if len(ids) != ITEM_COUNT or not all(map(is_item_id, ids)):
         raise HttpError(400)
     return json_reply({"count": len(ids), "checksum": int(sum(ids))})
-
 
 def uploaded_files(body: bytes, boundary: bytes) -> list[bytes]:
     """The contents of all files uploaded as ``file``."""
@@ -156,13 +148,18 @@ def uploaded_files(body: bytes, boundary: bytes) -> list[bytes]:
         raise HttpError(400)
     return files
 
-
 def upload(message: Message, content_type: str) -> Message:
     media_type, options = parse_options_header(content_type)
     if media_type != b"multipart/form-data":
         raise HttpError(415)
     boundary = options.get(b"boundary")
-    if not boundary:
+    # RFC 2046 bchars: 1-70 characters, not ending in a space; '@' and other
+    # invalid characters must be rejected with 400.
+    if (
+        not boundary
+        or not re.fullmatch(rb"[0-9A-Za-z'()+_,./:=? -]{1,70}", boundary)
+        or boundary.endswith(b" ")
+    ):
         raise HttpError(400)
     files = uploaded_files(message.payload, boundary)
     if len(files) != 1:
@@ -175,7 +172,6 @@ def upload(message: Message, content_type: str) -> Message:
             "checksum": sha256(data).hexdigest(),
         }
     )
-
 
 def dispatch(message: Message) -> Message:
     metadata = message.metadata
@@ -201,19 +197,16 @@ def dispatch(message: Message) -> Message:
             return upload(message, content_type)
     raise HttpError(404)
 
-
 def handle(message: Message) -> Message:
     try:
         return dispatch(message)
     except HttpError as error:
         return Message(b"", {"http_status_code": str(error.status)})
 
-
 def serve() -> None:
     # The suite requires logging to be off; the parser warns about malformed bodies.
     logging.disable()
     Route.from_config(CONFIG, "the-benchmarker").with_handler(handle).run()
-
 
 def main() -> None:
     # On exit, multiprocessing terminates the daemon workers.
@@ -225,7 +218,6 @@ def main() -> None:
     # If one worker stops, stop the rest too instead of serving with fewer.
     wait([worker.sentinel for worker in workers])
     sys.exit("A worker stopped")
-
 
 if __name__ == "__main__":
     main()

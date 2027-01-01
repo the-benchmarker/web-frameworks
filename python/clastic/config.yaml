@@ -1,5 +1,3 @@
-specs: v1
-
 framework:
   github: mahmoud/clastic
   version: 26.0

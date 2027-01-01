@@ -4,7 +4,6 @@ from decimal import Decimal, InvalidOperation
 from hashlib import sha256
 from urllib.parse import parse_qsl
 
-
 def serialize(query):
     params = parse_qsl(
         query, keep_blank_values=True, strict_parsing=True, max_num_fields=1
@@ -16,10 +15,8 @@ def serialize(query):
         raise ValueError
     return [{"seed": seed} for _ in range(100)]
 
-
 def reject_constant(value):
     raise ValueError(value)
-
 
 def deserialize(body):
     data = json.loads(body, parse_float=Decimal, parse_constant=reject_constant)
@@ -35,7 +32,6 @@ def deserialize(body):
             raise ValueError
         checksum += int(value)
     return {"count": len(items), "checksum": checksum}
-
 
 # Multipart helpers adapted from the benchmark's Weft entry (MIT, see LICENSE):
 # https://github.com/the-benchmarker/web-frameworks/blob/40bdc22d9aaefc070dc8c9634001f89e02489790/python/weft/server.py
@@ -58,7 +54,6 @@ def _extract_multipart_boundary(ct: bytes | None) -> tuple[int, bytes | None]:
             return 200, v
     return 400, None
 
-
 def _parse_content_disposition(header_val: bytes) -> tuple[str | None, str | None]:
     name = None
     filename = None
@@ -75,7 +70,6 @@ def _parse_content_disposition(header_val: bytes) -> tuple[str | None, str | Non
         elif k == b"filename":
             filename = v.decode("latin-1")
     return name, filename
-
 
 def _parse_multipart_upload(body: bytes, boundary: bytes) -> bytes | None:
     delim = b"--" + boundary
@@ -133,7 +127,6 @@ def _parse_multipart_upload(body: bytes, boundary: bytes) -> bytes | None:
             return found_file
         pos = next_delim_pos + token_len + 2
 
-
 def upload(body, boundary):
     if not re.fullmatch(
         rb"[a-zA-Z0-9'()+_,./:=? -]{1,70}", boundary
@@ -147,7 +140,6 @@ def upload(body, boundary):
         "last_byte": data[-1] if data else None,
         "checksum": sha256(data).hexdigest(),
     }
-
 
 def handle_post(path, query, content_type, body):
     if path == "/upload":
@@ -166,7 +158,6 @@ def handle_post(path, query, content_type, body):
     if query:
         return 400, None
     return 200, deserialize(body)
-
 
 async def app(scope, proto):
     if scope.proto != "http":

@@ -7,7 +7,6 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "settings")
 
 _django_app = get_wsgi_application()
 
-
 def application(environ, start_response):
     if not environ.get("CONTENT_LENGTH") and environ.get("REQUEST_METHOD") == "POST":
         body = environ["wsgi.input"].read()

@@ -24,11 +24,9 @@ JSON_SUFFIX = re.compile(
 )
 BOUNDARY = re.compile(rb"[0-9A-Za-z'()+_,./:=? -]{1,70}")
 
-
 async def empty(request: Request) -> Response:
     """Return an empty HTTP 200 response."""
     return Response()
-
 
 async def user(request: Request) -> Response:
     """Validate and return the decoded user ID."""
@@ -36,7 +34,6 @@ async def user(request: Request) -> Response:
     if not re.fullmatch(r"[0-9]{8}", user_id):
         return Response(status_code=400)
     return JSONResponse({"id": user_id})
-
 
 async def serialization(request: Request) -> Response:
     """Serialize 100 objects using the supplied seed."""
@@ -46,11 +43,9 @@ async def serialization(request: Request) -> Response:
         return Response(status_code=400)
     return JSONResponse([{"seed": seed} for _ in range(100)])
 
-
 def reject_constant(value: str) -> Never:
     """Reject non-standard JSON numeric constants."""
     raise ValueError(f"Invalid JSON constant: {value}")
-
 
 async def deserialization(request: Request) -> Response:
     """Validate JSON items and return their count and checksum."""
@@ -89,7 +84,6 @@ async def deserialization(request: Request) -> Response:
         checksum += int(value)
     return JSONResponse({"count": len(items), "checksum": checksum})
 
-
 class UploadParser(MultiPartParser):
     """Track whether the multipart stream has a closing boundary."""
 
@@ -110,7 +104,6 @@ class UploadParser(MultiPartParser):
         # Raise inside parse() so Starlette closes partially uploaded files.
         if not self.complete:
             raise MultiPartException("Missing closing boundary")
-
 
 async def upload(request: Request) -> Response:
     """Hash the single uploaded file and return its edge bytes."""
@@ -155,7 +148,6 @@ async def upload(request: Request) -> Response:
         )
     finally:
         await form.close()
-
 
 app = Starlette(
     routes=[

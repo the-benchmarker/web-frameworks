@@ -3,7 +3,10 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path(r"", views.index),
-    path(r"user/<int:id>", views.get_user),
-    path(r"user", views.create_user),
+    path("", views.index),
+    path("user/<str:user_id>", views.user_info),
+    path("user", views.user),
+    path("serialization", views.serialization),
+    path("deserialization", views.deserialization),
+    path("upload", views.upload),
 ]

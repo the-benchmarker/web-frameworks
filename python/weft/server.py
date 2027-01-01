@@ -1,15 +1,15 @@
 import hashlib
 import json
 import math
+import re
 from urllib.parse import unquote_plus
 
 _JSON_HEADERS = [[b"content-type", b"application/json"]]
 _EMPTY_HEADERS = []
-
+_BOUNDARY_RE = re.compile(rb"[0-9A-Za-z'()+_,./:=? -]{1,70}")
 
 def _is_eight_ascii_digits(s: str) -> bool:
     return len(s) == 8 and s.isascii() and s.isdigit()
-
 
 def _parse_seed_query(raw_query: bytes) -> str | None:
     if not raw_query or b"&" in raw_query or b"=" not in raw_query:
@@ -30,13 +30,11 @@ def _parse_seed_query(raw_query: bytes) -> str | None:
         return None
     return val
 
-
 def _get_header(headers: list, name: bytes) -> bytes | None:
     for k, v in headers:
         if k.lower() == name:
             return v
     return None
-
 
 def _is_json_content_type(ct: bytes | None) -> bool:
     if not ct:
@@ -48,7 +46,6 @@ def _is_json_content_type(ct: bytes | None) -> bool:
         slash = media.find(b"/")
         return slash > 0 and slash + 1 < len(media) - 5
     return False
-
 
 def _extract_multipart_boundary(ct: bytes | None) -> tuple[int, bytes | None]:
     if not ct:
@@ -66,9 +63,11 @@ def _extract_multipart_boundary(ct: bytes | None) -> tuple[int, bytes | None]:
                 v = v[1:-1]
             if not v:
                 return 400, None
+            # RFC 2046 boundary: 1-70 chars from the allowed set, no trailing space.
+            if not _BOUNDARY_RE.fullmatch(v) or v.endswith(b" "):
+                return 400, None
             return 200, v
     return 400, None
-
 
 def _parse_content_disposition(header_val: bytes) -> tuple[str | None, str | None]:
     name = None
@@ -86,7 +85,6 @@ def _parse_content_disposition(header_val: bytes) -> tuple[str | None, str | Non
         elif k == b"filename":
             filename = v.decode("latin-1")
     return name, filename
-
 
 def _parse_multipart_upload(body: bytes, boundary: bytes) -> bytes | None:
     delim = b"--" + boundary
@@ -144,10 +142,8 @@ def _parse_multipart_upload(body: bytes, boundary: bytes) -> bytes | None:
             return found_file
         pos = next_delim_pos + token_len + 2
 
-
 def _reject_json_constant(_: str):
     raise ValueError("non-finite JSON constant")
-
 
 def _validate_deserialization(body: bytes) -> int | None:
     if not body:
@@ -178,7 +174,6 @@ def _validate_deserialization(body: bytes) -> int | None:
         total += iv
     return total
 
-
 async def _read_body(receive) -> bytes:
     chunks = []
     while True:
@@ -192,18 +187,15 @@ async def _read_body(receive) -> bytes:
         return b""
     return chunks[0] if len(chunks) == 1 else b"".join(chunks)
 
-
 async def _send_empty(send, status: int) -> None:
     await send(
         {"type": "http.response.start", "status": status, "headers": _EMPTY_HEADERS}
     )
     await send({"type": "http.response.body", "body": b""})
 
-
 async def _send_json(send, payload: bytes) -> None:
     await send({"type": "http.response.start", "status": 200, "headers": _JSON_HEADERS})
     await send({"type": "http.response.body", "body": payload})
-
 
 async def app(scope, receive, send):
     if scope["type"] != "http":

@@ -32,7 +32,6 @@ HTTP_TOKEN = r"[!#$%&'*+.^_`|~0-9A-Za-z-]+"
 JSON_SUFFIX = re.compile(rf"{HTTP_TOKEN}/{HTTP_TOKEN}\+json")
 BOUNDARY = re.compile(r"[0-9A-Za-z'()+_,./:=? -]{0,69}[0-9A-Za-z'()+_,./:=?-]")
 
-
 async def asgi_app(
     scope: ASGIScope, receive: ASGIReceive, send: ASGISend
 ) -> None:
@@ -45,27 +44,22 @@ async def asgi_app(
 
     await app(scope, receive, send_response)
 
-
 def _json_response(data: object) -> HTTPResponse:
     body = json.dumps(data, separators=(",", ":")).encode()
     return raw(body, content_type="application/json")
-
 
 def _media_type(request: Request) -> str:
     content_type = request.headers.get("content-type", "")
     return content_type.partition(";")[0].strip().lower()
 
-
 def _reject_constant(value: str) -> Never:
     """Reject NaN and infinities, which are invalid in JSON."""
     raise ValueError(value)
-
 
 @app.get("/")
 async def index(request: Request) -> HTTPResponse:
     """Return an empty response for the static route."""
     return text("")
-
 
 @app.get("/user/<user_id:str>")
 async def user_info(request: Request, user_id: str) -> HTTPResponse:
@@ -75,12 +69,10 @@ async def user_info(request: Request, user_id: str) -> HTTPResponse:
         return empty(400)
     return _json_response({"id": user_id})
 
-
 @app.post("/user")
 async def user(request: Request) -> HTTPResponse:
     """Return an empty response for POST requests to /user."""
     return text("")
-
 
 @app.get("/serialization")
 async def serialization(request: Request) -> HTTPResponse:
@@ -100,7 +92,6 @@ async def serialization(request: Request) -> HTTPResponse:
     if not re.fullmatch("[a-z]{8}", seed):
         return empty(400)
     return _json_response([{"seed": seed} for _ in range(ITEM_COUNT)])
-
 
 @app.post("/deserialization")
 async def deserialization(request: Request) -> HTTPResponse:
@@ -137,7 +128,6 @@ async def deserialization(request: Request) -> HTTPResponse:
         checksum += item_id
     return _json_response({"count": len(items), "checksum": checksum})
 
-
 def _validate_part(body: bytes, start: int, end: int) -> None:
     """Raise ValueError for bad headers or a missing field name."""
     header_end = body.find(b"\r\n\r\n", start, end)
@@ -162,11 +152,9 @@ def _validate_part(body: bytes, start: int, end: int) -> None:
     if disposition is None:
         raise ValueError("Missing Content-Disposition")
 
-
 # Sanic 25.12 documents the parser signature but omits annotations.
 type _FormData = tuple[RequestParameters, RequestParameters]
 _parse_form: Callable[[bytes, bytes], _FormData] = parse_multipart_form
-
 
 def _multipart_form(request: Request) -> _FormData:
     """Validate multipart framing and parse the fields and files."""
@@ -221,7 +209,6 @@ def _multipart_form(request: Request) -> _FormData:
     normalized = marker + marker.join(parts) + marker + b"--\r\n"
     return _parse_form(normalized, replacement)
 
-
 @app.post("/upload")
 async def upload(request: Request) -> HTTPResponse:
     """Return the first byte, last byte, and SHA-256 of one file."""
@@ -244,7 +231,6 @@ async def upload(request: Request) -> HTTPResponse:
             "checksum": sha256(data).hexdigest(),
         }
     )
-
 
 if __name__ == "__main__":
     workers = multiprocessing.cpu_count()
