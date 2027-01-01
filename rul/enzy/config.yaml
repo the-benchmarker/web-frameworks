@@ -1,0 +1,5 @@
+framework:
+  github: creditbird/enzy
+  version: '0.2'
+  bootstrap:
+    - curl -fsSL https://github.com/creditbird/enzy/archive/refs/tags/v0.2.1.tar.gz -o /tmp/enzy.tar.gz && mkdir -p /opt/enzy && tar -xzf /tmp/enzy.tar.gz --strip-components=1 -C /opt/enzy && rm -f /tmp/enzy.tar.gz
