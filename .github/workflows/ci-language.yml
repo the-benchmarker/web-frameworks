@@ -56,13 +56,50 @@ jobs:
         run: docker -v
       - name: Configure
         run: bundle exec rake config
-      - name: Run framework with retry
-        run: bash .github/scripts/run-framework-with-retry.sh
+      - name: Docker load
+        run: make -f "${DIRECTORY}/.Makefile" "build.${ENGINE}"
         env:
           DIRECTORY: ${{ matrix.directory }}
           ENGINE: ${{ matrix.engine }}
-          MAX_ATTEMPTS: 2
-          COMMAND_TIMEOUT_SECONDS: 2700
-          RETRY_DELAY_SECONDS: 15
+      - name: Wait for framework HTTP readiness
+        run: |
+          IP_FILE="${DIRECTORY}/ip-${ENGINE}.txt"
+          CID_FILE="${DIRECTORY}/cid-${ENGINE}.txt"
+          IP=$(tr -d '[:space:]' < "${IP_FILE}")
+          MAX_WAIT=120
+          waited=0
+
+          echo "Waiting for http://${IP}:3000/ to respond (timeout ${MAX_WAIT}s)..."
+          until curl -s -f "http://${IP}:3000/" > /dev/null; do
+            sleep 1
+            waited=$((waited + 1))
+
+            if [ "${waited}" -ge "${MAX_WAIT}" ]; then
+              echo "Container did not become ready in ${MAX_WAIT} seconds!"
+              echo "---- Container logs ----"
+              docker logs "$(tr -d '[:space:]' < "${CID_FILE}")" || true
+              exit 1
+            fi
+          done
+        env:
+          DIRECTORY: ${{ matrix.directory }}
+          ENGINE: ${{ matrix.engine }}
+      - name: Show last container logs
+        run: docker logs --tail 100 "$(tr -d '[:space:]' < "${DIRECTORY}/cid-${ENGINE}.txt")" || true
+        env:
+          DIRECTORY: ${{ matrix.directory }}
+          ENGINE: ${{ matrix.engine }}
+      - name: Test
+        run: bundle exec ruby .spec/run.rb
+        env:
           LANGUAGE: ${{ matrix.language }}
           FRAMEWORK: ${{ matrix.framework }}
+          ENGINE: ${{ matrix.engine }}
+      - name: Clean up
+        if: always()
+        run: |
+          make -f "${DIRECTORY}/.Makefile" "unbuild.${ENGINE}" || true
+          make -f "${DIRECTORY}/.Makefile" "clean.${ENGINE}" || true
+        env:
+          DIRECTORY: ${{ matrix.directory }}
+          ENGINE: ${{ matrix.engine }}
