@@ -1,7 +1,7 @@
-version = "2.1.8"
+version = "3.0.0"
 author = "Gabriel Arroyo"
 description = "CPS HTTP implementation for web-frameworks"
 license = "MIT"
 
-requires "nim >= 2.0.0"
-requires "cps_http >= 2.1.8 & < 3.0.0"
+requires "nim >= 2.4.4"
+requires "cps_http >= 3.0.0 & < 4.0.0"
