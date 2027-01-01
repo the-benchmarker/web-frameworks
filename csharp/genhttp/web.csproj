@@ -1,9 +1,10 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
 
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
     <AssemblyName>web</AssemblyName>
     <OutputType>Exe</OutputType>
 
@@ -13,7 +14,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="GenHTTP.Core" Version="11.2.0" />
+    <PackageReference Include="GenHTTP.Core" Version="11.5.0" />
+    <PackageReference Include="GenHTTP.Modules.Webservices" Version="11.5.0" />
   </ItemGroup>
 
 </Project>
