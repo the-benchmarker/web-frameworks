@@ -1,6 +1,6 @@
 framework:
   website: fastapi.tiangolo.com
-  version: 0.168
+  version: 0.170
 
   engines:
     - peregrine
