@@ -1,6 +1,6 @@
 framework:
   website: suppierk.github.io/Shoostr
-  version: 2026.12
+  version: 2027.1
 
   build:
     - mvn package
