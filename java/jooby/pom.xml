@@ -28,6 +28,11 @@
       <artifactId>jooby-netty</artifactId>
       <version>${jooby.version}</version>
     </dependency>
+    <dependency>
+      <groupId>io.jooby</groupId>
+      <artifactId>jooby-jackson</artifactId>
+      <version>${jooby.version}</version>
+    </dependency>
   </dependencies>
 
   <build>

@@ -12,12 +12,24 @@
 
     <package name="default" namespace="/" extends="struts-default">
         <default-action-ref name="index"/>
-        <global-allowed-methods>index,view,create</global-allowed-methods>
+        <global-allowed-methods>index,view,create,serialization,deserialization,upload</global-allowed-methods>
 
         <action name="index" class="org.apache.struts.benchmarker.example.UserAction"/>
 
         <action name="user/*" class="org.apache.struts.benchmarker.example.UserAction">
             <param name="id">{1}</param>
+        </action>
+
+        <action name="serialization" class="org.apache.struts.benchmarker.example.UserAction" method="serialization">
+            <result type="plain">%{response}</result>
+        </action>
+
+        <action name="deserialization" class="org.apache.struts.benchmarker.example.UserAction" method="deserialization">
+            <result type="plain">%{response}</result>
+        </action>
+
+        <action name="upload" class="org.apache.struts.benchmarker.example.UserAction" method="upload">
+            <result type="plain">%{response}</result>
         </action>
 
     </package>

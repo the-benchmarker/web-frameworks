@@ -1,0 +1,48 @@
+FROM nimlang/nim:2.4 AS build
+
+
+WORKDIR /usr/src/app
+
+  ARG DEBIAN_FRONTEND=noninteractive
+  RUN apt-get -qq update && \
+    apt-get -y install gcc openssl openssh-client libpcre3-dev  && \
+    rm -rf /var/lib/apt/lists/*
+
+ENV NIM_ENV=production \
+  NIMBLE_DIR=/home/nim/.nimble \
+  PATH=$PATH:/home/nim/.nimble/bin:/root/.nimble/bin
+
+  COPY 'resources/lang/en/validation.json' 'resources/lang/en/validation.json'
+  COPY 'resources/lang/ja/validation.json' 'resources/lang/ja/validation.json'
+  COPY 'config.nims' 'config.nims'
+  COPY 'app/http/controllers/benchmark_controller.nim' 'app/http/controllers/benchmark_controller.nim'
+  COPY 'main.nim' 'main.nim'
+  COPY 'server.nimble' 'server.nimble'
+  COPY '.env' '.env'
+
+  RUN nimble install -y
+
+  RUN nim c --mm:orc --threads:off -d:ssl -d:release --opt:speed -o:main main.nim
+
+
+# Build image is still debian bookworm
+# @see https://github.com/nim-lang/docker-images/blob/develop/dockerfiles/2.2.12/Dockerfile
+FROM debian:bookworm-slim
+
+WORKDIR /usr/src/app
+
+ARG DEBIAN_FRONTEND=noninteractive
+RUN apt-get -qq update && \
+  apt-get -qy install --no-install-recommends \
+    libssl-dev \
+    libpcre2-dev \
+    curl \
+    libpcre3  && \
+  rm -rf /var/lib/apt/lists/*
+
+  COPY --from=build /usr/src/app/main /usr/src/app/main
+  COPY --from=build /usr/src/app/.env /usr/src/app/.env
+
+HEALTHCHECK CMD curl --fail http://0.0.0.0:3000 || exit 1
+
+ENTRYPOINT ["./main"]
