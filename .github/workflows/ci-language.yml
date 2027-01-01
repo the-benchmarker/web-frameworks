@@ -56,6 +56,7 @@ jobs:
         run: docker -v
       - name: Configure
         run: bundle exec rake config
+      # This runs the benchmark workload, not a check of repository code.
       - name: Run framework with retry
         run: bash .github/scripts/run-framework-with-retry.sh
         env:
