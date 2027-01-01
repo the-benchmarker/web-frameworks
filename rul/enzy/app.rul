@@ -1,0 +1,2650 @@
+# Enzy web-frameworks v2 benchmark server (100% pure Rul).
+#
+# Implements the six-route v2 contract on port 3000 with SO_REUSEPORT:
+#   GET  /
+#   POST /user
+#   GET  /user/{id}
+#   GET  /serialization?seed=<8 lowercase a-z>
+#   POST /deserialization
+#   POST /upload
+
+cap NET|CLOCK|DIVERGE
+default fg=1 pol=simd
+
+import region enzy.buf 0
+import region enzy.meta 1
+import region enzy.slots 2
+import region enzy.events 3
+import region json.src 4
+import region json.tape 5
+import region json.stack 6
+import region json.out 7
+import region sha256.msg 8
+import region sha256.key 9
+import region sha256.out 10
+import region sha256.state 11
+
+import func enzy_wire::init 0
+import func enzy_wire::path_eq 1
+import func enzy_wire::segments 2
+import func enzy_wire::segment 3
+import func enzy_wire::seg_eq 4
+import func enzy_wire::query 5
+import func enzy_wire::known 6
+import func enzy_wire::begin 7
+import func enzy_wire::w_raw 8
+import func enzy_wire::w_byte 9
+import func enzy_wire::w_i64 10
+import func enzy_wire::tx_reserve 11
+import func enzy_wire::fail 12
+import func enzy_reactor::init 13
+import func enzy_reactor::config 14
+import func enzy_reactor::listen 15
+import func enzy_reactor::next_event 16
+import func enzy_reactor::queue_response 17
+import func json::init 18
+import func json::parse 19
+import func json::node_kind 20
+import func json::node_off 21
+import func json::node_len 22
+import func json::node_size 23
+import func json::node_next 24
+import func json::obj_find_key 25
+import func sha256::init 26
+import func sha256::digest_hex 27
+
+export func app::main 46
+
+proof 1 rule=loop_bound target=0 lo=0 hi=1000000 witness=0
+
+proof auto rule=region_decl target=0 lo=204472320 hi=204472320 witness=u8:plain
+proof auto rule=region_decl target=1 lo=65536 hi=65536 witness=i64:plain
+proof auto rule=region_decl target=2 lo=4096 hi=4096 witness=i64:plain
+proof auto rule=region_decl target=3 lo=1024 hi=1024 witness=i64:plain
+proof auto rule=region_decl target=4 lo=0 hi=4194304 witness=u8:plain
+proof auto rule=region_decl target=5 lo=0 hi=4194304 witness=i64:plain
+proof auto rule=region_decl target=6 lo=0 hi=256 witness=i64:plain
+proof auto rule=region_decl target=7 lo=0 hi=4194304 witness=u8:plain
+proof auto rule=region_decl target=8 lo=0 hi=67108864 witness=u8:plain
+proof auto rule=region_decl target=9 lo=0 hi=65536 witness=u8:plain
+proof auto rule=region_decl target=10 lo=0 hi=4096 witness=u8:plain
+proof auto rule=region_decl target=11 lo=0 hi=256 witness=i64:plain
+
+proof auto rule=func_sig target=0 lo=0 hi=0 witness=i64
+proof auto rule=func_sig target=1 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=2 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=3 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=4 lo=3 hi=i64,i64,i64 witness=i64
+proof auto rule=func_sig target=5 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=6 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=7 lo=3 hi=i64,i64,i64 witness=i64
+proof auto rule=func_sig target=8 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=9 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=10 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=11 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=12 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=13 lo=0 hi=0 witness=i64
+proof auto rule=func_sig target=14 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=15 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=16 lo=0 hi=0 witness=i64
+proof auto rule=func_sig target=17 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=18 lo=0 hi=0 witness=i64
+proof auto rule=func_sig target=19 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=20 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=21 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=22 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=23 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=24 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=25 lo=3 hi=i64,i64,i64 witness=i64
+proof auto rule=func_sig target=26 lo=0 hi=0 witness=i64
+proof auto rule=func_sig target=27 lo=3 hi=i64,i64,i64 witness=i64
+proof auto rule=func_sig target=28 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=29 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=30 lo=4 hi=i64,i64,i64,i64 witness=i64
+proof auto rule=func_sig target=31 lo=4 hi=i64,i64,i64,i64 witness=i64
+proof auto rule=func_sig target=32 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=33 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=34 lo=0 hi=0 witness=i64
+proof auto rule=func_sig target=35 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=36 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=37 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=38 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=39 lo=2 hi=i64,i64 witness=i64
+proof auto rule=func_sig target=40 lo=3 hi=i64,i64,i64 witness=i64
+proof auto rule=func_sig target=41 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=42 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=43 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=44 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=45 lo=1 hi=i64 witness=i64
+proof auto rule=func_sig target=46 lo=0 hi=0 witness=i64
+
+func_region_effect func=0 slots=0,1 pre=owned post=owned
+func_region_effect func=1 slots=0,1 pre=owned post=owned
+func_region_effect func=2 slots=0,1 pre=owned post=owned
+func_region_effect func=3 slots=0,1 pre=owned post=owned
+func_region_effect func=4 slots=0,1 pre=owned post=owned
+func_region_effect func=5 slots=0,1 pre=owned post=owned
+func_region_effect func=6 slots=0,1 pre=owned post=owned
+func_region_effect func=7 slots=0,1 pre=owned post=owned
+func_region_effect func=8 slots=0,1 pre=owned post=owned
+func_region_effect func=9 slots=0,1 pre=owned post=owned
+func_region_effect func=10 slots=0,1 pre=owned post=owned
+func_region_effect func=11 slots=0,1 pre=owned post=owned
+func_region_effect func=12 slots=0,1 pre=owned post=owned
+func_region_effect func=13 slots=0,1,2,3 pre=owned post=owned
+func_region_effect func=14 slots=0,1,2,3 pre=owned post=owned
+func_region_effect func=15 slots=0,1,2,3 pre=owned post=owned
+func_region_effect func=16 slots=0,1,2,3 pre=owned post=owned
+func_region_effect func=17 slots=0,1,2,3 pre=owned post=owned
+func_region_effect func=18 slots=4,5,6,7 pre=owned post=owned
+func_region_effect func=19 slots=4,5,6 pre=owned post=owned
+func_region_effect func=20 slots=5 pre=owned post=owned
+func_region_effect func=21 slots=5 pre=owned post=owned
+func_region_effect func=22 slots=5 pre=owned post=owned
+func_region_effect func=23 slots=5 pre=owned post=owned
+func_region_effect func=24 slots=5 pre=owned post=owned
+func_region_effect func=25 slots=4,5,7 pre=owned post=owned
+func_region_effect func=26 slots=8,9,10,11 pre=owned post=owned
+func_region_effect func=27 slots=8,10,11 pre=owned post=owned
+proof auto rule=func_region_effect func=28 slot=none pre=owned post=owned
+proof auto rule=func_region_effect func=29 slot=none pre=owned post=owned
+func_region_effect func=30 slots=0 pre=owned post=owned
+func_region_effect func=31 slots=0 pre=owned post=owned
+proof auto rule=func_region_effect func=32 slot=none pre=owned post=owned
+proof auto rule=func_region_effect func=33 slot=none pre=owned post=owned
+func_region_effect func=34 slots=0,4,7,8 pre=owned post=owned
+func_region_effect func=35 slots=0,1,2,3 pre=owned post=owned
+func_region_effect func=36 slots=0 pre=owned post=owned
+func_region_effect func=37 slots=4 pre=owned post=owned
+func_region_effect func=38 slots=0 pre=owned post=owned
+func_region_effect func=39 slots=0 pre=owned post=owned
+func_region_effect func=40 slots=0 pre=owned post=owned
+func_region_effect func=41 slots=0,1,2,3 pre=owned post=owned
+func_region_effect func=42 slots=0,1,2,3 pre=owned post=owned
+func_region_effect func=43 slots=0,1,2,3,4,5,6,7 pre=owned post=owned
+func_region_effect func=44 slots=0,1,2,3,8,10,11 pre=owned post=owned
+func_region_effect func=45 slots=0,1,2,3,4,5,6,7,8,10,11 pre=owned post=owned
+func_region_effect func=46 slots=0,1,2,3,4,5,6,7,8,9,10,11 pre=owned post=owned
+
+# App static constants copied to enzy.buf[0..S_END.off + S_END.len] at startup.
+# Scratch in enzy.buf:
+#   4096..4200  "--" + multipart boundary (max 72 bytes)
+#   4352..4608  Content-Disposition parameter unescaped value (max 256 bytes)
+data seg 0 {
+  P_ROOT = "/"
+  P_USER = "/user"
+  SEG_USER = "user"
+  P_SER = "/serialization"
+  P_DESER = "/deserialization"
+  P_UPLOAD = "/upload"
+  Q_SEED = "seed"
+  J_ID_PRE = "{\"id\":\""
+  J_OBJ_SUF = "\"}"
+  J_SEED_PRE = "{\"seed\":\""
+  J_DESER_PRE = "{\"count\":100,\"checksum\":"
+  J_UP_EMPTY = "{\"first_byte\":null,\"last_byte\":null,\"checksum\":\""
+  J_UP_FIRST = "{\"first_byte\":"
+  J_UP_LAST = ",\"last_byte\":"
+  J_UP_CSUM = ",\"checksum\":\""
+  CT_JSON = "application/json"
+  CT_XJSON = "text/x-json"
+  CT_JSONREQ = "application/jsonrequest"
+  CT_PJSON = "+json"
+  CT_MPFD = "multipart/form-data"
+  KW_BOUNDARY = "boundary"
+  KW_CD = "content-disposition"
+  KW_FORMDATA = "form-data"
+  KW_NAME = "name"
+  KW_FILE = "file"
+  KW_FILENAME = "filename"
+  K_ITEMS = "items"
+  K_ID = "id"
+  S_END = "!"
+}
+
+# func 28: span(off, len) -> (off << 32) | len
+Func 28
+local %off = 0
+local %len = 1
+$f1_hi = Shl %off 32
+$f1_sp = BitOr $f1_hi %len
+Return $f1_sp
+End 0
+
+# func 29: ascii_lower(b) -> b | 32 if A..Z else b
+Func 29
+local %b = 0
+$f2_ge_a = CmpLt %b 65
+$f2_not_lt = MaskNot $f2_ge_a
+$f2_le_z = CmpGt %b 90
+$f2_not_gt = MaskNot $f2_le_z
+$f2_is_up = MaskAnd $f2_not_lt $f2_not_gt
+If $f2_is_up
+  $f2_lo = Add %b 32
+  Return $f2_lo
+End
+Return %b
+End 0
+
+# func 30: buf_ci_eq(off, len, coff, clen) -> 1 if case-insensitive equal in enzy.buf
+Func 30
+local %off = 0
+local %len = 1
+local %coff = 2
+local %clen = 3
+local %i = 4
+local %a = 5
+local %b = 6
+
+$f3_eq_l = CmpEq %len %clen
+$f3_neq_l = MaskNot $f3_eq_l
+If $f3_neq_l
+  Return 0
+End
+%i = 0
+Block
+  Loop proof=1
+    $f3_lt = CmpLt %i %len
+    $f3_done = MaskNot $f3_lt
+    BrIf $f3_done 1
+    $f3_pa = Add %off %i
+    $f3_ua = RegionLoad u8x1 0 $f3_pa
+    $f3_ia = Cast $f3_ua
+    %a = Call 29($f3_ia)
+    $f3_pb = Add %coff %i
+    $f3_ub = RegionLoad u8x1 0 $f3_pb
+    $f3_ib = Cast $f3_ub
+    %b = Call 29($f3_ib)
+    $f3_eq = CmpEq %a %b
+    $f3_neq = MaskNot $f3_eq
+    If $f3_neq
+      Return 0
+    End
+    %i = Add %i 1
+    Br 0
+  End
+End
+Return 1
+End 0
+
+# func 31: buf_eq(off, len, coff, clen) -> 1 if exact byte equal in enzy.buf
+Func 31
+local %off = 0
+local %len = 1
+local %coff = 2
+local %clen = 3
+local %i = 4
+
+$f4_eq_l = CmpEq %len %clen
+$f4_neq_l = MaskNot $f4_eq_l
+If $f4_neq_l
+  Return 0
+End
+%i = 0
+Block
+  Loop proof=1
+    $f4_lt = CmpLt %i %len
+    $f4_done = MaskNot $f4_lt
+    BrIf $f4_done 1
+    $f4_pa = Add %off %i
+    $f4_ua = RegionLoad u8x1 0 $f4_pa
+    $f4_pb = Add %coff %i
+    $f4_ub = RegionLoad u8x1 0 $f4_pb
+    $f4_eq = CmpEq $f4_ua $f4_ub
+    $f4_neq = MaskNot $f4_eq
+    If $f4_neq
+      Return 0
+    End
+    %i = Add %i 1
+    Br 0
+  End
+End
+Return 1
+End 0
+
+# func 32: is_bchar(b) -> 1 if RFC 2046 section 5.1.1 bchars
+#   DIGIT / ALPHA / ' ( ) + _ , - . / : = ? SP
+Func 32
+local %b = 0
+
+$f5_lt0 = CmpLt %b 48
+$f5_gt9 = CmpGt %b 57
+$f5_d_bad = MaskOr $f5_lt0 $f5_gt9
+$f5_is_d = MaskNot $f5_d_bad
+If $f5_is_d
+  Return 1
+End
+$f5_lta = CmpLt %b 65
+$f5_gtz = CmpGt %b 90
+$f5_u_bad = MaskOr $f5_lta $f5_gtz
+$f5_is_u = MaskNot $f5_u_bad
+If $f5_is_u
+  Return 1
+End
+$f5_ltla = CmpLt %b 97
+$f5_gtlz = CmpGt %b 122
+$f5_l_bad = MaskOr $f5_ltla $f5_gtlz
+$f5_is_l = MaskNot $f5_l_bad
+If $f5_is_l
+  Return 1
+End
+$f5_e1 = CmpEq %b 32
+$f5_e2 = CmpEq %b 39
+$f5_e3 = CmpEq %b 40
+$f5_e4 = CmpEq %b 41
+$f5_e5 = CmpEq %b 43
+$f5_e6 = CmpEq %b 44
+$f5_e7 = CmpEq %b 45
+$f5_e8 = CmpEq %b 46
+$f5_e9 = CmpEq %b 47
+$f5_e10 = CmpEq %b 58
+$f5_e11 = CmpEq %b 61
+$f5_e12 = CmpEq %b 63
+$f5_e13 = CmpEq %b 95
+$f5_o1 = MaskOr $f5_e1 $f5_e2
+$f5_o2 = MaskOr $f5_e3 $f5_e4
+$f5_o3 = MaskOr $f5_e5 $f5_e6
+$f5_o4 = MaskOr $f5_e7 $f5_e8
+$f5_o5 = MaskOr $f5_e9 $f5_e10
+$f5_o6 = MaskOr $f5_e11 $f5_e12
+$f5_o7 = MaskOr $f5_o1 $f5_o2
+$f5_o8 = MaskOr $f5_o3 $f5_o4
+$f5_o9 = MaskOr $f5_o5 $f5_o6
+$f5_o10 = MaskOr $f5_o7 $f5_o8
+$f5_o11 = MaskOr $f5_o9 $f5_e13
+$f5_ok = MaskOr $f5_o10 $f5_o11
+If $f5_ok
+  Return 1
+End
+Return 0
+End 0
+
+# func 33: is_tchar(b) -> 1 if RFC 9110 section 5.6.2 token char
+#   ! # $ % & ' * + - . ^ _ ` | ~ DIGIT ALPHA
+Func 33
+local %b = 0
+
+$f6_lt0 = CmpLt %b 48
+$f6_gt9 = CmpGt %b 57
+$f6_d_bad = MaskOr $f6_lt0 $f6_gt9
+$f6_is_d = MaskNot $f6_d_bad
+If $f6_is_d
+  Return 1
+End
+$f6_lta = CmpLt %b 65
+$f6_gtz = CmpGt %b 90
+$f6_u_bad = MaskOr $f6_lta $f6_gtz
+$f6_is_u = MaskNot $f6_u_bad
+If $f6_is_u
+  Return 1
+End
+$f6_ltla = CmpLt %b 97
+$f6_gtlz = CmpGt %b 122
+$f6_l_bad = MaskOr $f6_ltla $f6_gtlz
+$f6_is_l = MaskNot $f6_l_bad
+If $f6_is_l
+  Return 1
+End
+$f6_e1 = CmpEq %b 33
+$f6_e2 = CmpEq %b 35
+$f6_e3 = CmpEq %b 36
+$f6_e4 = CmpEq %b 37
+$f6_e5 = CmpEq %b 38
+$f6_e6 = CmpEq %b 39
+$f6_e7 = CmpEq %b 42
+$f6_e8 = CmpEq %b 43
+$f6_e9 = CmpEq %b 45
+$f6_e10 = CmpEq %b 46
+$f6_e11 = CmpEq %b 94
+$f6_e12 = CmpEq %b 95
+$f6_e13 = CmpEq %b 96
+$f6_e14 = CmpEq %b 124
+$f6_e15 = CmpEq %b 126
+$f6_o1 = MaskOr $f6_e1 $f6_e2
+$f6_o2 = MaskOr $f6_e3 $f6_e4
+$f6_o3 = MaskOr $f6_e5 $f6_e6
+$f6_o4 = MaskOr $f6_e7 $f6_e8
+$f6_o5 = MaskOr $f6_e9 $f6_e10
+$f6_o6 = MaskOr $f6_e11 $f6_e12
+$f6_o7 = MaskOr $f6_e13 $f6_e14
+$f6_o8 = MaskOr $f6_o1 $f6_o2
+$f6_o9 = MaskOr $f6_o3 $f6_o4
+$f6_o10 = MaskOr $f6_o5 $f6_o6
+$f6_o11 = MaskOr $f6_o7 $f6_e15
+$f6_o12 = MaskOr $f6_o8 $f6_o9
+$f6_o13 = MaskOr $f6_o10 $f6_o11
+$f6_ok = MaskOr $f6_o12 $f6_o13
+If $f6_ok
+  Return 1
+End
+Return 0
+End 0
+
+# func 34: init_static() -> copies data seg 0 into enzy.buf, sizes json.src/sha256.msg, writes JSON keys
+Func 34
+local %end = 0
+local %i = 1
+local %cur = 2
+local %need = 3
+
+$f7_eo = ConstI64 S_END.off
+$f7_el = ConstI64 S_END.len
+%end = Add $f7_eo $f7_el
+%i = 0
+Block
+  Loop proof=1
+    $f7_lt = CmpLt %i %end
+    $f7_done = MaskNot $f7_lt
+    BrIf $f7_done 1
+    $f7_b = ConstDataLoad u8x1 0 %i
+    RegionStore u8x1 0 %i $f7_b
+    %i = Add %i 1
+    Br 0
+  End
+End
+
+# Ensure json.src (slot 4) has at least 524288 bytes
+%cur = RegionLen 4
+$f7_lt_j = CmpLt %cur 524288
+If $f7_lt_j
+  %need = Sub 524288 %cur
+  RegionGrow i64x1 4 %need
+End
+
+# Ensure sha256.msg (slot 8) has at least 524288 bytes
+%cur = RegionLen 8
+$f7_lt_s = CmpLt %cur 524288
+If $f7_lt_s
+  %need = Sub 524288 %cur
+  RegionGrow i64x1 8 %need
+End
+
+# Write "items" into json.out[0..5] and "id" into json.out[8..10]
+%i = 0
+$f7_ko = ConstI64 K_ITEMS.off
+$f7_kl = ConstI64 K_ITEMS.len
+Block
+  Loop proof=1
+    $f7_lt_1 = CmpLt %i $f7_kl
+    $f7_done_1 = MaskNot $f7_lt_1
+    BrIf $f7_done_1 1
+    $f7_s = Add $f7_ko %i
+    $f7_b_1 = ConstDataLoad u8x1 0 $f7_s
+    RegionStore u8x1 7 %i $f7_b_1
+    %i = Add %i 1
+    Br 0
+  End
+End
+
+%i = 0
+$f7_io = ConstI64 K_ID.off
+$f7_il = ConstI64 K_ID.len
+Block
+  Loop proof=1
+    $f7_lt_2 = CmpLt %i $f7_il
+    $f7_done_2 = MaskNot $f7_lt_2
+    BrIf $f7_done_2 1
+    $f7_s_1 = Add $f7_io %i
+    $f7_b_2 = ConstDataLoad u8x1 0 $f7_s_1
+    $f7_d = Add 8 %i
+    RegionStore u8x1 7 $f7_d $f7_b_2
+    %i = Add %i 1
+    Br 0
+  End
+End
+
+Return 0
+End 0
+
+# func 35: send_fail(ctx, status)
+Func 35
+local %ctx = 0
+local %status = 1
+_ = Call enzy_wire::fail(%ctx, %status)
+$f8_r = Call enzy_reactor::queue_response(%ctx)
+Return $f8_r
+End 0
+
+# func 36: is_json_ct(ct_span) -> 1 if JSON media type, 0 otherwise
+Func 36
+local %ct = 0
+local %off = 1
+local %len = 2
+local %end = 3
+local %ms = 4
+local %me = 5
+local %mlen = 6
+local %i = 7
+local %b = 8
+local %sl = 9
+
+$f9_neg = CmpLt %ct 0
+If $f9_neg
+  Return 0
+End
+%off = ShrU %ct 32
+%len = BitAnd %ct 4294967295
+%end = Add %off %len
+
+# Skip leading OWS
+%ms = %off
+Block
+  Loop proof=1
+    $f9_lt = CmpLt %ms %end
+    $f9_done = MaskNot $f9_lt
+    BrIf $f9_done 1
+    $f9_u = RegionLoad u8x1 0 %ms
+    %b = Cast $f9_u
+    $f9_sp = CmpEq %b 32
+    $f9_tb = CmpEq %b 9
+    $f9_ws = MaskOr $f9_sp $f9_tb
+    $f9_nws = MaskNot $f9_ws
+    BrIf $f9_nws 1
+    %ms = Add %ms 1
+    Br 0
+  End
+End
+
+# Find ';' or end
+%me = %ms
+Block
+  Loop proof=1
+    $f9_lt_1 = CmpLt %me %end
+    $f9_done_1 = MaskNot $f9_lt_1
+    BrIf $f9_done_1 1
+    $f9_u_1 = RegionLoad u8x1 0 %me
+    %b = Cast $f9_u_1
+    $f9_semi = CmpEq %b 59
+    BrIf $f9_semi 1
+    %me = Add %me 1
+    Br 0
+  End
+End
+
+# Trim trailing OWS
+Block
+  Loop proof=1
+    $f9_gt = CmpGt %me %ms
+    $f9_done_2 = MaskNot $f9_gt
+    BrIf $f9_done_2 1
+    $f9_p = Sub %me 1
+    $f9_u_2 = RegionLoad u8x1 0 $f9_p
+    %b = Cast $f9_u_2
+    $f9_sp_1 = CmpEq %b 32
+    $f9_tb_1 = CmpEq %b 9
+    $f9_ws_1 = MaskOr $f9_sp_1 $f9_tb_1
+    $f9_nws_1 = MaskNot $f9_ws_1
+    BrIf $f9_nws_1 1
+    %me = $f9_p
+    Br 0
+  End
+End
+
+%mlen = Sub %me %ms
+$f9_le0 = CmpLt %mlen 1
+If $f9_le0
+  Return 0
+End
+
+# application/json
+$f9_c1o = ConstI64 CT_JSON.off
+$f9_c1l = ConstI64 CT_JSON.len
+$f9_m1 = Call 30(%ms, %mlen, $f9_c1o, $f9_c1l)
+$f9_ok1 = CmpEq $f9_m1 1
+If $f9_ok1
+  Return 1
+End
+
+# text/x-json
+$f9_c2o = ConstI64 CT_XJSON.off
+$f9_c2l = ConstI64 CT_XJSON.len
+$f9_m2 = Call 30(%ms, %mlen, $f9_c2o, $f9_c2l)
+$f9_ok2 = CmpEq $f9_m2 1
+If $f9_ok2
+  Return 1
+End
+
+# application/jsonrequest
+$f9_c3o = ConstI64 CT_JSONREQ.off
+$f9_c3l = ConstI64 CT_JSONREQ.len
+$f9_m3 = Call 30(%ms, %mlen, $f9_c3o, $f9_c3l)
+$f9_ok3 = CmpEq $f9_m3 1
+If $f9_ok3
+  Return 1
+End
+
+# */*+json (mlen >= 8, ends with "+json", single '/' with non-empty type and subtype prefix)
+$f9_lt8 = CmpLt %mlen 8
+If $f9_lt8
+  Return 0
+End
+$f9_sfx = Sub %me 5
+$f9_c4o = ConstI64 CT_PJSON.off
+$f9_c4l = ConstI64 CT_PJSON.len
+$f9_m4 = Call 30($f9_sfx, 5, $f9_c4o, $f9_c4l)
+$f9_ok4 = CmpEq $f9_m4 1
+$f9_nok4 = MaskNot $f9_ok4
+If $f9_nok4
+  Return 0
+End
+
+%sl = -1
+%i = %ms
+Block
+  Loop proof=1
+    $f9_lt_2 = CmpLt %i $f9_sfx
+    $f9_done_3 = MaskNot $f9_lt_2
+    BrIf $f9_done_3 1
+    $f9_u_3 = RegionLoad u8x1 0 %i
+    %b = Cast $f9_u_3
+    $f9_is_sl = CmpEq %b 47
+    If $f9_is_sl
+      $f9_already = CmpGt %sl -1
+      If $f9_already
+        Return 0
+      End
+      %sl = %i
+    Else
+      $f9_tc = Call 33(%b)
+      $f9_ntc = CmpEq $f9_tc 0
+      If $f9_ntc
+        Return 0
+      End
+    End
+    %i = Add %i 1
+    Br 0
+  End
+End
+
+$f9_no_type = CmpLt %sl %ms
+$f9_empty_type = CmpEq %sl %ms
+$f9_sl1 = Add %sl 1
+$f9_empty_sub = CmpEq $f9_sl1 $f9_sfx
+$f9_b1 = MaskOr $f9_no_type $f9_empty_type
+$f9_b2 = MaskOr $f9_b1 $f9_empty_sub
+If $f9_b2
+  Return 0
+End
+Return 1
+End 0
+
+# func 37: parse_json_int_0_1m(off, len) -> integer 0..1000000 from json.src, or -1
+Func 37
+local %off = 0
+local %len = 1
+local %end = 2
+local %p = 3
+local %neg = 4
+local %sig = 5
+local %tz = 6
+local %frac = 7
+local %too_big = 8
+local %b = 9
+local %d = 10
+local %exp_neg = 11
+local %exp_abs = 12
+local %net_exp = 13
+local %exp_val = 14
+
+$f10_le0 = CmpLt %len 1
+If $f10_le0
+  Return -1
+End
+%end = Add %off %len
+%p = %off
+%neg = 0
+%sig = 0
+%tz = 0
+%frac = 0
+%too_big = 0
+
+$f10_u0 = RegionLoad u8x1 4 %p
+%b = Cast $f10_u0
+$f10_is_minus = CmpEq %b 45
+If $f10_is_minus
+  %neg = 1
+  %p = Add %p 1
+End
+
+# Integer digits
+Block
+  Loop proof=1
+    $f10_lt = CmpLt %p %end
+    $f10_done = MaskNot $f10_lt
+    BrIf $f10_done 1
+    $f10_u = RegionLoad u8x1 4 %p
+    %b = Cast $f10_u
+    %d = Sub %b 48
+    $f10_dl = CmpLt %d 0
+    $f10_dh = CmpGt %d 9
+    $f10_nd = MaskOr $f10_dl $f10_dh
+    BrIf $f10_nd 1
+    $f10_is0 = CmpEq %d 0
+    If $f10_is0
+      $f10_pos_sig = CmpGt %sig 0
+      If $f10_pos_sig
+        %tz = Add %tz 1
+      End
+    Else
+      Block
+        Loop proof=1
+          $f10_gt0 = CmpGt %tz 0
+          $f10_zdone = MaskNot $f10_gt0
+          BrIf $f10_zdone 1
+          $f10_le1m = CmpGt %sig 1000000
+          If $f10_le1m
+            %too_big = 1
+          Else
+            %sig = Mul %sig 10
+          End
+          %tz = Sub %tz 1
+          Br 0
+        End
+      End
+      $f10_gt1m = CmpGt %sig 1000000
+      If $f10_gt1m
+        %too_big = 1
+      Else
+        $f10_m = Mul %sig 10
+        %sig = Add $f10_m %d
+      End
+    End
+    %p = Add %p 1
+    Br 0
+  End
+End
+
+# Optional fractional part
+$f10_has_more = CmpLt %p %end
+If $f10_has_more
+  $f10_u_1 = RegionLoad u8x1 4 %p
+  %b = Cast $f10_u_1
+  $f10_is_dot = CmpEq %b 46
+  If $f10_is_dot
+    %p = Add %p 1
+    Block
+      Loop proof=1
+        $f10_lt_1 = CmpLt %p %end
+        $f10_done_1 = MaskNot $f10_lt_1
+        BrIf $f10_done_1 1
+        $f10_u2 = RegionLoad u8x1 4 %p
+        %b = Cast $f10_u2
+        %d = Sub %b 48
+        $f10_dl_1 = CmpLt %d 0
+        $f10_dh_1 = CmpGt %d 9
+        $f10_nd_1 = MaskOr $f10_dl_1 $f10_dh_1
+        BrIf $f10_nd_1 1
+        %frac = Add %frac 1
+        $f10_is0_1 = CmpEq %d 0
+        If $f10_is0_1
+          $f10_pos_sig_1 = CmpGt %sig 0
+          If $f10_pos_sig_1
+            %tz = Add %tz 1
+          End
+        Else
+          Block
+            Loop proof=1
+              $f10_gt0_1 = CmpGt %tz 0
+              $f10_zdone_1 = MaskNot $f10_gt0_1
+              BrIf $f10_zdone_1 1
+              $f10_gt1m_1 = CmpGt %sig 1000000
+              If $f10_gt1m_1
+                %too_big = 1
+              Else
+                %sig = Mul %sig 10
+              End
+              %tz = Sub %tz 1
+              Br 0
+            End
+          End
+          $f10_gt1m_2 = CmpGt %sig 1000000
+          If $f10_gt1m_2
+            %too_big = 1
+          Else
+            $f10_m_1 = Mul %sig 10
+            %sig = Add $f10_m_1 %d
+          End
+        End
+        %p = Add %p 1
+        Br 0
+      End
+    End
+  End
+End
+
+# Optional exponent
+%exp_neg = 0
+%exp_abs = 0
+$f10_has_more2 = CmpLt %p %end
+If $f10_has_more2
+  $f10_u_2 = RegionLoad u8x1 4 %p
+  %b = Cast $f10_u_2
+  $f10_ise = CmpEq %b 101
+  $f10_isE = CmpEq %b 69
+  $f10_has_e = MaskOr $f10_ise $f10_isE
+  If $f10_has_e
+    %p = Add %p 1
+    $f10_has_sign = CmpLt %p %end
+    If $f10_has_sign
+      $f10_us = RegionLoad u8x1 4 %p
+      %b = Cast $f10_us
+      $f10_is_em = CmpEq %b 45
+      If $f10_is_em
+        %exp_neg = 1
+        %p = Add %p 1
+      Else
+        $f10_is_ep = CmpEq %b 43
+        If $f10_is_ep
+          %p = Add %p 1
+        End
+      End
+    End
+    Block
+      Loop proof=1
+        $f10_lt_2 = CmpLt %p %end
+        $f10_done_2 = MaskNot $f10_lt_2
+        BrIf $f10_done_2 1
+        $f10_ue = RegionLoad u8x1 4 %p
+        %b = Cast $f10_ue
+        %d = Sub %b 48
+        $f10_dl_2 = CmpLt %d 0
+        $f10_dh_2 = CmpGt %d 9
+        $f10_nd_2 = MaskOr $f10_dl_2 $f10_dh_2
+        BrIf $f10_nd_2 1
+        $f10_lt_cap = CmpLt %exp_abs 1000000
+        If $f10_lt_cap
+          $f10_m_2 = Mul %exp_abs 10
+          %exp_abs = Add $f10_m_2 %d
+        End
+        %p = Add %p 1
+        Br 0
+      End
+    End
+  End
+End
+
+$f10_not_end = CmpLt %p %end
+If $f10_not_end
+  Return -1
+End
+
+# Zero is always valid (0)
+$f10_is_zero = CmpEq %sig 0
+If $f10_is_zero
+  Return 0
+End
+
+# Non-zero negative is invalid
+$f10_is_neg = CmpEq %neg 1
+If $f10_is_neg
+  Return -1
+End
+
+%exp_val = %exp_abs
+$f10_is_eneg = CmpEq %exp_neg 1
+If $f10_is_eneg
+  %exp_val = Sub 0 %exp_abs
+End
+$f10_t1 = Sub %tz %frac
+%net_exp = Add $f10_t1 %exp_val
+
+# Non-zero significant digits ending in non-zero digit: integral iff net_exp >= 0
+$f10_is_frac = CmpLt %net_exp 0
+If $f10_is_frac
+  Return -1
+End
+$f10_is_tb = CmpEq %too_big 1
+$f10_gt6 = CmpGt %net_exp 6
+$f10_over = MaskOr $f10_is_tb $f10_gt6
+If $f10_over
+  Return -1
+End
+
+Block
+  Loop proof=1
+    $f10_gt0_2 = CmpGt %net_exp 0
+    $f10_done_3 = MaskNot $f10_gt0_2
+    BrIf $f10_done_3 1
+    %sig = Mul %sig 10
+    %net_exp = Sub %net_exp 1
+    Br 0
+  End
+End
+
+$f10_gt_max = CmpGt %sig 1000000
+If $f10_gt_max
+  Return -1
+End
+Return %sig
+End 0
+
+# func 38: parse_mp_boundary(ct_span) -> dlen (3..72) written at enzy.buf[4096..], or -415 / -400
+Func 38
+local %ct = 0
+local %off = 1
+local %len = 2
+local %end = 3
+local %p = 4
+local %ms = 5
+local %me = 6
+local %b = 7
+local %found = 8
+local %blen = 9
+local %ns = 10
+local %ne = 11
+local %is_b = 12
+local %closed = 13
+local %vs = 14
+local %ve = 15
+local %k = 16
+
+$f11_neg = CmpLt %ct 0
+If $f11_neg
+  Return -415
+End
+%off = ShrU %ct 32
+%len = BitAnd %ct 4294967295
+%end = Add %off %len
+
+# Skip leading OWS
+%ms = %off
+Block
+  Loop proof=1
+    $f11_lt = CmpLt %ms %end
+    $f11_done = MaskNot $f11_lt
+    BrIf $f11_done 1
+    $f11_u = RegionLoad u8x1 0 %ms
+    %b = Cast $f11_u
+    $f11_w1 = CmpEq %b 32
+    $f11_w2 = CmpEq %b 9
+    $f11_ws = MaskOr $f11_w1 $f11_w2
+    $f11_nws = MaskNot $f11_ws
+    BrIf $f11_nws 1
+    %ms = Add %ms 1
+    Br 0
+  End
+End
+
+# Find ';' or end
+%p = %ms
+Block
+  Loop proof=1
+    $f11_lt_1 = CmpLt %p %end
+    $f11_done_1 = MaskNot $f11_lt_1
+    BrIf $f11_done_1 1
+    $f11_u_1 = RegionLoad u8x1 0 %p
+    %b = Cast $f11_u_1
+    $f11_semi = CmpEq %b 59
+    BrIf $f11_semi 1
+    %p = Add %p 1
+    Br 0
+  End
+End
+
+# Trim trailing OWS of media type
+%me = %p
+Block
+  Loop proof=1
+    $f11_gt = CmpGt %me %ms
+    $f11_done_2 = MaskNot $f11_gt
+    BrIf $f11_done_2 1
+    $f11_q = Sub %me 1
+    $f11_u_2 = RegionLoad u8x1 0 $f11_q
+    %b = Cast $f11_u_2
+    $f11_w1_1 = CmpEq %b 32
+    $f11_w2_1 = CmpEq %b 9
+    $f11_ws_1 = MaskOr $f11_w1_1 $f11_w2_1
+    $f11_nws_1 = MaskNot $f11_ws_1
+    BrIf $f11_nws_1 1
+    %me = $f11_q
+    Br 0
+  End
+End
+
+$f11_mlen = Sub %me %ms
+$f11_mo = ConstI64 CT_MPFD.off
+$f11_ml = ConstI64 CT_MPFD.len
+$f11_ok_mt = Call 30(%ms, $f11_mlen, $f11_mo, $f11_ml)
+$f11_bad_mt = CmpEq $f11_ok_mt 0
+If $f11_bad_mt
+  Return -415
+End
+
+# Parse parameters after ';'
+%found = 0
+%blen = 0
+Block
+  Loop proof=1
+    $f11_lt_2 = CmpLt %p %end
+    $f11_done_3 = MaskNot $f11_lt_2
+    BrIf $f11_done_3 1
+    $f11_u_3 = RegionLoad u8x1 0 %p
+    %b = Cast $f11_u_3
+    $f11_is_semi = CmpEq %b 59
+    If $f11_is_semi
+      %p = Add %p 1
+    End
+    # Skip OWS
+    Block
+      Loop proof=1
+        $f11_lt2 = CmpLt %p %end
+        $f11_done2 = MaskNot $f11_lt2
+        BrIf $f11_done2 1
+        $f11_u2 = RegionLoad u8x1 0 %p
+        %b = Cast $f11_u2
+        $f11_w1_2 = CmpEq %b 32
+        $f11_w2_2 = CmpEq %b 9
+        $f11_ws_2 = MaskOr $f11_w1_2 $f11_w2_2
+        $f11_nws_2 = MaskNot $f11_ws_2
+        BrIf $f11_nws_2 1
+        %p = Add %p 1
+        Br 0
+      End
+    End
+    $f11_at_end = CmpLt %p %end
+    $f11_is_end = MaskNot $f11_at_end
+    BrIf $f11_is_end 1
+
+    # Read param name up to '=' or ';' or end
+    %ns = %p
+    Block
+      Loop proof=1
+        $f11_lt3 = CmpLt %p %end
+        $f11_done3 = MaskNot $f11_lt3
+        BrIf $f11_done3 1
+        $f11_u3 = RegionLoad u8x1 0 %p
+        %b = Cast $f11_u3
+        $f11_s1 = CmpEq %b 61
+        $f11_s2 = CmpEq %b 59
+        $f11_stop = MaskOr $f11_s1 $f11_s2
+        BrIf $f11_stop 1
+        %p = Add %p 1
+        Br 0
+      End
+    End
+    %ne = %p
+    Block
+      Loop proof=1
+        $f11_gt3 = CmpGt %ne %ns
+        $f11_done4 = MaskNot $f11_gt3
+        BrIf $f11_done4 1
+        $f11_q_1 = Sub %ne 1
+        $f11_u4 = RegionLoad u8x1 0 $f11_q_1
+        %b = Cast $f11_u4
+        $f11_w1_3 = CmpEq %b 32
+        $f11_w2_3 = CmpEq %b 9
+        $f11_ws_3 = MaskOr $f11_w1_3 $f11_w2_3
+        $f11_nws_3 = MaskNot $f11_ws_3
+        BrIf $f11_nws_3 1
+        %ne = $f11_q_1
+        Br 0
+      End
+    End
+
+    $f11_nlen = Sub %ne %ns
+    $f11_bo = ConstI64 KW_BOUNDARY.off
+    $f11_bl = ConstI64 KW_BOUNDARY.len
+    %is_b = Call 30(%ns, $f11_nlen, $f11_bo, $f11_bl)
+
+    $f11_has_eq = CmpLt %p %end
+    If $f11_has_eq
+      $f11_ueq = RegionLoad u8x1 0 %p
+      %b = Cast $f11_ueq
+      $f11_eq_ch = CmpEq %b 61
+      If $f11_eq_ch
+        %p = Add %p 1
+      Else
+        $f11_bad_b = CmpEq %is_b 1
+        If $f11_bad_b
+          Return -400
+        End
+        Br 1
+      End
+    Else
+      $f11_bad_b_1 = CmpEq %is_b 1
+      If $f11_bad_b_1
+        Return -400
+      End
+      Br 2
+    End
+
+    $f11_is_b_eq = CmpEq %is_b 1
+    If $f11_is_b_eq
+      $f11_dup = CmpEq %found 1
+      If $f11_dup
+        Return -400
+      End
+      %found = 1
+      %blen = 0
+      $f11_at_e = CmpLt %p %end
+      $f11_no_v = MaskNot $f11_at_e
+      If $f11_no_v
+        Return -400
+      End
+      $f11_uv = RegionLoad u8x1 0 %p
+      %b = Cast $f11_uv
+      $f11_is_qt = CmpEq %b 34
+      If $f11_is_qt
+        # Quoted boundary
+        %p = Add %p 1
+        %closed = 0
+        Block
+          Loop proof=1
+            $f11_lt5 = CmpLt %p %end
+            $f11_done5 = MaskNot $f11_lt5
+            BrIf $f11_done5 1
+            $f11_u5 = RegionLoad u8x1 0 %p
+            %b = Cast $f11_u5
+            $f11_qend = CmpEq %b 34
+            If $f11_qend
+              %p = Add %p 1
+              %closed = 1
+              Br 2
+            End
+            $f11_is_esc = CmpEq %b 92
+            If $f11_is_esc
+              %p = Add %p 1
+              $f11_lt6 = CmpLt %p %end
+              $f11_no6 = MaskNot $f11_lt6
+              If $f11_no6
+                Return -400
+              End
+              $f11_u6 = RegionLoad u8x1 0 %p
+              %b = Cast $f11_u6
+            End
+            $f11_ok_bc = Call 32(%b)
+            $f11_bad_bc = CmpEq $f11_ok_bc 0
+            If $f11_bad_bc
+              Return -400
+            End
+            $f11_too_long = CmpGt %blen 69
+            If $f11_too_long
+              Return -400
+            End
+            $f11_dst = Add 4098 %blen
+            $f11_cb = Cast u8x1 %b
+            RegionStore u8x1 0 $f11_dst $f11_cb
+            %blen = Add %blen 1
+            %p = Add %p 1
+            Br 0
+          End
+        End
+        $f11_not_cl = CmpEq %closed 0
+        If $f11_not_cl
+          Return -400
+        End
+        # Trailing OWS before ';' or end
+        Block
+          Loop proof=1
+            $f11_lt7 = CmpLt %p %end
+            $f11_done7 = MaskNot $f11_lt7
+            BrIf $f11_done7 1
+            $f11_u7 = RegionLoad u8x1 0 %p
+            %b = Cast $f11_u7
+            $f11_w1_4 = CmpEq %b 32
+            $f11_w2_4 = CmpEq %b 9
+            $f11_ws_4 = MaskOr $f11_w1_4 $f11_w2_4
+            $f11_nws_4 = MaskNot $f11_ws_4
+            BrIf $f11_nws_4 1
+            %p = Add %p 1
+            Br 0
+          End
+        End
+        $f11_rem = CmpLt %p %end
+        If $f11_rem
+          $f11_ur = RegionLoad u8x1 0 %p
+          %b = Cast $f11_ur
+          $f11_is_sm = CmpEq %b 59
+          $f11_nsemi = MaskNot $f11_is_sm
+          If $f11_nsemi
+            Return -400
+          End
+        End
+      Else
+        # Unquoted boundary: read up to ';' or end, trim trailing OWS, validate tchar & bchar
+        %vs = %p
+        Block
+          Loop proof=1
+            $f11_lt8 = CmpLt %p %end
+            $f11_done8 = MaskNot $f11_lt8
+            BrIf $f11_done8 1
+            $f11_u8 = RegionLoad u8x1 0 %p
+            %b = Cast $f11_u8
+            $f11_semi_1 = CmpEq %b 59
+            BrIf $f11_semi_1 1
+            %p = Add %p 1
+            Br 0
+          End
+        End
+        %ve = %p
+        Block
+          Loop proof=1
+            $f11_gt8 = CmpGt %ve %vs
+            $f11_done9 = MaskNot $f11_gt8
+            BrIf $f11_done9 1
+            $f11_q_2 = Sub %ve 1
+            $f11_u9 = RegionLoad u8x1 0 $f11_q_2
+            %b = Cast $f11_u9
+            $f11_w1_5 = CmpEq %b 32
+            $f11_w2_5 = CmpEq %b 9
+            $f11_ws_5 = MaskOr $f11_w1_5 $f11_w2_5
+            $f11_nws_5 = MaskNot $f11_ws_5
+            BrIf $f11_nws_5 1
+            %ve = $f11_q_2
+            Br 0
+          End
+        End
+        %k = %vs
+        Block
+          Loop proof=1
+            $f11_ltk = CmpLt %k %ve
+            $f11_donek = MaskNot $f11_ltk
+            BrIf $f11_donek 1
+            $f11_uk = RegionLoad u8x1 0 %k
+            %b = Cast $f11_uk
+            $f11_ok_t = Call 33(%b)
+            $f11_ok_bc_1 = Call 32(%b)
+            $f11_nt = CmpEq $f11_ok_t 0
+            $f11_nb = CmpEq $f11_ok_bc_1 0
+            $f11_bad_t = MaskOr $f11_nt $f11_nb
+            If $f11_bad_t
+              Return -400
+            End
+            $f11_too_long_1 = CmpGt %blen 69
+            If $f11_too_long_1
+              Return -400
+            End
+            $f11_dst_1 = Add 4098 %blen
+            RegionStore u8x1 0 $f11_dst_1 $f11_uk
+            %blen = Add %blen 1
+            %k = Add %k 1
+            Br 0
+          End
+        End
+      End
+      # Boundary length 1..70 and last char != SP
+      $f11_le0 = CmpLt %blen 1
+      If $f11_le0
+        Return -400
+      End
+      $f11_last_p = Add 4097 %blen
+      $f11_ulast = RegionLoad u8x1 0 $f11_last_p
+      $f11_ilast = Cast $f11_ulast
+      $f11_end_sp = CmpEq $f11_ilast 32
+      If $f11_end_sp
+        Return -400
+      End
+    Else
+      # Skip non-boundary parameter value (handle quotes)
+      $f11_has_v = CmpLt %p %end
+      If $f11_has_v
+        $f11_uv2 = RegionLoad u8x1 0 %p
+        %b = Cast $f11_uv2
+        $f11_is_q2 = CmpEq %b 34
+        If $f11_is_q2
+          %p = Add %p 1
+          Block
+            Loop proof=1
+              $f11_ltq = CmpLt %p %end
+              $f11_doneq = MaskNot $f11_ltq
+              BrIf $f11_doneq 1
+              $f11_uq = RegionLoad u8x1 0 %p
+              %b = Cast $f11_uq
+              $f11_is_es = CmpEq %b 92
+              If $f11_is_es
+                %p = Add %p 2
+              Else
+                $f11_is_qe = CmpEq %b 34
+                %p = Add %p 1
+                BrIf $f11_is_qe 2
+              End
+              Br 0
+            End
+          End
+        End
+      End
+      Block
+        Loop proof=1
+          $f11_lts = CmpLt %p %end
+          $f11_dones = MaskNot $f11_lts
+          BrIf $f11_dones 1
+          $f11_us = RegionLoad u8x1 0 %p
+          %b = Cast $f11_us
+          $f11_semi_2 = CmpEq %b 59
+          BrIf $f11_semi_2 1
+          %p = Add %p 1
+          Br 0
+        End
+      End
+    End
+    Br 0
+  End
+End
+
+$f11_not_found = CmpEq %found 0
+If $f11_not_found
+  Return -400
+End
+
+$f11_dash = Cast u8x1 45
+RegionStore u8x1 0 4096 $f11_dash
+RegionStore u8x1 0 4097 $f11_dash
+$f11_dlen = Add %blen 2
+Return $f11_dlen
+End 0
+
+# func 39: parse_cd_line(lstart, lend) -> 1 if Content-Disposition: form-data; name="file"; filename=<non-empty>
+Func 39
+local %p = 0
+local %end = 1
+local %ds = 2
+local %de = 3
+local %b = 4
+local %is_file = 5
+local %has_fn = 6
+local %fn_len = 7
+local %ns = 8
+local %ne = 9
+local %vlen = 10
+local %vs = 11
+local %ve = 12
+local %k = 13
+
+# Skip leading OWS
+Block
+  Loop proof=1
+    $f12_lt = CmpLt %p %end
+    $f12_done = MaskNot $f12_lt
+    BrIf $f12_done 1
+    $f12_u = RegionLoad u8x1 0 %p
+    %b = Cast $f12_u
+    $f12_w1 = CmpEq %b 32
+    $f12_w2 = CmpEq %b 9
+    $f12_ws = MaskOr $f12_w1 $f12_w2
+    $f12_nws = MaskNot $f12_ws
+    BrIf $f12_nws 1
+    %p = Add %p 1
+    Br 0
+  End
+End
+
+# Read disposition type up to ';' or end
+%ds = %p
+Block
+  Loop proof=1
+    $f12_lt_1 = CmpLt %p %end
+    $f12_done_1 = MaskNot $f12_lt_1
+    BrIf $f12_done_1 1
+    $f12_u_1 = RegionLoad u8x1 0 %p
+    %b = Cast $f12_u_1
+    $f12_semi = CmpEq %b 59
+    BrIf $f12_semi 1
+    %p = Add %p 1
+    Br 0
+  End
+End
+%de = %p
+Block
+  Loop proof=1
+    $f12_gt = CmpGt %de %ds
+    $f12_done_2 = MaskNot $f12_gt
+    BrIf $f12_done_2 1
+    $f12_q = Sub %de 1
+    $f12_u_2 = RegionLoad u8x1 0 $f12_q
+    %b = Cast $f12_u_2
+    $f12_w1_1 = CmpEq %b 32
+    $f12_w2_1 = CmpEq %b 9
+    $f12_ws_1 = MaskOr $f12_w1_1 $f12_w2_1
+    $f12_nws_1 = MaskNot $f12_ws_1
+    BrIf $f12_nws_1 1
+    %de = $f12_q
+    Br 0
+  End
+End
+
+$f12_dlen = Sub %de %ds
+$f12_fo = ConstI64 KW_FORMDATA.off
+$f12_fl = ConstI64 KW_FORMDATA.len
+$f12_ok_fd = Call 30(%ds, $f12_dlen, $f12_fo, $f12_fl)
+$f12_bad_fd = CmpEq $f12_ok_fd 0
+If $f12_bad_fd
+  Return 0
+End
+
+%is_file = 0
+%has_fn = 0
+%fn_len = 0
+
+Block
+  Loop proof=1
+    $f12_lt_2 = CmpLt %p %end
+    $f12_done_3 = MaskNot $f12_lt_2
+    BrIf $f12_done_3 1
+    $f12_u_3 = RegionLoad u8x1 0 %p
+    %b = Cast $f12_u_3
+    $f12_is_semi = CmpEq %b 59
+    If $f12_is_semi
+      %p = Add %p 1
+    End
+    # Skip OWS
+    Block
+      Loop proof=1
+        $f12_lt2 = CmpLt %p %end
+        $f12_done2 = MaskNot $f12_lt2
+        BrIf $f12_done2 1
+        $f12_u2 = RegionLoad u8x1 0 %p
+        %b = Cast $f12_u2
+        $f12_w1_2 = CmpEq %b 32
+        $f12_w2_2 = CmpEq %b 9
+        $f12_ws_2 = MaskOr $f12_w1_2 $f12_w2_2
+        $f12_nws_2 = MaskNot $f12_ws_2
+        BrIf $f12_nws_2 1
+        %p = Add %p 1
+        Br 0
+      End
+    End
+    $f12_at_e = CmpLt %p %end
+    $f12_is_e = MaskNot $f12_at_e
+    BrIf $f12_is_e 1
+
+    # Read param name
+    %ns = %p
+    Block
+      Loop proof=1
+        $f12_lt3 = CmpLt %p %end
+        $f12_done3 = MaskNot $f12_lt3
+        BrIf $f12_done3 1
+        $f12_u3 = RegionLoad u8x1 0 %p
+        %b = Cast $f12_u3
+        $f12_s1 = CmpEq %b 61
+        $f12_s2 = CmpEq %b 59
+        $f12_stop = MaskOr $f12_s1 $f12_s2
+        BrIf $f12_stop 1
+        %p = Add %p 1
+        Br 0
+      End
+    End
+    %ne = %p
+    Block
+      Loop proof=1
+        $f12_gt3 = CmpGt %ne %ns
+        $f12_done4 = MaskNot $f12_gt3
+        BrIf $f12_done4 1
+        $f12_q_1 = Sub %ne 1
+        $f12_u4 = RegionLoad u8x1 0 $f12_q_1
+        %b = Cast $f12_u4
+        $f12_w1_3 = CmpEq %b 32
+        $f12_w2_3 = CmpEq %b 9
+        $f12_ws_3 = MaskOr $f12_w1_3 $f12_w2_3
+        $f12_nws_3 = MaskNot $f12_ws_3
+        BrIf $f12_nws_3 1
+        %ne = $f12_q_1
+        Br 0
+      End
+    End
+
+    $f12_has_eq = CmpLt %p %end
+    $f12_no_eq = MaskNot $f12_has_eq
+    BrIf $f12_no_eq 1
+    $f12_ueq = RegionLoad u8x1 0 %p
+    %b = Cast $f12_ueq
+    $f12_is_eq = CmpEq %b 61
+    If $f12_is_eq
+      %p = Add %p 1
+    Else
+      Br 1
+    End
+
+    # Skip OWS after '='
+    Block
+      Loop proof=1
+        $f12_lt5 = CmpLt %p %end
+        $f12_done5 = MaskNot $f12_lt5
+        BrIf $f12_done5 1
+        $f12_u5 = RegionLoad u8x1 0 %p
+        %b = Cast $f12_u5
+        $f12_w1_4 = CmpEq %b 32
+        $f12_w2_4 = CmpEq %b 9
+        $f12_ws_4 = MaskOr $f12_w1_4 $f12_w2_4
+        $f12_nws_4 = MaskNot $f12_ws_4
+        BrIf $f12_nws_4 1
+        %p = Add %p 1
+        Br 0
+      End
+    End
+
+    # Parse value into enzy.buf[4352..4608], count total length in %vlen
+    %vlen = 0
+    $f12_has_v = CmpLt %p %end
+    If $f12_has_v
+      $f12_uv = RegionLoad u8x1 0 %p
+      %b = Cast $f12_uv
+      $f12_is_qt = CmpEq %b 34
+      If $f12_is_qt
+        %p = Add %p 1
+        Block
+          Loop proof=1
+            $f12_lt6 = CmpLt %p %end
+            $f12_done6 = MaskNot $f12_lt6
+            BrIf $f12_done6 1
+            $f12_u6 = RegionLoad u8x1 0 %p
+            %b = Cast $f12_u6
+            $f12_qend = CmpEq %b 34
+            If $f12_qend
+              %p = Add %p 1
+              Br 2
+            End
+            $f12_is_esc = CmpEq %b 92
+            If $f12_is_esc
+              %p = Add %p 1
+              $f12_lt7 = CmpLt %p %end
+              $f12_no7 = MaskNot $f12_lt7
+              BrIf $f12_no7 2
+              $f12_u7 = RegionLoad u8x1 0 %p
+              %b = Cast $f12_u7
+            End
+            $f12_fits = CmpLt %vlen 256
+            If $f12_fits
+              $f12_dst = Add 4352 %vlen
+              $f12_cb = Cast u8x1 %b
+              RegionStore u8x1 0 $f12_dst $f12_cb
+            End
+            %vlen = Add %vlen 1
+            %p = Add %p 1
+            Br 0
+          End
+        End
+        # Skip until ';' or end
+        Block
+          Loop proof=1
+            $f12_lt8 = CmpLt %p %end
+            $f12_done8 = MaskNot $f12_lt8
+            BrIf $f12_done8 1
+            $f12_u8 = RegionLoad u8x1 0 %p
+            %b = Cast $f12_u8
+            $f12_semi_1 = CmpEq %b 59
+            BrIf $f12_semi_1 1
+            %p = Add %p 1
+            Br 0
+          End
+        End
+      Else
+        %vs = %p
+        Block
+          Loop proof=1
+            $f12_lt9 = CmpLt %p %end
+            $f12_done9 = MaskNot $f12_lt9
+            BrIf $f12_done9 1
+            $f12_u9 = RegionLoad u8x1 0 %p
+            %b = Cast $f12_u9
+            $f12_semi_2 = CmpEq %b 59
+            BrIf $f12_semi_2 1
+            %p = Add %p 1
+            Br 0
+          End
+        End
+        %ve = %p
+        Block
+          Loop proof=1
+            $f12_gt9 = CmpGt %ve %vs
+            $f12_done10 = MaskNot $f12_gt9
+            BrIf $f12_done10 1
+            $f12_q_2 = Sub %ve 1
+            $f12_u10 = RegionLoad u8x1 0 $f12_q_2
+            %b = Cast $f12_u10
+            $f12_w1_5 = CmpEq %b 32
+            $f12_w2_5 = CmpEq %b 9
+            $f12_ws_5 = MaskOr $f12_w1_5 $f12_w2_5
+            $f12_nws_5 = MaskNot $f12_ws_5
+            BrIf $f12_nws_5 1
+            %ve = $f12_q_2
+            Br 0
+          End
+        End
+        %k = %vs
+        Block
+          Loop proof=1
+            $f12_ltk = CmpLt %k %ve
+            $f12_donek = MaskNot $f12_ltk
+            BrIf $f12_donek 1
+            $f12_uk = RegionLoad u8x1 0 %k
+            $f12_fits_1 = CmpLt %vlen 256
+            If $f12_fits_1
+              $f12_dst_1 = Add 4352 %vlen
+              RegionStore u8x1 0 $f12_dst_1 $f12_uk
+            End
+            %vlen = Add %vlen 1
+            %k = Add %k 1
+            Br 0
+          End
+        End
+      End
+    End
+
+    # Match param name against "name" or "filename"
+    $f12_nlen = Sub %ne %ns
+    $f12_no = ConstI64 KW_NAME.off
+    $f12_nl = ConstI64 KW_NAME.len
+    $f12_is_nm = Call 30(%ns, $f12_nlen, $f12_no, $f12_nl)
+    $f12_eq_nm = CmpEq $f12_is_nm 1
+    If $f12_eq_nm
+      $f12_fio = ConstI64 KW_FILE.off
+      $f12_fil = ConstI64 KW_FILE.len
+      %is_file = Call 31(4352, %vlen, $f12_fio, $f12_fil)
+    Else
+      $f12_fno = ConstI64 KW_FILENAME.off
+      $f12_fnl = ConstI64 KW_FILENAME.len
+      $f12_is_fn = Call 30(%ns, $f12_nlen, $f12_fno, $f12_fnl)
+      $f12_eq_fn = CmpEq $f12_is_fn 1
+      If $f12_eq_fn
+        %has_fn = 1
+        %fn_len = %vlen
+      End
+    End
+    Br 0
+  End
+End
+
+$f12_ok1 = CmpEq %is_file 1
+$f12_ok2 = CmpEq %has_fn 1
+$f12_ok3 = CmpGt %fn_len 0
+$f12_o12 = MaskAnd $f12_ok1 $f12_ok2
+$f12_all = MaskAnd $f12_o12 $f12_ok3
+If $f12_all
+  Return 1
+End
+Return 0
+End 0
+
+# func 40: find_next_delim(start, end, dlen) -> offset of "\r\n" before "--boundary", or -1
+#   Only matches when "--boundary" is followed by "--" or OWS* "\r\n".
+Func 40
+local %start = 0
+local %end = 1
+local %dlen = 2
+local %need = 3
+local %limit = 4
+local %p = 5
+local %k = 6
+local %ok = 7
+local %a = 8
+local %b = 9
+
+# Need at least 2 ("\r\n") + dlen + 2 ("--" or "\r\n")
+%need = Add %dlen 4
+$f13_rem = Sub %end %start
+$f13_too_short = CmpLt $f13_rem %need
+If $f13_too_short
+  Return -1
+End
+%limit = Sub %end %need
+%limit = Add %limit 1
+%p = %start
+
+Block
+  Loop proof=1
+    $f13_lt = CmpLt %p %limit
+    $f13_done = MaskNot $f13_lt
+    BrIf $f13_done 1
+    $f13_u0 = RegionLoad u8x1 0 %p
+    $f13_b0 = Cast $f13_u0
+    $f13_is_cr = CmpEq $f13_b0 13
+    If $f13_is_cr
+      $f13_p1 = Add %p 1
+      $f13_u1 = RegionLoad u8x1 0 $f13_p1
+      $f13_b1 = Cast $f13_u1
+      $f13_is_lf = CmpEq $f13_b1 10
+      If $f13_is_lf
+        # Compare enzy.buf[p+2 .. p+2+dlen] with enzy.buf[4096 .. 4096+dlen]
+        $f13_base = Add %p 2
+        %k = 0
+        %ok = 1
+        Block
+          Loop proof=1
+            $f13_ltk = CmpLt %k %dlen
+            $f13_dk = MaskNot $f13_ltk
+            BrIf $f13_dk 1
+            $f13_sa = Add $f13_base %k
+            $f13_ua = RegionLoad u8x1 0 $f13_sa
+            $f13_sb = Add 4096 %k
+            $f13_ub = RegionLoad u8x1 0 $f13_sb
+            $f13_eq = CmpEq $f13_ua $f13_ub
+            $f13_neq = MaskNot $f13_eq
+            If $f13_neq
+              %ok = 0
+              Br 2
+            End
+            %k = Add %k 1
+            Br 0
+          End
+        End
+        $f13_matched = CmpEq %ok 1
+        If $f13_matched
+          %a = Add $f13_base %dlen
+          $f13_ua0 = RegionLoad u8x1 0 %a
+          $f13_ia0 = Cast $f13_ua0
+          $f13_a1 = Add %a 1
+          $f13_ua1 = RegionLoad u8x1 0 $f13_a1
+          $f13_ia1 = Cast $f13_ua1
+          $f13_c0 = CmpEq $f13_ia0 45
+          $f13_c1 = CmpEq $f13_ia1 45
+          $f13_close = MaskAnd $f13_c0 $f13_c1
+          If $f13_close
+            Return %p
+          End
+          # Skip optional OWS then check "\r\n"
+          Block
+            Loop proof=1
+              $f13_lta = CmpLt %a %end
+              $f13_da = MaskNot $f13_lta
+              BrIf $f13_da 1
+              $f13_uw = RegionLoad u8x1 0 %a
+              %b = Cast $f13_uw
+              $f13_w1 = CmpEq %b 32
+              $f13_w2 = CmpEq %b 9
+              $f13_ws = MaskOr $f13_w1 $f13_w2
+              $f13_nws = MaskNot $f13_ws
+              BrIf $f13_nws 1
+              %a = Add %a 1
+              Br 0
+            End
+          End
+          $f13_a_end = Add %a 2
+          $f13_gt_end = CmpGt $f13_a_end %end
+          $f13_has_crlf = MaskNot $f13_gt_end
+          If $f13_has_crlf
+            $f13_ucr = RegionLoad u8x1 0 %a
+            $f13_icr = Cast $f13_ucr
+            $f13_ap1 = Add %a 1
+            $f13_ulf = RegionLoad u8x1 0 $f13_ap1
+            $f13_ilf = Cast $f13_ulf
+            $f13_r0 = CmpEq $f13_icr 13
+            $f13_r1 = CmpEq $f13_ilf 10
+            $f13_crlf = MaskAnd $f13_r0 $f13_r1
+            If $f13_crlf
+              Return %p
+            End
+          End
+        End
+      End
+    End
+    %p = Add %p 1
+    Br 0
+  End
+End
+Return -1
+End 0
+
+# func 41: handle_user_id(ctx) -> GET /user/{id}
+Func 41
+local %ctx = 0
+local %seg = 1
+local %off = 2
+local %len = 3
+local %i = 4
+local %b = 5
+
+%seg = Call enzy_wire::segment(%ctx, 1)
+$f14_neg = CmpLt %seg 0
+If $f14_neg
+  $f14_r = Call 35(%ctx, 400)
+  Return $f14_r
+End
+%off = ShrU %seg 32
+%len = BitAnd %seg 4294967295
+$f14_eq8 = CmpEq %len 8
+$f14_bad_len = MaskNot $f14_eq8
+If $f14_bad_len
+  $f14_r_1 = Call 35(%ctx, 400)
+  Return $f14_r_1
+End
+
+%i = 0
+Block
+  Loop proof=1
+    $f14_lt = CmpLt %i 8
+    $f14_done = MaskNot $f14_lt
+    BrIf $f14_done 1
+    $f14_p = Add %off %i
+    $f14_u = RegionLoad u8x1 0 $f14_p
+    %b = Cast $f14_u
+    $f14_bl = CmpLt %b 48
+    $f14_bh = CmpGt %b 57
+    $f14_bad_d = MaskOr $f14_bl $f14_bh
+    If $f14_bad_d
+      $f14_r_2 = Call 35(%ctx, 400)
+      Return $f14_r_2
+    End
+    %i = Add %i 1
+    Br 0
+  End
+End
+
+_ = Call enzy_wire::begin(%ctx, 200, 1)
+$f14_po = ConstI64 J_ID_PRE.off
+$f14_pl = ConstI64 J_ID_PRE.len
+$f14_sp_pre = Call 28($f14_po, $f14_pl)
+_ = Call enzy_wire::w_raw(%ctx, $f14_sp_pre)
+_ = Call enzy_wire::w_raw(%ctx, %seg)
+$f14_so = ConstI64 J_OBJ_SUF.off
+$f14_sl = ConstI64 J_OBJ_SUF.len
+$f14_sp_suf = Call 28($f14_so, $f14_sl)
+_ = Call enzy_wire::w_raw(%ctx, $f14_sp_suf)
+$f14_r_3 = Call enzy_reactor::queue_response(%ctx)
+Return $f14_r_3
+End 0
+
+# func 42: handle_serialization(ctx) -> GET /serialization?seed=<8 lowercase a-z>
+Func 42
+local %ctx = 0
+local %q = 1
+local %qoff = 2
+local %qlen = 3
+local %i = 4
+local %has_eq = 5
+local %b = 6
+local %seed = 7
+local %soff = 8
+local %slen = 9
+local %at = 10
+local %pos = 11
+local %j = 12
+
+# Check raw query: must be non-empty, contain '=', and contain NO '&'
+$f15_qp = Add %ctx 2
+%q = RegionLoad i64x1 1 $f15_qp
+%qoff = ShrU %q 32
+%qlen = BitAnd %q 4294967295
+$f15_empty = CmpEq %qlen 0
+If $f15_empty
+  $f15_r = Call 35(%ctx, 400)
+  Return $f15_r
+End
+
+%has_eq = 0
+%i = 0
+Block
+  Loop proof=1
+    $f15_lt = CmpLt %i %qlen
+    $f15_done = MaskNot $f15_lt
+    BrIf $f15_done 1
+    $f15_p = Add %qoff %i
+    $f15_u = RegionLoad u8x1 0 $f15_p
+    %b = Cast $f15_u
+    $f15_is_amp = CmpEq %b 38
+    If $f15_is_amp
+      $f15_r_1 = Call 35(%ctx, 400)
+      Return $f15_r_1
+    End
+    $f15_is_eq = CmpEq %b 61
+    If $f15_is_eq
+      %has_eq = 1
+    End
+    %i = Add %i 1
+    Br 0
+  End
+End
+$f15_no_eq = CmpEq %has_eq 0
+If $f15_no_eq
+  $f15_r_2 = Call 35(%ctx, 400)
+  Return $f15_r_2
+End
+
+$f15_qo = ConstI64 Q_SEED.off
+$f15_ql = ConstI64 Q_SEED.len
+$f15_sp_seed_k = Call 28($f15_qo, $f15_ql)
+%seed = Call enzy_wire::query(%ctx, $f15_sp_seed_k)
+$f15_bad_q = CmpLt %seed 0
+If $f15_bad_q
+  $f15_r_3 = Call 35(%ctx, 400)
+  Return $f15_r_3
+End
+
+%soff = ShrU %seed 32
+%slen = BitAnd %seed 4294967295
+$f15_eq8 = CmpEq %slen 8
+$f15_bad_l = MaskNot $f15_eq8
+If $f15_bad_l
+  $f15_r_4 = Call 35(%ctx, 400)
+  Return $f15_r_4
+End
+
+%i = 0
+Block
+  Loop proof=1
+    $f15_lt_1 = CmpLt %i 8
+    $f15_done_1 = MaskNot $f15_lt_1
+    BrIf $f15_done_1 1
+    $f15_p_1 = Add %soff %i
+    $f15_u_1 = RegionLoad u8x1 0 $f15_p_1
+    %b = Cast $f15_u_1
+    $f15_cl = CmpLt %b 97
+    $f15_ch = CmpGt %b 122
+    $f15_bad_c = MaskOr $f15_cl $f15_ch
+    If $f15_bad_c
+      $f15_r_5 = Call 35(%ctx, 400)
+      Return $f15_r_5
+    End
+    %i = Add %i 1
+    Br 0
+  End
+End
+
+# Build 100-element JSON array: "[" + 100x '{"seed":"<8>"}' separated by "," + "]" = 2001 bytes
+_ = Call enzy_wire::begin(%ctx, 200, 1)
+%at = Call enzy_wire::tx_reserve(%ctx, 2001)
+$f15_bad_tx = CmpLt %at 0
+If $f15_bad_tx
+  $f15_r_6 = Call 35(%ctx, 500)
+  Return $f15_r_6
+End
+
+%pos = %at
+$f15_lb = Cast u8x1 91
+RegionStore u8x1 0 %pos $f15_lb
+%pos = Add %pos 1
+
+$f15_spo = ConstI64 J_SEED_PRE.off
+$f15_spl = ConstI64 J_SEED_PRE.len
+$f15_comma = Cast u8x1 44
+$f15_qt = Cast u8x1 34
+$f15_rb = Cast u8x1 125
+
+%i = 0
+Block
+  Loop proof=1
+    $f15_lt_2 = CmpLt %i 100
+    $f15_done_2 = MaskNot $f15_lt_2
+    BrIf $f15_done_2 1
+    $f15_gt0 = CmpGt %i 0
+    If $f15_gt0
+      RegionStore u8x1 0 %pos $f15_comma
+      %pos = Add %pos 1
+    End
+    # Write '{"seed":"' (9 bytes)
+    %j = 0
+    Block
+      Loop proof=1
+        $f15_ltj = CmpLt %j $f15_spl
+        $f15_dj = MaskNot $f15_ltj
+        BrIf $f15_dj 1
+        $f15_ps = Add $f15_spo %j
+        $f15_u_2 = RegionLoad u8x1 0 $f15_ps
+        RegionStore u8x1 0 %pos $f15_u_2
+        %pos = Add %pos 1
+        %j = Add %j 1
+        Br 0
+      End
+    End
+    # Write 8 seed bytes
+    %j = 0
+    Block
+      Loop proof=1
+        $f15_ltj_1 = CmpLt %j 8
+        $f15_dj_1 = MaskNot $f15_ltj_1
+        BrIf $f15_dj_1 1
+        $f15_ps_1 = Add %soff %j
+        $f15_u_3 = RegionLoad u8x1 0 $f15_ps_1
+        RegionStore u8x1 0 %pos $f15_u_3
+        %pos = Add %pos 1
+        %j = Add %j 1
+        Br 0
+      End
+    End
+    # Write '"}'
+    RegionStore u8x1 0 %pos $f15_qt
+    %pos = Add %pos 1
+    RegionStore u8x1 0 %pos $f15_rb
+    %pos = Add %pos 1
+    %i = Add %i 1
+    Br 0
+  End
+End
+
+$f15_rbr = Cast u8x1 93
+RegionStore u8x1 0 %pos $f15_rbr
+
+$f15_r_7 = Call enzy_reactor::queue_response(%ctx)
+Return $f15_r_7
+End 0
+
+# func 43: handle_deserialization(ctx) -> POST /deserialization
+Func 43
+local %ctx = 0
+local %q = 1
+local %ct = 2
+local %body = 3
+local %boff = 4
+local %blen = 5
+local %i = 6
+local %rc = 7
+local %items = 8
+local %elem = 9
+local %id_node = 10
+local %val = 11
+local %sum = 12
+
+# Reject any query parameters
+$f16_qp = Add %ctx 2
+%q = RegionLoad i64x1 1 $f16_qp
+$f16_qlen = BitAnd %q 4294967295
+$f16_has_q = CmpGt $f16_qlen 0
+If $f16_has_q
+  $f16_r = Call 35(%ctx, 400)
+  Return $f16_r
+End
+
+# Check Content-Type BEFORE parsing body
+%ct = Call enzy_wire::known(%ctx, 2)
+$f16_ok_ct = Call 36(%ct)
+$f16_bad_ct = CmpEq $f16_ok_ct 0
+If $f16_bad_ct
+  $f16_r_1 = Call 35(%ctx, 415)
+  Return $f16_r_1
+End
+
+# Read body
+$f16_bp = Add %ctx 3
+%body = RegionLoad i64x1 1 $f16_bp
+%boff = ShrU %body 32
+%blen = BitAnd %body 4294967295
+$f16_bl_lo = CmpLt %blen 1
+$f16_bl_hi = CmpGt %blen 524288
+$f16_bad_bl = MaskOr $f16_bl_lo $f16_bl_hi
+If $f16_bad_bl
+  $f16_r_2 = Call 35(%ctx, 400)
+  Return $f16_r_2
+End
+
+# Copy body from enzy.buf into json.src[0..blen]
+%i = 0
+Block
+  Loop proof=1
+    $f16_lt = CmpLt %i %blen
+    $f16_done = MaskNot $f16_lt
+    BrIf $f16_done 1
+    $f16_src = Add %boff %i
+    $f16_u = RegionLoad u8x1 0 $f16_src
+    RegionStore u8x1 4 %i $f16_u
+    %i = Add %i 1
+    Br 0
+  End
+End
+
+%rc = Call json::parse(%blen)
+$f16_bad_parse = CmpLt %rc 1
+If $f16_bad_parse
+  $f16_r_3 = Call 35(%ctx, 400)
+  Return $f16_r_3
+End
+
+# Root must be OBJECT (kind 7)
+$f16_rk = Call json::node_kind(0)
+$f16_is_obj = CmpEq $f16_rk 7
+$f16_not_obj = MaskNot $f16_is_obj
+If $f16_not_obj
+  $f16_r_4 = Call 35(%ctx, 400)
+  Return $f16_r_4
+End
+
+# Find "items" (pre-loaded at json.out[0..5])
+%items = Call json::obj_find_key(0, 0, 5)
+$f16_no_items = CmpLt %items 0
+If $f16_no_items
+  $f16_r_5 = Call 35(%ctx, 400)
+  Return $f16_r_5
+End
+
+# Must be ARRAY (kind 6) with exactly 100 elements
+$f16_ik = Call json::node_kind(%items)
+$f16_is_arr = CmpEq $f16_ik 6
+$f16_not_arr = MaskNot $f16_is_arr
+If $f16_not_arr
+  $f16_r_6 = Call 35(%ctx, 400)
+  Return $f16_r_6
+End
+$f16_isz = Call json::node_size(%items)
+$f16_is_100 = CmpEq $f16_isz 100
+$f16_not_100 = MaskNot $f16_is_100
+If $f16_not_100
+  $f16_r_7 = Call 35(%ctx, 400)
+  Return $f16_r_7
+End
+
+# Sum integral numeric id (0..1000000) across all 100 item objects
+%sum = 0
+%elem = Add %items 1
+%i = 0
+Block
+  Loop proof=1
+    $f16_lt_1 = CmpLt %i 100
+    $f16_done_1 = MaskNot $f16_lt_1
+    BrIf $f16_done_1 1
+    $f16_ek = Call json::node_kind(%elem)
+    $f16_is_eo = CmpEq $f16_ek 7
+    $f16_not_eobj = MaskNot $f16_is_eo
+    If $f16_not_eobj
+      $f16_r_8 = Call 35(%ctx, 400)
+      Return $f16_r_8
+    End
+    # Find "id" (pre-loaded at json.out[8..10])
+    %id_node = Call json::obj_find_key(%elem, 8, 2)
+    $f16_no_id = CmpLt %id_node 0
+    If $f16_no_id
+      $f16_r_9 = Call 35(%ctx, 400)
+      Return $f16_r_9
+    End
+    $f16_idk = Call json::node_kind(%id_node)
+    $f16_is_num = CmpEq $f16_idk 4
+    $f16_not_num = MaskNot $f16_is_num
+    If $f16_not_num
+      $f16_r_10 = Call 35(%ctx, 400)
+      Return $f16_r_10
+    End
+    $f16_noff = Call json::node_off(%id_node)
+    $f16_nlen = Call json::node_len(%id_node)
+    %val = Call 37($f16_noff, $f16_nlen)
+    $f16_bad_val = CmpLt %val 0
+    If $f16_bad_val
+      $f16_r_11 = Call 35(%ctx, 400)
+      Return $f16_r_11
+    End
+    %sum = Add %sum %val
+    %elem = Call json::node_next(%elem)
+    %i = Add %i 1
+    Br 0
+  End
+End
+
+_ = Call enzy_wire::begin(%ctx, 200, 1)
+$f16_po = ConstI64 J_DESER_PRE.off
+$f16_pl = ConstI64 J_DESER_PRE.len
+$f16_sp_pre = Call 28($f16_po, $f16_pl)
+_ = Call enzy_wire::w_raw(%ctx, $f16_sp_pre)
+_ = Call enzy_wire::w_i64(%ctx, %sum)
+_ = Call enzy_wire::w_byte(%ctx, 125)
+$f16_r_12 = Call enzy_reactor::queue_response(%ctx)
+Return $f16_r_12
+End 0
+
+# func 44: handle_upload(ctx) -> POST /upload
+Func 44
+local %ctx = 0
+local %ct = 1
+local %dlen = 2
+local %body = 3
+local %boff = 4
+local %blen = 5
+local %end = 6
+local %p = 7
+local %found = 8
+local %file_off = 9
+local %file_len = 10
+local %is_target = 11
+local %ls = 12
+local %le = 13
+local %colon = 14
+local %delim = 15
+local %i = 16
+local %b = 17
+local %at = 18
+
+# Check Content-Type and parse boundary BEFORE parsing body
+%ct = Call enzy_wire::known(%ctx, 2)
+%dlen = Call 38(%ct)
+$f17_is_415 = CmpEq %dlen -415
+If $f17_is_415
+  $f17_r = Call 35(%ctx, 415)
+  Return $f17_r
+End
+$f17_bad_b = CmpLt %dlen 3
+If $f17_bad_b
+  $f17_r_1 = Call 35(%ctx, 400)
+  Return $f17_r_1
+End
+
+# Read body
+$f17_bp = Add %ctx 3
+%body = RegionLoad i64x1 1 $f17_bp
+%boff = ShrU %body 32
+%blen = BitAnd %body 4294967295
+%end = Add %boff %blen
+$f17_empty_b = CmpLt %blen %dlen
+If $f17_empty_b
+  $f17_r_2 = Call 35(%ctx, 400)
+  Return $f17_r_2
+End
+
+# Locate initial "--boundary" (either at boff or preceded by "\r\n")
+$f17_eq0 = Call 31(%boff, %dlen, 4096, %dlen)
+$f17_starts_d = CmpEq $f17_eq0 1
+If $f17_starts_d
+  %p = Add %boff %dlen
+Else
+  %delim = Call 40(%boff, %end, %dlen)
+  $f17_no_d = CmpLt %delim 0
+  If $f17_no_d
+    $f17_r_3 = Call 35(%ctx, 400)
+    Return $f17_r_3
+  End
+  $f17_d2 = Add %delim 2
+  %p = Add $f17_d2 %dlen
+End
+
+# Check immediate closing "--" (zero parts -> no file -> 400)
+$f17_p2 = Add %p 2
+$f17_gt_e = CmpGt $f17_p2 %end
+$f17_has2 = MaskNot $f17_gt_e
+If $f17_has2
+  $f17_u0 = RegionLoad u8x1 0 %p
+  $f17_i0 = Cast $f17_u0
+  $f17_p1 = Add %p 1
+  $f17_u1 = RegionLoad u8x1 0 $f17_p1
+  $f17_i1 = Cast $f17_u1
+  $f17_d0 = CmpEq $f17_i0 45
+  $f17_d1 = CmpEq $f17_i1 45
+  $f17_is_cl = MaskAnd $f17_d0 $f17_d1
+  If $f17_is_cl
+    $f17_r_4 = Call 35(%ctx, 400)
+    Return $f17_r_4
+  End
+End
+
+# Skip optional OWS and require "\r\n" after opening boundary
+Block
+  Loop proof=1
+    $f17_lt = CmpLt %p %end
+    $f17_done = MaskNot $f17_lt
+    BrIf $f17_done 1
+    $f17_u = RegionLoad u8x1 0 %p
+    %b = Cast $f17_u
+    $f17_w1 = CmpEq %b 32
+    $f17_w2 = CmpEq %b 9
+    $f17_ws = MaskOr $f17_w1 $f17_w2
+    $f17_nws = MaskNot $f17_ws
+    BrIf $f17_nws 1
+    %p = Add %p 1
+    Br 0
+  End
+End
+$f17_p_crlf = Add %p 2
+$f17_no_crlf = CmpGt $f17_p_crlf %end
+If $f17_no_crlf
+  $f17_r_5 = Call 35(%ctx, 400)
+  Return $f17_r_5
+End
+$f17_ucr = RegionLoad u8x1 0 %p
+$f17_icr = Cast $f17_ucr
+$f17_pp1 = Add %p 1
+$f17_ulf = RegionLoad u8x1 0 $f17_pp1
+$f17_ilf = Cast $f17_ulf
+$f17_c_cr = CmpEq $f17_icr 13
+$f17_c_lf = CmpEq $f17_ilf 10
+$f17_ok_crlf = MaskAnd $f17_c_cr $f17_c_lf
+$f17_bad_crlf = MaskNot $f17_ok_crlf
+If $f17_bad_crlf
+  $f17_r_6 = Call 35(%ctx, 400)
+  Return $f17_r_6
+End
+%p = $f17_p_crlf
+
+# Iterate through multipart parts
+%found = 0
+%file_off = 0
+%file_len = 0
+
+Block
+  Loop proof=1
+    %is_target = 0
+    # Parse part headers until empty "\r\n" line
+    Block
+      Loop proof=1
+        $f17_p2h = Add %p 2
+        $f17_eof_h = CmpGt $f17_p2h %end
+        If $f17_eof_h
+          $f17_r_7 = Call 35(%ctx, 400)
+          Return $f17_r_7
+        End
+        $f17_uh0 = RegionLoad u8x1 0 %p
+        $f17_ih0 = Cast $f17_uh0
+        $f17_ph1 = Add %p 1
+        $f17_uh1 = RegionLoad u8x1 0 $f17_ph1
+        $f17_ih1 = Cast $f17_uh1
+        $f17_h_cr = CmpEq $f17_ih0 13
+        $f17_h_lf = CmpEq $f17_ih1 10
+        $f17_blank = MaskAnd $f17_h_cr $f17_h_lf
+        If $f17_blank
+          %p = $f17_p2h
+          Br 2
+        End
+        # Find end of header line "\r\n"
+        %ls = %p
+        %le = -1
+        %colon = -1
+        Block
+          Loop proof=1
+            $f17_p2l = Add %p 2
+            $f17_eof_l = CmpGt $f17_p2l %end
+            If $f17_eof_l
+              $f17_r_8 = Call 35(%ctx, 400)
+              Return $f17_r_8
+            End
+            $f17_ul0 = RegionLoad u8x1 0 %p
+            $f17_il0 = Cast $f17_ul0
+            $f17_is_cr = CmpEq $f17_il0 13
+            If $f17_is_cr
+              $f17_pl1 = Add %p 1
+              $f17_ul1 = RegionLoad u8x1 0 $f17_pl1
+              $f17_il1 = Cast $f17_ul1
+              $f17_is_lf = CmpEq $f17_il1 10
+              If $f17_is_lf
+                %le = %p
+                %p = $f17_p2l
+                Br 3
+              End
+            End
+            $f17_no_col = CmpLt %colon 0
+            $f17_is_col = CmpEq $f17_il0 58
+            $f17_set_col = MaskAnd $f17_no_col $f17_is_col
+            If $f17_set_col
+              %colon = %p
+            End
+            %p = Add %p 1
+            Br 0
+          End
+        End
+        $f17_bad_hdr = CmpLt %colon 0
+        If $f17_bad_hdr
+          $f17_r_9 = Call 35(%ctx, 400)
+          Return $f17_r_9
+        End
+        $f17_hlen = Sub %colon %ls
+        $f17_cdo = ConstI64 KW_CD.off
+        $f17_cdl = ConstI64 KW_CD.len
+        $f17_is_cd = Call 30(%ls, $f17_hlen, $f17_cdo, $f17_cdl)
+        $f17_eq_cd = CmpEq $f17_is_cd 1
+        If $f17_eq_cd
+          $f17_vstart = Add %colon 1
+          $f17_ok_cd = Call 39($f17_vstart, %le)
+          $f17_eq_ok = CmpEq $f17_ok_cd 1
+          If $f17_eq_ok
+            %is_target = 1
+          End
+        End
+        Br 0
+      End
+    End
+
+    # Part body starts at %p; find next "\r\n--boundary"
+    %delim = Call 40(%p, %end, %dlen)
+    $f17_no_next = CmpLt %delim 0
+    If $f17_no_next
+      $f17_r_10 = Call 35(%ctx, 400)
+      Return $f17_r_10
+    End
+
+    $f17_w_t = CmpEq %is_target 1
+    $f17_w_f = CmpEq %found 0
+    $f17_want = MaskAnd $f17_w_t $f17_w_f
+    If $f17_want
+      %file_off = %p
+      %file_len = Sub %delim %p
+      %found = 1
+    End
+
+    # Advance past "\r\n--boundary"
+    $f17_d2_1 = Add %delim 2
+    %p = Add $f17_d2_1 %dlen
+    $f17_uc0 = RegionLoad u8x1 0 %p
+    $f17_ic0 = Cast $f17_uc0
+    $f17_pc1 = Add %p 1
+    $f17_uc1 = RegionLoad u8x1 0 $f17_pc1
+    $f17_ic1 = Cast $f17_uc1
+    $f17_cl0 = CmpEq $f17_ic0 45
+    $f17_cl1 = CmpEq $f17_ic1 45
+    $f17_is_close = MaskAnd $f17_cl0 $f17_cl1
+    BrIf $f17_is_close 1
+
+    # Next part: skip OWS + "\r\n"
+    Block
+      Loop proof=1
+        $f17_lt_1 = CmpLt %p %end
+        $f17_done_1 = MaskNot $f17_lt_1
+        BrIf $f17_done_1 1
+        $f17_uw = RegionLoad u8x1 0 %p
+        %b = Cast $f17_uw
+        $f17_w1_1 = CmpEq %b 32
+        $f17_w2_1 = CmpEq %b 9
+        $f17_ws_1 = MaskOr $f17_w1_1 $f17_w2_1
+        $f17_nws_1 = MaskNot $f17_ws_1
+        BrIf $f17_nws_1 1
+        %p = Add %p 1
+        Br 0
+      End
+    End
+    %p = Add %p 2
+    Br 0
+  End
+End
+
+$f17_no_file = CmpEq %found 0
+If $f17_no_file
+  $f17_r_11 = Call 35(%ctx, 400)
+  Return $f17_r_11
+End
+
+# Copy file bytes to sha256.msg[0..file_len] and hash
+%i = 0
+Block
+  Loop proof=1
+    $f17_lt_2 = CmpLt %i %file_len
+    $f17_done_2 = MaskNot $f17_lt_2
+    BrIf $f17_done_2 1
+    $f17_src = Add %file_off %i
+    $f17_u_1 = RegionLoad u8x1 0 $f17_src
+    RegionStore u8x1 8 %i $f17_u_1
+    %i = Add %i 1
+    Br 0
+  End
+End
+
+$f17_hlen_1 = Call sha256::digest_hex(0, %file_len, 0)
+$f17_bad_h = CmpLt $f17_hlen_1 64
+If $f17_bad_h
+  $f17_r_12 = Call 35(%ctx, 500)
+  Return $f17_r_12
+End
+
+_ = Call enzy_wire::begin(%ctx, 200, 1)
+$f17_is_empty = CmpEq %file_len 0
+If $f17_is_empty
+  $f17_eo = ConstI64 J_UP_EMPTY.off
+  $f17_el = ConstI64 J_UP_EMPTY.len
+  $f17_sp_e = Call 28($f17_eo, $f17_el)
+  _ = Call enzy_wire::w_raw(%ctx, $f17_sp_e)
+Else
+  $f17_fo = ConstI64 J_UP_FIRST.off
+  $f17_fl = ConstI64 J_UP_FIRST.len
+  $f17_sp_f = Call 28($f17_fo, $f17_fl)
+  _ = Call enzy_wire::w_raw(%ctx, $f17_sp_f)
+  $f17_uf = RegionLoad u8x1 0 %file_off
+  $f17_ifb = Cast $f17_uf
+  _ = Call enzy_wire::w_i64(%ctx, $f17_ifb)
+  $f17_lo = ConstI64 J_UP_LAST.off
+  $f17_ll = ConstI64 J_UP_LAST.len
+  $f17_sp_l = Call 28($f17_lo, $f17_ll)
+  _ = Call enzy_wire::w_raw(%ctx, $f17_sp_l)
+  $f17_last_idx = Sub %file_len 1
+  $f17_last_p = Add %file_off $f17_last_idx
+  $f17_ul = RegionLoad u8x1 0 $f17_last_p
+  $f17_ilb = Cast $f17_ul
+  _ = Call enzy_wire::w_i64(%ctx, $f17_ilb)
+  $f17_co = ConstI64 J_UP_CSUM.off
+  $f17_cl = ConstI64 J_UP_CSUM.len
+  $f17_sp_c = Call 28($f17_co, $f17_cl)
+  _ = Call enzy_wire::w_raw(%ctx, $f17_sp_c)
+End
+
+%at = Call enzy_wire::tx_reserve(%ctx, 64)
+$f17_bad_tx = CmpLt %at 0
+If $f17_bad_tx
+  $f17_r_13 = Call 35(%ctx, 500)
+  Return $f17_r_13
+End
+%i = 0
+Block
+  Loop proof=1
+    $f17_lt_3 = CmpLt %i 64
+    $f17_done_3 = MaskNot $f17_lt_3
+    BrIf $f17_done_3 1
+    $f17_u_2 = RegionLoad u8x1 10 %i
+    $f17_dst = Add %at %i
+    RegionStore u8x1 0 $f17_dst $f17_u_2
+    %i = Add %i 1
+    Br 0
+  End
+End
+
+$f17_so = ConstI64 J_OBJ_SUF.off
+$f17_sl = ConstI64 J_OBJ_SUF.len
+$f17_sp_s = Call 28($f17_so, $f17_sl)
+_ = Call enzy_wire::w_raw(%ctx, $f17_sp_s)
+
+$f17_r_14 = Call enzy_reactor::queue_response(%ctx)
+Return $f17_r_14
+End 0
+
+# func 45: handle_request(ctx)
+Func 45
+local %ctx = 0
+local %m = 1
+
+%m = RegionLoad i64x1 1 %ctx
+
+# GET (method 1)
+$f18_is_get = CmpEq %m 1
+If $f18_is_get
+  $f18_ro = ConstI64 P_ROOT.off
+  $f18_rl = ConstI64 P_ROOT.len
+  $f18_sp_r = Call 28($f18_ro, $f18_rl)
+  $f18_eq_r = Call enzy_wire::path_eq(%ctx, $f18_sp_r)
+  $f18_m_r = CmpEq $f18_eq_r 1
+  If $f18_m_r
+    _ = Call enzy_wire::begin(%ctx, 200, 0)
+    $f18_r = Call enzy_reactor::queue_response(%ctx)
+    Return $f18_r
+  End
+
+  $f18_so = ConstI64 P_SER.off
+  $f18_sl = ConstI64 P_SER.len
+  $f18_sp_s = Call 28($f18_so, $f18_sl)
+  $f18_eq_s = Call enzy_wire::path_eq(%ctx, $f18_sp_s)
+  $f18_m_s = CmpEq $f18_eq_s 1
+  If $f18_m_s
+    $f18_r_1 = Call 42(%ctx)
+    Return $f18_r_1
+  End
+
+  $f18_nseg = Call enzy_wire::segments(%ctx)
+  $f18_m_2 = CmpEq $f18_nseg 2
+  If $f18_m_2
+    $f18_uo = ConstI64 SEG_USER.off
+    $f18_ul = ConstI64 SEG_USER.len
+    $f18_sp_u = Call 28($f18_uo, $f18_ul)
+    $f18_eq_u = Call enzy_wire::seg_eq(%ctx, 0, $f18_sp_u)
+    $f18_m_u = CmpEq $f18_eq_u 1
+    If $f18_m_u
+      $f18_r_2 = Call 41(%ctx)
+      Return $f18_r_2
+    End
+  End
+
+  $f18_r_3 = Call 35(%ctx, 404)
+  Return $f18_r_3
+End
+
+# POST (method 3)
+$f18_is_post = CmpEq %m 3
+If $f18_is_post
+  $f18_uo_1 = ConstI64 P_USER.off
+  $f18_ul_1 = ConstI64 P_USER.len
+  $f18_sp_u_1 = Call 28($f18_uo_1, $f18_ul_1)
+  $f18_eq_u_1 = Call enzy_wire::path_eq(%ctx, $f18_sp_u_1)
+  $f18_m_u_1 = CmpEq $f18_eq_u_1 1
+  If $f18_m_u_1
+    _ = Call enzy_wire::begin(%ctx, 200, 0)
+    $f18_r_4 = Call enzy_reactor::queue_response(%ctx)
+    Return $f18_r_4
+  End
+
+  $f18_do = ConstI64 P_DESER.off
+  $f18_dl = ConstI64 P_DESER.len
+  $f18_sp_d = Call 28($f18_do, $f18_dl)
+  $f18_eq_d = Call enzy_wire::path_eq(%ctx, $f18_sp_d)
+  $f18_m_d = CmpEq $f18_eq_d 1
+  If $f18_m_d
+    $f18_r_5 = Call 43(%ctx)
+    Return $f18_r_5
+  End
+
+  $f18_po = ConstI64 P_UPLOAD.off
+  $f18_pl = ConstI64 P_UPLOAD.len
+  $f18_sp_p = Call 28($f18_po, $f18_pl)
+  $f18_eq_p = Call enzy_wire::path_eq(%ctx, $f18_sp_p)
+  $f18_m_p = CmpEq $f18_eq_p 1
+  If $f18_m_p
+    $f18_r_6 = Call 44(%ctx)
+    Return $f18_r_6
+  End
+
+  $f18_r_7 = Call 35(%ctx, 404)
+  Return $f18_r_7
+End
+
+$f18_r_8 = Call 35(%ctx, 404)
+Return $f18_r_8
+End 0
+
+# func 46: app::main
+Func app::main
+local %rc = 0
+local %e = 1
+
+_ = Call enzy_wire::init()
+_ = Call enzy_reactor::init()
+_ = Call json::init()
+_ = Call sha256::init()
+_ = Call 34()
+
+# Enable SO_REUSEPORT before listen(0.0.0.0, 3000)
+%rc = Call enzy_reactor::config(7, 1)
+$f19_cfg_ok = CmpEq %rc 0
+$f19_bad_cfg = MaskNot $f19_cfg_ok
+If $f19_bad_cfg
+  Return 1
+End
+
+%rc = Call enzy_reactor::listen(0, 3000)
+$f19_ls_ok = CmpEq %rc 0
+$f19_bad_ls = MaskNot $f19_ls_ok
+If $f19_bad_ls
+  Return 2
+End
+
+Block
+  Loop
+    %e = Call enzy_reactor::next_event()
+    $f19_is_req = CmpGt %e 0
+    If $f19_is_req
+      _ = Call 45(%e)
+    Else
+      $f19_is_fatal = CmpLt %e -1
+      If $f19_is_fatal
+        Return 3
+      End
+    End
+    Br 0
+  End
+End
+Return 0
+End 0
