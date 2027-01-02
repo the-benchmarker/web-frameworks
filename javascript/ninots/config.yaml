@@ -1,0 +1,9 @@
+reviewers:
+  - joaovjo
+
+framework:
+  github: joaovjo/srdproject
+  website: npmjs.com/package/srdproject
+  version: '0.2.0'
+  engines:
+    - bun
