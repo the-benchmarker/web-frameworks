@@ -12,12 +12,12 @@ $http_worker->count         = (int) shell_exec('nproc');
 $http_worker->reusePort     = true;
 $http_worker->name          = 'AdapterMan-Symfony';
 
-$http_worker->onWorkerStart = static function () {
+$http_worker->onWorkerStart = static function (): void {
     
     require __DIR__.'/start.php';
 };
 
-$http_worker->onMessage = static function ($connection, $request) {
+$http_worker->onMessage = static function ($connection, $request): void {
 
     $connection->send(run());
 };

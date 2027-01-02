@@ -18,12 +18,12 @@ $pool->set([
     'http_compression'  => false,
     'enable_coroutine'  => true,
 ]);
-$pool->on('workerStart', function ($pool, $id) {
+$pool->on('workerStart', function ($pool, $id): void {
     $server = new Server('0.0.0.0', 3000, false, true);
-    $server->handle('/', function ($request, $response) {
+    $server->handle('/', function ($request, $response): void {
         $response->end('');
     });
-    $server->handle('/user', function ($request, $response) {
+    $server->handle('/user', function ($request, $response): void {
         $response->end(substr($request->server['request_uri'], 6));
     });
     $server->start();

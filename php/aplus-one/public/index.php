@@ -8,8 +8,8 @@ use Framework\Routing\Router;
 (new App([
     'router' => [
         'default' => [
-            'callback' => function (Router $router) {
-                $router->serve(null, function (RouteCollection $routes) {
+            'callback' => function (Router $router): void {
+                $router->serve(null, function (RouteCollection $routes): void {
                     $routes->get('/', fn (): string => '');
                     $routes->get('/user/{int}', fn ($args) => $args[0]);
                     $routes->post('/user', fn (): string => '');

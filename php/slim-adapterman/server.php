@@ -12,12 +12,12 @@ $http->count         = (int) shell_exec('nproc');
 $http->reusePort     = true;
 $http->name          = 'AdapterMan-Slim';
 
-$http->onWorkerStart = static function () {
+$http->onWorkerStart = static function (): void {
     
     require __DIR__.'/start.php';
 };
 
-$http->onMessage = static function ($connection, $request) {
+$http->onMessage = static function ($connection, $request): void {
 
     $connection->send(run());
 };
